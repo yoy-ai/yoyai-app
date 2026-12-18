@@ -1,0 +1,9 @@
+{
+  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
+  "pin_commit": "19c07ddb374806986db17848cce277e39429bbfe",
+  "zone_sha256": "741e356e26013377e1a073745827d53b1977b0d9cc4c64a14f87b4dbf0b61b5d",
+  "note": "channel-save-functions.js body after header banner (C21 zone + W60 amendment)",
+  "bytes": 16609,
+  "lines": 448,
+  "sha256": "2c3625324e33e80ff899e20e8f3b575228503d4db3d639bb1102b54f6edda19f"
+}

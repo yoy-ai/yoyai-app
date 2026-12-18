@@ -1,0 +1,148 @@
+{
+  "schema": "yoy.chat-web.prod-lineage/1",
+  "generatedAt": "2026-11-11T14:04:05.001Z",
+  "generatedBy": "scripts/chat-link-rig/prod-lineage-guard.js emit",
+  "base": "https://chat.yoyai.io",
+  "buildId": "78a1381687",
+  "stamp": {
+    "indexHtmlChatJs": "78a1381687",
+    "indexHtmlStrings": "78a1381687",
+    "swBuildId": "78a1381687",
+    "consistent": true,
+    "detail": "buildid.txt, index.html ?v= and sw.js _BUILD_ID all agree on 78a1381687"
+  },
+  "git": {
+    "head": "ede57014cc538ce6e61e30ef08aea54409bab563",
+    "branch": "HEAD",
+    "artifactTreeClean": false,
+    "artifactTreeDirtyPaths": [
+      "M deploy/chat-web/buildid.txt",
+      " M deploy/chat-web/index.html",
+      " M deploy/chat-web/sw.js"
+    ]
+  },
+  "assets": [
+    {
+      "file": "index.html",
+      "url": "/",
+      "mode": "bytes",
+      "bytes": 87907,
+      "sha256": "2d8856d922cddede2297195f43d4d66348f4f8cca59d0351f56704ef5268e107",
+      "gitBlob": "9142f8f014cbeb0d4ef4f2ae5701fd5e1a32c155",
+      "lastCommit": "34a0398b579fb96c5f648dd9275fdcbfa5053fbe",
+      "sha256Unstamped": "bedc4a88cd8132d92fa05b2fd930ac1f22f14bb0cf35b824ea6293e7d8e04f67",
+      "stamp": "78a1381687"
+    },
+    {
+      "file": "chat.js",
+      "url": "/chat.js?v=78a1381687",
+      "mode": "bytes",
+      "bytes": 343102,
+      "sha256": "ce90423c7407c73091fa21af039f6f256db759a2e1831ce1c8a88d085cd91583",
+      "gitBlob": "4a2ca7d92a31e3ed3e653bbfc09f4dba45bb20ad",
+      "lastCommit": "42455b6d4d76eda24e8f9b11107650f6673c5a04",
+      "sha256Unstamped": "ce90423c7407c73091fa21af039f6f256db759a2e1831ce1c8a88d085cd91583",
+      "stamp": ""
+    },
+    {
+      "file": "sw.js",
+      "url": "/sw.js",
+      "mode": "bytes",
+      "bytes": 17458,
+      "sha256": "1373a35357863bf255ba085ce2e9e754278f0c4a1a79d45fc6951060d2477b7d",
+      "gitBlob": "53d58751eba7b6e4045fcbd86f30e0d0f65e08ec",
+      "lastCommit": "3fc026be2c59a32f5478f99144c8f0803ca73b12",
+      "sha256Unstamped": "08488533953fd533e4043921dafb8fe3871b87401a491c0ad147d39dc49edcd0",
+      "stamp": "78a1381687"
+    },
+    {
+      "file": "strings.js",
+      "url": "/strings.js?v=78a1381687",
+      "mode": "bytes",
+      "bytes": 15033,
+      "sha256": "ae02fabba4acc278bd2cf2108f82cd403a08d2996cadca5ee4291f4f281359c2",
+      "gitBlob": "c735fa9457398332b80acd0b56b7420dd9c3d8d3",
+      "lastCommit": "aa0bba05306b237d7a44d5ae16a3e2d0eaabaeac",
+      "sha256Unstamped": "ae02fabba4acc278bd2cf2108f82cd403a08d2996cadca5ee4291f4f281359c2",
+      "stamp": ""
+    },
+    {
+      "file": "manifest.json",
+      "url": "/manifest.json",
+      "mode": "bytes",
+      "bytes": 2052,
+      "sha256": "17201bba38dab867ca1f4dd262f0bee4544160c3d35e68ff33c23d9268e97e27",
+      "gitBlob": "f037a21bff2854098433eb226f4272990cc52364",
+      "lastCommit": "3b0cc3ce6c113f2a066e5efca6e9db2ee40df458",
+      "sha256Unstamped": "17201bba38dab867ca1f4dd262f0bee4544160c3d35e68ff33c23d9268e97e27",
+      "stamp": ""
+    },
+    {
+      "file": "buildid.txt",
+      "url": "/buildid.txt",
+      "mode": "bytes",
+      "bytes": 11,
+      "sha256": "f5134a24e7da8997a91dab7bb03a74d3205e28aeb36edd89d04ef726cf5b8091",
+      "gitBlob": "1390bf98c2aa1e84ca546f5011cbf3b373703a4b",
+      "lastCommit": "3fc026be2c59a32f5478f99144c8f0803ca73b12",
+      "sha256Unstamped": "0787c0d4592b9047db7cdd89777979ed2cd0ebed27333dcdd34a4428b151e27a",
+      "stamp": "78a1381687"
+    },
+    {
+      "file": "icon-192.png",
+      "url": "/icon-192.png",
+      "mode": "bytes",
+      "bytes": 24210,
+      "sha256": "c0a126498f84ea407611a6a02b13d0952c4addbe92f6d5d830ca8bd13034756b",
+      "gitBlob": "25e00120220642340eadf18fef46ec8607af12da",
+      "lastCommit": "660bccae99e2487a3d7d87fbf83e86dda955c404"
+    },
+    {
+      "file": "icon-512.png",
+      "url": "/icon-512.png",
+      "mode": "bytes",
+      "bytes": 107772,
+      "sha256": "6132c8667eac8db5f059162fc8af3ddc5e35f2fb4ab5411beeaf8abd371fb0a5",
+      "gitBlob": "334eea3b5cee803dbd34e052e8e08cd16401a0b7",
+      "lastCommit": "660bccae99e2487a3d7d87fbf83e86dda955c404"
+    },
+    {
+      "file": "splash-logo.png",
+      "url": "/splash-logo.png",
+      "mode": "bytes",
+      "bytes": 91599,
+      "sha256": "0756d5174274f03acecab56420f437ef17b8650d1b0ee8c47cf81a0820e1fbb5",
+      "gitBlob": "6c6c37d7b45df0c8e96d616871a92050842c046b",
+      "lastCommit": "660bccae99e2487a3d7d87fbf83e86dda955c404"
+    },
+    {
+      "file": "checkout/success/index.html",
+      "url": "/checkout/success",
+      "mode": "presence",
+      "bytes": 4162,
+      "sha256": "1e90524ecf355f804f554a3977c7e35c2deb5b267c371e1310f1676113c3b881",
+      "gitBlob": "c6233963a767f389adf4f9258085a9f0935fa2d6",
+      "lastCommit": "3b0cc3ce6c113f2a066e5efca6e9db2ee40df458",
+      "sha256Unstamped": "1e90524ecf355f804f554a3977c7e35c2deb5b267c371e1310f1676113c3b881",
+      "stamp": ""
+    },
+    {
+      "file": "checkout/cancel/index.html",
+      "url": "/checkout/cancel",
+      "mode": "presence",
+      "bytes": 3217,
+      "sha256": "a14cc91b77d2c8779c6fd5a0eb6cc3c0eeac4bc66a17e451a617af4ac57fd3ac",
+      "gitBlob": "dcbdf1247e1de086c86117fae9161b9a6d5c3efe",
+      "lastCommit": "3b0cc3ce6c113f2a066e5efca6e9db2ee40df458",
+      "sha256Unstamped": "a14cc91b77d2c8779c6fd5a0eb6cc3c0eeac4bc66a17e451a617af4ac57fd3ac",
+      "stamp": ""
+    }
+  ],
+  "recovery": {
+    "deploy": "npm run stamp:chat && npm run gate:chat && npm run deploy:chat",
+    "dryRun": "npm run deploy:chat:dry",
+    "verify": "npm run guard:chat-lineage",
+    "rollbackOneCommand": "git checkout <certifiedCommit> -- deploy/chat-web && npm run deploy:chat",
+    "certifiedCommitIs": "git.head above — every asset sha256 in this file is reproducible from it"
+  }
+}

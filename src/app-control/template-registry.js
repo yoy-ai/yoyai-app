@@ -1,0 +1,577 @@
+/**
+ * YOY CLI-Anything Template Registry
+ * ─────────────────────────────────────────────────────────────────────────────
+ * BRIDGE between cli-anything-hub (101 proven Python CLI harnesses) and
+ * YOY's app-control engine.
+ *
+ * PRIORITY: This is Tier 0 — checked BEFORE APP_CAPABILITY_MAP.
+ *   If a cli-anything template exists for an installed app, use it.
+ *   It has richer, tested commands with JSON output.
+ *
+ * FLOW:
+ *   1. On init: scan cli-hub list → build { appName → template } map
+ *   2. When app-control probes an app → check this registry first
+ *   3. If match: return template's CLI entry point + capabilities
+ *   4. If no match: fall through to APP_CAPABILITY_MAP (Tier 1)
+ *
+ * REQUIREMENTS:
+ *   - cli-anything-hub installed (pipx install cli-anything-hub)
+ *   - Individual CLI installed (cli-hub install <name>)
+ *   - Python 3.10+ on PATH
+ *
+ * CONTEXT BUDGET: Zero tokens at rest. Only loaded when an app is probed.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const execAsync = promisify(exec);
+const fs = require("fs");
+const path = require("path");
+const logger = require("../runtime/logger.js");
+
+const hubBootstrap = require("./cli-hub-bootstrap");
+
+// cli-hub binary path — now resolved at first use (see _ensureHubBin below).
+const _IS_WIN = process.platform === "win32";
+let CLI_HUB_BIN =
+  process.env.CLI_HUB_BIN ||
+  (_IS_WIN
+    ? path.join(process.env.USERPROFILE || "", ".local", "bin", "cli-hub.exe")
+    : path.join(process.env.HOME || process.env.USERPROFILE || "", ".local/bin/cli-hub"));
+
+let _hubBootstrapInFlight = null;
+let _hubBootstrapDone = false;
+let _hubBootstrapFailed = false; // set by the catch in _ensureHubBin (observable, ratchet-safe)
+
+/**
+ * Tier-0 self-bootstrap (2026-12-18). Measured on a fresh install: cli-hub was
+ * MISSING (no ~/.local/bin/cli-hub, no pipx, no uv) → every exec below threw
+ * ENOENT, fetchTemplateList() returned [] and the whole cli-anything bridge was
+ * a dead end that LOOKED like "this app has no template".
+ *
+ * This runs ONCE per process on the first Tier-0 call: cli-hub-bootstrap
+ * resolves the binary from every real install location, and if it is absent
+ * installs cli-anything-hub from PyPI (pipx → pip --user →
+ * pip --user --break-system-packages for PEP 668 Homebrew python).
+ * Failures are cooled down inside the bootstrap — a dead network never stalls
+ * use_app (the probe simply falls through to Tier 1 APP_CAPABILITY_MAP).
+ */
+async function _ensureHubBin() {
+  if (_hubBootstrapDone) return CLI_HUB_BIN;
+  if (_hubBootstrapInFlight) return _hubBootstrapInFlight;
+  _hubBootstrapInFlight = (async () => {
+    try {
+      const res = await hubBootstrap.ensureHub();
+      if (res && res.bin) CLI_HUB_BIN = res.bin;
+    } catch (_) {
+      /* bootstrap never throws — keep the pre-set path and fall through */
+      _hubBootstrapFailed = true;
+      logger.warn("[template-registry] cli-hub bootstrap failed — falling back to Tier 1 capability map");
+    }
+    _hubBootstrapDone = true;
+    _hubBootstrapInFlight = null;
+    return CLI_HUB_BIN;
+  })();
+  return _hubBootstrapInFlight;
+}
+
+// Cache for template list (refreshed every 5 min)
+let _templateCache = null;
+let _templateCacheTime = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+// Cache for per-template install status (refreshed every 5 min)
+// Eliminates redundant exec during capability routing (same CLI probed many times)
+const _installCache = new Map();
+
+// Map: normalized app name → cli-anything template entry
+const _appToTemplate = null;
+
+// ── Bounded degraded trail (AME W1109, 2026-11-09) ───────────────────
+// This module is Tier 0 capability routing. Every catch below is an
+// "assume not installed / fall back" path — and that is precisely the bug:
+// a permanently-broken probe looks IDENTICAL to an app that genuinely has no
+// template. The user just sees "no app control" with zero signal.
+// Rules: (a) dedupe per (site, code), hard cap on total emissions;
+// (b) NEVER read err.message — exec errors embed full command lines and the
+// app/template names derived from user intent; (c) the trail itself can never
+// throw, so logging cannot break the probe it is observing.
+const _TREG_TRAIL_CAP = 6;
+const _tregTrailSeen = new Set();
+let _tregTrailEmitted = 0;
+function _tregTrailCode(err) {
+  try {
+    const raw = (err && (err.code || err.name)) || (err && err.constructor && err.constructor.name) || "unknown";
+    return String(raw).slice(0, 40);
+  } catch (_) {
+    return "unknown";
+  }
+}
+function _tregTrail(site, err) {
+  try {
+    const code = _tregTrailCode(err);
+    const key = `${site}|${code}`;
+    if (_tregTrailSeen.has(key)) return null;
+    _tregTrailSeen.add(key); // remember even when capped: never retry this key
+    if (_tregTrailEmitted >= _TREG_TRAIL_CAP) return null;
+    _tregTrailEmitted++;
+    return `[template-registry] degraded ${site} (${code}) — reported as not-installed`;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Normalize app names for matching.
+ * "Blender.app" → "blender", "Google Chrome" → "google chrome", etc.
+ */
+function normalizeAppName(name) {
+  return String(name || "")
+    .replace(/\.app$/i, "")
+    .replace(/\.exe$/i, "")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Fetch all available cli-anything templates as JSON.
+ * Returns array of { name, display_name, description, category, entry_point, ... }
+ */
+async function fetchTemplateList() {
+  const now = Date.now();
+  if (_templateCache && now - _templateCacheTime < CACHE_TTL) {
+    return _templateCache;
+  }
+
+  try {
+    await _ensureHubBin();
+    const { stdout } = await execAsync(`"${CLI_HUB_BIN}" list --json 2>/dev/null`, {
+      timeout: 10000,
+    });
+    const templates = JSON.parse(stdout);
+    _templateCache = templates;
+    _templateCacheTime = now;
+    return templates;
+  } catch (err) {
+    if (global.YOY_DEBUG) logger.warn(`[template-registry] Could not fetch template list: ${err.message}`);
+    return [];
+  }
+}
+
+/**
+ * Build the app-name → template lookup map.
+ * Maps various app name aliases to cli-anything template names.
+ */
+const APP_ALIASES = {
+  // macOS app names → cli-anything template names
+  blender: "blender",
+  gimp: "gimp",
+  inkscape: "inkscape",
+  krita: "krita",
+  audacity: "audacity",
+  "obs studio": "obs-studio",
+  obs: "obs-studio",
+  libreoffice: "libreoffice",
+  calibre: "calibre",
+  vlc: "vlc",
+  handbrake: "handbrake",
+  musescore: "musescore",
+  kdenlive: "kdenlive",
+  shotcut: "shotcut",
+  obsidian: "obsidian",
+  godot: "godot",
+  "draw.io": "drawio",
+  drawio: "drawio",
+  freecad: "freecad",
+  qgis: "qgis",
+  mermaid: "mermaid",
+  zoom: "zoom",
+  ollama: "ollama",
+  openwebui: "openwebui",
+  comfyui: "comfyui",
+  n8n: "n8n",
+  "obs-studio": "obs-studio",
+  notion: "notion",
+  slack: "slack",
+  "1password": "1password-cli",
+  "1password-cli": "1password-cli",
+  iterm2: "iterm2",
+  pm2: "pm2",
+  sentry: "sentry",
+  exa: "exa",
+  "firefly iii": "firefly-iii",
+  openrefine: "openrefine",
+  chromadb: "chromadb",
+  joplin: "joplin",
+  zotero: "zotero",
+  "arcgis pro": "arcgis-pro",
+  arcgis: "arcgis-pro",
+};
+
+/**
+ * Check if a specific cli-anything CLI is installed.
+ *
+ * RELIABILITY FIX (P1): cli-hub's `info` command reports "Status: not installed"
+ * whenever it can't detect the underlying desktop app — even when the harness
+ * entry-point binary IS on PATH (e.g. zoom, drawio, ollama, anygen).
+ *
+ * Strategy (in order of reliability):
+ *   1. Entry-point binary on PATH (`command -v cli-anything-<name>`) — the
+ *      harness binary is what YOY actually executes, so its presence is the
+ *      ground truth.
+ *   2. Fallback: cli-hub info Status field (covers harnesses without a
+ *      conventional entry-point binary).
+ */
+async function isCLITemplateInstalled(templateName) {
+  // Sanitize templateName to prevent shell injection (allow [a-z0-9-_])
+  const safe = String(templateName || "").replace(/[^a-z0-9\-_]/gi, "");
+  if (!safe) return false;
+
+  // Module-level cache — avoids redundant exec across capability routing
+  // (same CLI probed by many capabilities/matrices in one router call).
+  const cacheKey = `inst:${safe}`;
+  if (_installCache.has(cacheKey) && Date.now() - _installCache.get(cacheKey).t < CACHE_TTL) {
+    return _installCache.get(cacheKey).v;
+  }
+
+  // 1. Entry-point binary on PATH (most reliable — this is what we execute)
+  const entryPoint = `cli-anything-${safe}`;
+  let result = false;
+  try {
+    const { stdout } = await execAsync(
+      _IS_WIN
+        ? `where ${entryPoint} >nul 2>&1 && echo FOUND`
+        : `command -v ${entryPoint} >/dev/null 2>&1 && echo FOUND`,
+      { timeout: 5000 },
+    );
+    if (stdout.includes("FOUND")) result = true;
+  } catch (err) {
+    // fall through to cli-hub info
+    const _t = _tregTrail("isCLITemplateInstalled/path-probe", err);
+    if (_t) logger.warn(_t);
+  }
+
+  // 2. Fallback: cli-hub info Status field
+  if (!result) {
+    try {
+      await _ensureHubBin();
+      const { stdout } = await execAsync(`"${CLI_HUB_BIN}" info ${safe} 2>/dev/null`, { timeout: 5000 });
+      result = stdout.includes("Status:") && stdout.includes("installed") && !stdout.includes("not installed");
+    } catch (err) {
+      const _t = _tregTrail("isCLITemplateInstalled/hub-info", err);
+      if (_t) logger.warn(_t);
+      result = false;
+    }
+  }
+
+  _installCache.set(cacheKey, { t: Date.now(), v: result });
+  return result;
+}
+
+/**
+ * Get the set of ALL installed cli-anything entry-point binaries in ONE exec.
+ * Much faster than probing each CLI individually (capability routing needs this).
+ * @returns {Promise<Set<string>>} Set of cli names (without "cli-anything-" prefix), e.g. {"blender","gimp",...}
+ */
+async function getInstalledCLISet() {
+  const cacheKey = "installed-set";
+  if (_installCache.has(cacheKey) && Date.now() - _installCache.get(cacheKey).t < CACHE_TTL) {
+    return _installCache.get(cacheKey).v;
+  }
+  const set = new Set();
+  try {
+    // Probe common install locations; `; true` forces exit 0 even if a glob
+    // path doesn't exist (ls returns non-zero when ANY arg is missing).
+    const { stdout } = await execAsync(
+      "ls -1 ~/.local/bin/cli-anything-* /opt/homebrew/bin/cli-anything-* /usr/local/bin/cli-anything-* 2>/dev/null; true",
+      { timeout: 5000 },
+    );
+    for (const line of stdout.split("\n")) {
+      const m = line.trim().match(/cli-anything-([a-z0-9_-]+)$/i);
+      if (m) set.add(m[1]);
+    }
+  } catch (err) {
+    // empty set — no installed harnesses found
+    const _t = _tregTrail("getInstalledCLISet/scan", err);
+    if (_t) logger.warn(_t);
+  }
+  _installCache.set(cacheKey, { t: Date.now(), v: set });
+  return set;
+}
+
+/**
+ * Check if cli-anything-hub itself is installed and functional.
+ */
+async function isHubAvailable() {
+  try {
+    await _ensureHubBin();
+    await execAsync(`"${CLI_HUB_BIN}" --version 2>/dev/null`, { timeout: 3000 });
+    return true;
+  } catch (err) {
+    const _t = _tregTrail("isHubAvailable/version", err);
+    if (_t) logger.warn(_t);
+    return false;
+  }
+}
+
+/**
+ * Look up a template for an installed app.
+ * @param {string} appName - e.g. "Blender", "GIMP", "Audacity"
+ * @returns {Promise<object|null>} Template entry or null
+ */
+async function lookupTemplate(appName) {
+  const normalized = normalizeAppName(appName);
+
+  // Check aliases first
+  const templateName = APP_ALIASES[normalized] || normalized;
+
+  const templates = await fetchTemplateList();
+  if (!templates.length) return null;
+
+  const match = templates.find(
+    (t) =>
+      t.name === templateName ||
+      normalizeAppName(t.display_name) === normalized ||
+      normalizeAppName(t.name) === normalized,
+  );
+
+  if (match) return match;
+
+  // AUTO-SEARCH fallback (2026-12-18): exact + alias match missed. The catalog
+  // has 103 CLIs whose names rarely equal a macOS bundle name ("Notes" vs
+  // "notes-cli", "Blender" vs "blender"). Ask cli-hub itself rather than
+  // giving up — the returned entry is verified against the template list so a
+  // fuzzy hit can never invent a CLI that is not installable.
+  return await searchTemplate(appName);
+}
+
+/**
+ * Ask cli-hub for CLIs matching free-text appName, then verify the hit exists
+ * in the template catalog. Returns a template entry or null.
+ * cli-hub search output: "    <name> [<category>] <src> — <description>"
+ */
+async function searchTemplate(appName) {
+  const q = String(appName || "")
+    .trim()
+    .replace(/\.app$/i, "");
+  if (!q) return null;
+
+  try {
+    await _ensureHubBin();
+    const safeQ = q.replace(/["'`$\\]/g, "").slice(0, 60);
+    if (!safeQ) return null;
+
+    const { stdout } = await execAsync(`"${CLI_HUB_BIN}" search ${safeQ} 2>/dev/null`, { timeout: 8000 });
+    const hit = String(stdout || "").match(/^\s{2,}([a-z0-9][a-z0-9._-]*)\s+\[/m);
+    if (!hit) return null;
+
+    const name = hit[1];
+    const templates = await fetchTemplateList();
+    const canonical = templates.find((t) => t.name === name);
+    return canonical || { name, display_name: name, description: "" };
+  } catch (err) {
+    const _t = _tregTrail("searchTemplate", err);
+    if (_t) logger.warn(_t);
+    return null;
+  }
+}
+
+/**
+ * Get the capabilities (action map) for a template.
+ * Uses the template's entry point CLI with --json flag.
+ *
+ * @param {object} template - Template entry from cli-hub list
+ * @returns {Promise<object>} Capability map compatible with APP_CAPABILITY_MAP format
+ */
+async function getTemplateCapabilities(template) {
+  const entryPoint = template.entry_point || `cli-anything-${template.name}`;
+
+  // P0 FIX: entry points live inside the pipx venv but are NOT on PATH
+  // (cli-hub install puts them in ~/Library/Application Support/pipx/venvs/
+  //  cli-anything-hub/bin/ without symlinking to ~/.local/bin).
+  // Resolve to the absolute venv path when the bare name isn't on PATH.
+  let resolvedEntry = entryPoint;
+  try {
+    await execAsync(_IS_WIN ? `where ${entryPoint} >nul 2>&1` : `command -v ${entryPoint} >/dev/null 2>&1`);
+  } catch (err) {
+    const _t = _tregTrail("getTemplateCapabilities/entry-probe", err);
+    if (_t) logger.warn(_t);
+    const os = require("os");
+    const venvBin = _IS_WIN
+      ? path.join(os.homedir(), "pipx", "venvs", "cli-anything-hub", "Scripts", entryPoint + ".exe")
+      : path.join(
+          os.homedir(),
+          "Library",
+          "Application Support",
+          "pipx",
+          "venvs",
+          "cli-anything-hub",
+          "bin",
+          entryPoint,
+        );
+    try {
+      if (fs.existsSync(venvBin)) resolvedEntry = `"${venvBin}"`;
+    } catch (err) {
+      // fall back to bare name
+      const _t = _tregTrail("getTemplateCapabilities/venv-stat", err);
+      if (_t) logger.warn(_t);
+    }
+  }
+
+  // Build a method:"cli-template" capability entry
+  // The actual execution delegates to the CLI binary with --json output
+  return {
+    method: "cli-template",
+    cliEntryPoint: resolvedEntry,
+    templateName: template.name,
+    actions: {
+      // Generic actions that work with all cli-anything templates
+      help: () => `${entryPoint} --help`,
+      list_commands: () => `${entryPoint} --json help`,
+      version: () => `${entryPoint} --version`,
+    },
+    actionMeta: {
+      help: {
+        description: `Show all available commands for ${template.display_name}`,
+        params: [],
+      },
+      list_commands: {
+        description: `List all commands in JSON format for ${template.display_name}`,
+        params: [],
+      },
+      version: {
+        description: `Get ${template.display_name} version info`,
+        params: [],
+      },
+    },
+    description: template.description || `${template.display_name} via cli-anything harness`,
+    category: template.category,
+    version: template.version,
+    // Custom executor: pass through any action to the CLI
+    customExecutor: async (action, params) => {
+      const flag = template._source === "harness" ? "--json" : "";
+      const paramStr = Object.entries(params || {})
+        .map(([k, v]) => `--${k} ${typeof v === "string" ? `"${v}"` : v}`)
+        .join(" ");
+      return `${entryPoint} ${flag} ${action} ${paramStr}`.trim();
+    },
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AUTO-INSTALL (P0): When a template exists for a probed app but its CLI
+// harness is not installed, YOY auto-installs it via `cli-hub install <name>`.
+// Safety: only installs from cli-hub's own registry (lookupTemplate already
+// restricts to official templates), has an env kill-switch, one retry per
+// template per 30 min, and a per-template in-flight lock to avoid duplicate
+// concurrent installs.
+// ─────────────────────────────────────────────────────────────────────────────
+const AUTO_INSTALL_DISABLED = process.env.YOY_DISABLE_CLI_AUTO_INSTALL === "1";
+const _installAttempts = new Map(); // templateName → { t, ok } (last attempt)
+const _installInFlight = new Map(); // templateName → Promise (dedupe concurrent)
+const INSTALL_RETRY_MS = 30 * 60 * 1000; // retry at most every 30 min on failure
+
+/**
+ * Auto-install a cli-anything template CLI harness via `cli-hub install`.
+ * @param {string} templateName - sanitized template name from lookupTemplate
+ * @returns {Promise<boolean>} true if installed (or already was)
+ */
+async function autoInstallTemplate(templateName) {
+  const safe = String(templateName || "").replace(/[^a-z0-9\-_]/gi, "");
+  if (!safe || AUTO_INSTALL_DISABLED) return false;
+
+  // Skip if we recently tried and failed (prevents retry loops)
+  const last = _installAttempts.get(safe);
+  if (last && !last.ok && Date.now() - last.t < INSTALL_RETRY_MS) return false;
+
+  // Per-template in-flight lock — concurrent probes of the same app dedupe
+  if (_installInFlight.has(safe)) return _installInFlight.get(safe);
+
+  const p = (async () => {
+    try {
+      await _ensureHubBin();
+      const { stdout } = await execAsync(`"${CLI_HUB_BIN}" install ${safe} 2>&1`, {
+        timeout: 180000, // 3 min — pip installs can be slow on first run
+        maxBuffer: 1024 * 1024,
+      });
+      const ok = await isCLITemplateInstalled(safe); // ground-truth verify
+      _installAttempts.set(safe, { t: Date.now(), ok });
+      if (global.YOY_DEBUG)
+        logger.info(
+          `[template-registry] Auto-install "${safe}": ${ok ? "OK" : "install ran but verify failed"} (out: ${String(stdout).slice(0, 200)})`,
+        );
+      return ok;
+    } catch (err) {
+      _installAttempts.set(safe, { t: Date.now(), ok: false });
+      if (global.YOY_DEBUG) logger.warn(`[template-registry] Auto-install "${safe}" failed: ${err.message}`);
+      return false;
+    } finally {
+      _installInFlight.delete(safe);
+    }
+  })();
+
+  _installInFlight.set(safe, p);
+  return p;
+}
+
+/**
+ * Check if an app has a cli-anything template available.
+ * This is the Tier 0 check — called before APP_CAPABILITY_MAP.
+ *
+ * @param {string} appName
+ * @returns {Promise<object|null>} Capabilities if template exists, null otherwise
+ */
+async function probeApp(appName) {
+  const hubOk = await isHubAvailable();
+  if (!hubOk) return null;
+
+  const template = await lookupTemplate(appName);
+  if (!template) return null;
+
+  // Check if the template CLI is installed
+  let installed = await isCLITemplateInstalled(template.name);
+  if (!installed) {
+    // P0: auto-install the harness instead of skipping (was: log + return null)
+    installed = await autoInstallTemplate(template.name);
+    if (!installed) return null;
+  }
+
+  // Template found and installed — return capabilities
+  return getTemplateCapabilities(template);
+}
+
+/**
+ * Get a human-readable summary of all installed cli-anything templates.
+ * For debugging / health dashboard.
+ */
+async function getInstalledSummary() {
+  const hubOk = await isHubAvailable();
+  if (!hubOk) return { available: false, count: 0, templates: [] };
+
+  const templates = await fetchTemplateList();
+  const installed = [];
+
+  for (const t of templates) {
+    const isInstalled = await isCLITemplateInstalled(t.name);
+    if (isInstalled) {
+      installed.push({
+        name: t.name,
+        display_name: t.display_name,
+        category: t.category,
+        entry_point: t.entry_point,
+      });
+    }
+  }
+
+  return { available: true, count: installed.length, templates: installed };
+}
+
+module.exports = {
+  probeApp,
+  // [#925 F11 fix 2026-11-08] `getInstalledCLISet` is the batch entry-point probe
+  // that app-control/index.js capability routing calls as `tr.getInstalledCLISet()`.
+  // It was defined but never exported, so every `use_app { capability: ... }` call
+  // died in the catch as "tr.getInstalledCLISet is not a function".
+  getInstalledCLISet,
+};

@@ -1,0 +1,4 @@
+{
+  "allowed": [],
+  "note": "Frozen 2026-11-17: files that still suppress the non-literal-fs rule. Only ever shrinks."
+}

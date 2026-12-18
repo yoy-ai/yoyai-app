@@ -1,0 +1,2 @@
+kokoro-onnx>=0.4.0
+misaki>=0.7.0

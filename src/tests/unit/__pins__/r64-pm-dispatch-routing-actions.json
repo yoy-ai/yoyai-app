@@ -1,0 +1,7 @@
+{
+  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
+  "note": "whole module; byte-dedent replay retired same PR",
+  "bytes": 2129,
+  "lines": 47,
+  "sha256": "dfa0d7fc5f444927013187a1c52d1c8c7ccc6c0b7276fc7bf3bbb606305e5479"
+}

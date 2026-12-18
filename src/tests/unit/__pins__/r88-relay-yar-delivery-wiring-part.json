@@ -1,0 +1,8 @@
+{
+  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
+  "retires": "inline byte pin (fs.statSync(PART_F).size = 25953) + line pin (pLines.length - 1 = 533)",
+  "file": "src/chatroom/relay-yar-delivery-wiring.js",
+  "bytes": 24367,
+  "lines": 499,
+  "sha256": "2c2fc03696d5097881a73ee1966475ca6a3f6101ca0795eca1429cdf24ebdb45"
+}
