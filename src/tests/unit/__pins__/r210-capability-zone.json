@@ -1,0 +1,8 @@
+{
+  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
+  "base": "origin keepZone L479-560 from pinned blob 81d08d98a (sha256 a64ed407…)",
+  "lineage": "part P1-P82 with W1110 A138 two in-place handlers reverted (C751-style strip discipline)",
+  "bytes": 3342,
+  "lines": 82,
+  "sha256": "a64ed4072ff1858121fbff12eec724c54d76e76ea48d2dcafad726b5c51cef39"
+}

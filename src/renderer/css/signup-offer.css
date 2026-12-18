@@ -1,0 +1,119 @@
+/* YOY — LAZY REGISTRATION offer card (W147)
+ *
+ * Bible v1.0 §3: the account offer is an OFFER, never a wall. That promise is
+ * enforced here in geometry, not in prose:
+ *   - position: fixed, bottom-right, modest max-width  -> never covers content
+ *   - NO full-screen scrim, NO page-dimming layer, NO z-index war above the
+ *     lightbox
+ *   - pointer-events only on the card itself -> the product stays clickable
+ *   - no overlay animation, no focus trap, no scroll lock
+ * A dismissed card leaves zero residue because the node is removed, not hidden.
+ *
+ * THEME-ADAPTIVE SURFACE (Boss directive 2026-11-08 — third off-brand surface
+ * found in today's popup audit). These colours used to be hardcoded (#ffffff
+ * card on a mostly-dark app). Every value below is now DERIVED from the app's
+ * own theme variables (--bg / --text / --primary, set by applyTheme()), so the
+ * exact same CSS renders a light card on a light theme and a dark card on the
+ * dark theme. Same pattern as 534c0aeb9 (entitlement meter/wall/nudge).
+ */
+
+:root {
+  --yoy-offer-bg: color-mix(in srgb, var(--bg, #FFFFFF) 92%, var(--text, #1E293B));
+  --yoy-offer-fg: var(--text, #1E293B);
+  --yoy-offer-muted: color-mix(in srgb, var(--text, #1E293B) 55%, var(--bg, #FFFFFF));
+  --yoy-offer-border: color-mix(in srgb, var(--text, #1E293B) 16%, transparent);
+  --yoy-offer-accent: var(--primary, #0284C7);
+  --yoy-offer-chip: color-mix(in srgb, var(--text, #1E293B) 8%, var(--bg, #FFFFFF));
+  --yoy-offer-chip-hover: color-mix(in srgb, var(--text, #1E293B) 14%, var(--bg, #FFFFFF));
+  --yoy-offer-solid: color-mix(in srgb, var(--text, #1E293B) 88%, var(--bg, #FFFFFF));
+  --yoy-offer-solid-hover: color-mix(in srgb, var(--text, #1E293B) 76%, var(--bg, #FFFFFF));
+}
+
+.yoy-signup-offer {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60; /* below the lightbox (90+) on purpose: never steals the stage */
+  width: min(340px, calc(100vw - 36px));
+  box-sizing: border-box;
+  padding: 14px 16px 10px;
+  border-radius: 14px;
+  background: var(--yoy-offer-bg);
+  color: var(--yoy-offer-fg);
+  border: 1px solid var(--yoy-offer-border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: auto; /* the card only; the page behind stays live */
+}
+
+.yoy-signup-offer__copy {
+  margin-bottom: 10px;
+  word-break: break-word;
+}
+
+.yoy-signup-offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.yoy-signup-offer__btn {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--yoy-offer-border);
+  background: var(--yoy-offer-chip);
+  color: var(--yoy-offer-fg);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.yoy-signup-offer__btn:hover {
+  background: var(--yoy-offer-chip-hover);
+}
+
+.yoy-signup-offer__btn--google,
+.yoy-signup-offer__btn--apple {
+  background: var(--yoy-offer-solid);
+  color: var(--bg, #FFFFFF);
+  border-color: transparent;
+}
+
+.yoy-signup-offer__btn--google:hover,
+.yoy-signup-offer__btn--apple:hover {
+  background: var(--yoy-offer-solid-hover);
+}
+
+.yoy-signup-offer__btn--later {
+  flex: 0 0 auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--yoy-offer-muted);
+  text-decoration: underline;
+}
+
+.yoy-signup-offer__status {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--yoy-offer-accent);
+}
+
+.yoy-signup-offer__status[data-visible="0"] {
+  display: none;
+}
+
+/* RTL — the wall already mirrors (W141); the offer must not be the one panel
+ * that still points the wrong way in Arabic. */
+[dir="rtl"] .yoy-signup-offer {
+  right: auto;
+  left: 18px;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yoy-signup-offer {
+    transition: none;
+  }
+}

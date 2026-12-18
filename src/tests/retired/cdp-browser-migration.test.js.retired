@@ -1,0 +1,97 @@
+/**
+ * CDP browser migration — regression tests (E4/E5 automation audit)
+ *
+ * Bugs locked down:
+ *   1. execute_js / get_text / get_html returned the literal "[object Object]"
+ *      — _cdpBrowserAction did String(r) on the {ok, result|text|html} object.
+ *   2. Only 5 of 13 browser actions were CDP-routed; click/type/screenshot/
+ *      get_url/get_title/new_tab fell through to AppleScript, which is DEAD on
+ *      Chrome 137+ ("Allow JavaScript from Apple Events" removed) — the single
+ *      biggest cause of use_app browser failures.
+ *   3. Failures fell back SILENTLY to AppleScript, hiding the real error.
+ *   4. A stale CDP websocket (Chrome restarted/crashed) failed every later call
+ *      until YOY restarted — no reconnect.
+ *   5. A native beforeunload "Leave site?" modal blocked all browser control.
+ */
+const { describe, it, expect } = global;
+const fs = require("fs");
+const path = require("path");
+
+const CDP_PATH = path.join(__dirname, "..", "..", "tools", "cdp-browser.js");
+const HAR_PATH = path.join(__dirname, "..", "..", "app-control", "harness-generator.js");
+
+describe("CDP browser migration (E4/E5 audit fixes)", () => {
+  it("cdp-browser exports the full action surface", () => {
+    const cdp = require(CDP_PATH);
+    const fns = [
+      "navigate", "getText", "getHTML", "executeJS", "screenshot", "click",
+      "type", "getPageRepresentation", "clickByRef", "typeByRef",
+      "getActiveUrl", "getTitle", "newTab", "clickAt",
+      "isAvailable", "isCDPPortOpen", "ensureChromeWithDebug",
+    ];
+    for (const fn of fns) {
+      expect(typeof cdp[fn], `${fn} should be exported`).toBe("function");
+    }
+  });
+
+  it("auto-dismisses native JS dialogs (beforeunload / alert / confirm)", () => {
+    // [AME C51] dialog auto-dismiss moved verbatim to cdp-session.js (getCDPClient)
+    const src = fs.readFileSync(CDP_PATH.replace("cdp-browser.js", "cdp-session.js"), "utf8");
+    expect(src).toMatch(/Page\.javascriptDialogOpening/);
+    expect(src).toMatch(/Page\.handleJavaScriptDialog/);
+  });
+
+  it("resets a stale CDP client on connection errors (survives Chrome restart)", () => {
+    const src = fs.readFileSync(CDP_PATH, "utf8");
+    expect(src).toMatch(/_isConnError/);
+    expect(src).toMatch(/_resetClient/);
+    const cdp = require(CDP_PATH);
+    expect(typeof cdp._resetClient).toBe("function");
+    expect(() => cdp._resetClient("unit-test")).not.toThrow();
+  });
+
+  it("clickAt rejects non-numeric coordinates before touching the browser", async () => {
+    const cdp = require(CDP_PATH);
+    const r = await cdp.clickAt("abc", undefined);
+    expect(r.ok).toBe(false);
+    expect(String(r.error)).toMatch(/numeric/i);
+  });
+
+  it("harness surfaces the CDP result value, not '[object Object]'", () => {
+    const src = fs.readFileSync(HAR_PATH, "utf8");
+    // Old bug pattern must be gone
+    expect(src).not.toMatch(/String\(r\)\.slice/);
+    // New extraction must be present for each JS-bearing action
+    expect(src).toMatch(/_extract\(r, "result"\)/);
+    expect(src).toMatch(/_extract\(r, "text"\)/);
+    expect(src).toMatch(/_extract\(r, "html"\)/);
+  });
+
+  it("routes the full browser action set through CDP", () => {
+    const src = fs.readFileSync(HAR_PATH, "utf8");
+    const m = src.match(/const ROUTABLE = new Set\(\[([\s\S]*?)\]\)/);
+    expect(m, "ROUTABLE set must exist").toBeTruthy();
+    const set = m[1];
+    for (const a of [
+      "execute_js", "get_text", "get_html", "get_url", "get_title",
+      "navigate", "new_tab", "click", "click_at", "type", "screenshot",
+      "get_page_representation", "click_by_ref", "type_by_ref",
+    ]) {
+      expect(set, `ROUTABLE should include "${a}"`).toContain(`"${a}"`);
+    }
+  });
+
+  it("surfaces an explicit CDP error instead of a silent AppleScript fallback", () => {
+    const src = fs.readFileSync(HAR_PATH, "utf8");
+    expect(src).toMatch(/ROUTABLE\.has\(action\)/);
+    expect(src).toMatch(/\[CDP \$\{action\} error\]/);
+  });
+
+  it("only routes Chromium browsers through the CDP engine", () => {
+    const src = fs.readFileSync(HAR_PATH, "utf8");
+    const m = src.match(/const CDP_BROWSER_APPS = new Set\(\[([\s\S]*?)\]\)/);
+    expect(m).toBeTruthy();
+    expect(m[1]).toContain("google chrome");
+    expect(m[1]).toContain("microsoft edge");
+  });
+});

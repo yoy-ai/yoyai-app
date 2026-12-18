@@ -1,0 +1,84 @@
+/* YOY — Referral bridge status panel (W112)
+   ==========================================
+   Display only. Surfaces the referrer-side award state that W109 registered
+   but nothing ever showed. Deliberately quiet: it lives inside the account
+   screen, never floats over the app, and never blocks a Deep Task. */
+
+.acc-referral-status-host {
+  display: block;
+}
+
+.yoy-ref-bridge {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* An unavailable read is an honest state, not an error banner. */
+.yoy-ref-bridge[data-state="unavailable"] {
+  opacity: 0.75;
+}
+
+.yoy-ref-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  letter-spacing: 0.2px;
+}
+
+.yoy-ref-msg {
+  margin-bottom: 8px;
+  opacity: 0.92;
+}
+
+.yoy-ref-counters {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.yoy-ref-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.95;
+}
+
+/* Zero is de-emphasised so a real number draws the eye. */
+.yoy-ref-count[data-count="0"] {
+  opacity: 0.45;
+}
+
+.yoy-ref-cloud {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-bottom: 8px;
+}
+
+/* Offline is the one thing worth colouring: the award is safe, but queued. */
+.yoy-ref-cloud[data-online="false"] {
+  color: #f0b429;
+  opacity: 0.95;
+}
+
+.yoy-ref-retry {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+}
+
+.yoy-ref-retry:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.yoy-ref-retry:active {
+  background: rgba(255, 255, 255, 0.18);
+}
