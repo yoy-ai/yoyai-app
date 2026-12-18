@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: file: https:; media-src 'self' data: blob: file:; font-src 'self' data: https://fonts.gstatic.com; connect-src https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YOY - Sign In</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      /* D2 reskin 2026-11-28: aligned to main app tokens (css/main.css) — light theme,
+         primary #0284c7 sky blue, accent #008080 brand teal. Visual-only change. */
+      --bg-primary: #f8fafc;
+      --bg-secondary: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #ffffff;
+      --accent-primary: #0284c7;
+      --accent-primary-hover: #0369a1;
+      --accent-secondary: #008080;
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --border-focus: #0284c7;
+      --error: #ef4444;
+      --success: #10b981;
+      --glow: rgba(2, 132, 199, 0.35);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background-image: 
+        radial-gradient(ellipse at 20% 20%, rgba(2, 132, 199, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(0, 128, 128, 0.05) 0%, transparent 50%);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      animation: fadeIn 0.6s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { 
+        opacity: 0; 
+        transform: translateY(20px); 
+      }
+      to { 
+        opacity: 1; 
+        transform: translateY(0); 
+      }
+    }
+
+    .logo {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .logo-icon {
+      width: 64px;
+      height: 64px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px var(--glow);
+    }
+
+    .logo-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .logo h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text-primary);
+    }
+
+    .logo p {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .tabs {
+      display: flex;
+      margin-bottom: 28px;
+      background: var(--bg-input);
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .tab.active {
+      background: var(--accent-primary);
+      color: white;
+      box-shadow: 0 2px 8px var(--glow);
+    }
+
+    .tab:not(.active):hover {
+      color: var(--text-primary);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 14px 16px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-size: 15px;
+      transition: all 0.2s ease;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+    }
+
+    .form-group input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 24px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px var(--glow);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-input);
+      color: var(--text-primary);
+      box-shadow: none;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      margin: 24px 0;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-color);
+    }
+
+    .divider span {
+      padding: 0 16px;
+    }
+
+    .forgot-link {
+      display: block;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      margin-top: 16px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .forgot-link:hover {
+      color: var(--accent-primary);
+    }
+
+    .message {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .message.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #dc2626;
+    }
+
+    .message.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #059669;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: rgba(2, 132, 199, 0.1);
+      border: 1px solid rgba(2, 132, 199, 0.3);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-primary-hover);
+      margin-top: 12px;
+    }
+
+    .tier-badge.free {
+      background: rgba(100, 116, 139, 0.1);
+      border-color: rgba(100, 116, 139, 0.3);
+      color: #64748b;
+    }
+
+    .tier-badge.pro {
+      background: rgba(217, 119, 6, 0.1);
+      border-color: rgba(217, 119, 6, 0.3);
+      color: #b45309;
+    }
+
+    .tier-badge.ultimate {
+      background: rgba(0, 128, 128, 0.1);
+      border-color: rgba(0, 128, 128, 0.3);
+      color: #008080;
+    }
+
+    .features-preview {
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--bg-secondary);
+      border-radius: 10px;
+    }
+
+    .features-preview h4 {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+
+    .features-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .feature-tag {
+      font-size: 11px;
+      padding: 4px 10px;
+      background: var(--bg-input);
+      border-radius: 6px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo">
+      <div class="logo-icon"><img src="yoy-logo-MASTER.png" alt="YOY" onerror="this.src = 'yoy-logo-MASTER.jpg'"></div>
+      <h1>YOY</h1>
+      <p>Your AI Companion</p>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="login">Sign In</button>
+        <button class="tab" data-tab="register">Create Account</button>
+      </div>
+
+      <div id="message" class="message"></div>
+
+      <!-- Login Form -->
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn" id="login-btn">
+          <span>Sign In</span>
+        </button>
+        <a class="forgot-link" id="forgot-link">Forgot your password?</a>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="hidden">
+        <div class="form-group">
+          <label for="register-name">Display Name</label>
+          <input type="text" id="register-name" placeholder="Your name" required>
+        </div>
+        <div class="form-group">
+          <label for="register-email">Email</label>
+          <input type="email" id="register-email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="register-password">Password</label>
+          <input type="password" id="register-password" placeholder="Min. 8 characters" minlength="8" required>
+        </div>
+        <div class="form-group">
+          <label for="register-confirm">Confirm Password</label>
+          <input type="password" id="register-confirm" placeholder="••••••••" required>
+        </div>
+        <div class="form-group">
+          <label for="register-country">Country / Region</label>
+          <select id="register-country" required style="width:100%;padding:12px 16px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;color:#1e293b;font-size:15px;appearance:none;-webkit-appearance:none;background-image:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 12 12%22><path fill=%22%2364748b%22 d=%22M2 4l4 4 4-4%22/></svg>');background-repeat:no-repeat;background-position:right 16px center;">
+            <option value="" disabled selected>Select your country</option>
+            <option value="AU">🇦🇺 Australia</option>
+            <option value="NZ">🇳🇿 New Zealand</option>
+            <option value="HK">🇭🇰 Hong Kong</option>
+            <option value="CN">🇨🇳 China</option>
+            <option value="TW">🇹🇼 Taiwan</option>
+            <option value="JP">🇯🇵 Japan</option>
+            <option value="KR">🇰🇷 South Korea</option>
+            <option value="SG">🇸🇬 Singapore</option>
+            <option value="MY">🇲🇾 Malaysia</option>
+            <option value="ID">🇮🇩 Indonesia</option>
+            <option value="TH">🇹🇭 Thailand</option>
+            <option value="VN">🇻🇳 Vietnam</option>
+            <option value="PH">🇵🇭 Philippines</option>
+            <option value="IN">🇮🇳 India</option>
+            <option value="US">🇺🇸 United States</option>
+            <option value="CA">🇨🇦 Canada</option>
+            <option value="GB">🇬🇧 United Kingdom</option>
+            <option value="IE">🇮🇪 Ireland</option>
+            <option value="DE">🇩🇪 Germany</option>
+            <option value="FR">🇫🇷 France</option>
+            <option value="IT">🇮🇹 Italy</option>
+            <option value="ES">🇪🇸 Spain</option>
+            <option value="PT">🇵🇹 Portugal</option>
+            <option value="NL">🇳🇱 Netherlands</option>
+            <option value="BE">🇧🇪 Belgium</option>
+            <option value="SE">🇸🇪 Sweden</option>
+            <option value="NO">🇳🇴 Norway</option>
+            <option value="DK">🇩🇰 Denmark</option>
+            <option value="FI">🇫🇮 Finland</option>
+            <option value="CH">🇨🇭 Switzerland</option>
+            <option value="AT">🇦🇹 Austria</option>
+            <option value="PL">🇵🇱 Poland</option>
+            <option value="RU">🇷🇺 Russia</option>
+            <option value="TR">🇹🇷 Turkey</option>
+            <option value="AE">🇦🇪 UAE</option>
+            <option value="SA">🇸🇦 Saudi Arabia</option>
+            <option value="IL">🇮🇱 Israel</option>
+            <option value="BR">🇧🇷 Brazil</option>
+            <option value="MX">🇲🇽 Mexico</option>
+            <option value="AR">🇦🇷 Argentina</option>
+            <option value="CL">🇨🇱 Chile</option>
+            <option value="CO">🇨🇴 Colombia</option>
+            <option value="ZA">🇿🇦 South Africa</option>
+            <option value="NG">🇳🇬 Nigeria</option>
+            <option value="EG">🇪🇬 Egypt</option>
+            <option value="OTHER">🌍 Other</option>
+          </select>
+        </div>
+        <button type="submit" class="btn" id="register-btn">
+          <span>Create Account</span>
+        </button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="forgot-form" class="hidden">
+        <div class="form-group">
+          <label for="forgot-email">Email</label>
+          <input type="email" id="forgot-email" placeholder="you@example.com" required>
+        </div>
+        <button type="submit" class="btn" id="forgot-btn">
+          <span>Send Reset Link</span>
+        </button>
+        <a class="forgot-link" id="back-to-login">Back to Sign In</a>
+      </form>
+
+      <div class="divider">
+        <span>or</span>
+      </div>
+
+      <!-- [2026-11-27 Boss] The account wall was removed on purpose for launch: "唔 login 都可以
+           用到 chat room 暫時咁定先". YOY runs on this machine, so a local-only user must never be
+            trapped on this page — the chat is one click away and nothing here is required to use it. -->
+      <a class="forgot-link" id="continue-without-account" href="index.html"
+         style="display:block;margin-top:16px;text-align:center;font-weight:600">
+        Continue without an account — everything runs on this computer
+      </a>
+
+      <!-- Accounts are optional for using YOY locally; sign-in exists for sync and billing. -->
+
+      <div style="text-align: center; margin: 14px 0 6px; font-size: 12.5px; opacity: 0.85;">
+        By creating an account you agree to our
+        <a href="https://yoyai.io/terms" target="_blank" rel="noopener" style="color: var(--brand-teal, #14b8a6); text-decoration: underline;">Terms of Service</a>
+        and acknowledge our
+        <a href="https://yoyai.io/privacy" target="_blank" rel="noopener" style="color: var(--brand-teal, #14b8a6); text-decoration: underline;">Privacy Policy</a>.
+      </div>
+
+      <!-- [2026-11-28] Launch strategy (Boss 2026-09-09 + audit D1): the app is useful without an
+           account, so registration is never a gate. [2026-12-12, Brian — Boss directive 12:51] Early access: no limit is enforced (entitlement-gate.js returns unlimited while isEarlyAccess() is true), so this page states NO daily limit and sells nothing — Pro is website-only for now. When a paid tier is switched on, revisit this copy together with login-freetier-copy-truth.test.js. The old rule still applies the day a limit is enforced again: state the ONE real limit, never invent tier limits, never over-claim. -->
+      <div style="text-align: center; margin: 14px 0 6px; font-size: 12.5px; opacity: 0.9; line-height: 1.6;">
+        YOY runs on this computer with your own keys — an account is optional, never a gate.<br />
+        Joining adds <strong>cloud sync</strong>. Everything in this app is free during early access.
+      </div>
+    </div>
+  </div>
+
+  <script src="login-inline.js"></script>
+</body>
+</html>

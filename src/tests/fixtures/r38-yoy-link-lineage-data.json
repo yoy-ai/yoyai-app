@@ -1,0 +1,324 @@
+{
+  "R2_WARN_ZONE": [
+    317,
+    422,
+    459,
+    491
+  ],
+  "R5_STRUCT_ZONE": [
+    374,
+    375,
+    376,
+    377,
+    378,
+    379,
+    380,
+    381,
+    382,
+    427,
+    428,
+    429,
+    430,
+    431,
+    432,
+    433,
+    434,
+    435,
+    436,
+    437,
+    438
+  ],
+  "W1109_EXCISIONS": [
+    {
+      "id": "W1109-device-ws-close",
+      "pinAt": 128,
+      "pinDel": 1,
+      "partDel": 1,
+      "expectPin": [
+        "        /* ignore */"
+      ],
+      "expectPart": [
+        "        logError('device_ws_close', e);"
+      ]
+    },
+    {
+      "id": "W1109-device-ping-send",
+      "pinAt": 187,
+      "pinDel": 1,
+      "partDel": 1,
+      "expectPin": [
+        "        /* ignore — close event will fire */"
+      ],
+      "expectPart": [
+        "        logError('device_ping_send', e); // close event still drives reconnect"
+      ]
+    },
+    {
+      "id": "W1109-token-rotated-ws-send",
+      "pinAt": 370,
+      "pinDel": 1,
+      "partDel": 1,
+      "expectPin": [
+        "                  try { ws.send(_rotEnvelope); } catch (_e2) { /* non-fatal */ }"
+      ],
+      "expectPart": [
+        "                  try { ws.send(_rotEnvelope); } catch (_e2) { logError('token_rotated_ws_send', _e2); }"
+      ],
+      "why": "[2026-11-14 debt sweep] last silent sinks: token-rotated WS send is the receive-only fallback path; a throw here was untraceable."
+    },
+    {
+      "id": "W1109-pairing-fetch",
+      "pinAt": 472,
+      "pinDel": 1,
+      "partDel": 1,
+      "expectPin": [
+        "              }).catch(() => {});"
+      ],
+      "expectPart": [
+        "              }).catch((_fe) => logError('pairing_expired_fetch', _fe));"
+      ]
+    },
+    {
+      "id": "W1109-pairing-notice",
+      "pinAt": 473,
+      "pinDel": 1,
+      "partDel": 1,
+      "expectPin": [
+        "            } catch (_pe) { /* room may be gone — phone reconnect will retry */ }"
+      ],
+      "expectPart": [
+        "            } catch (_pe) { logError('pairing_expired_notice', _pe); }"
+      ]
+    },
+    {
+      "id": "W1109-topic-control-parse",
+      "pinAt": 538,
+      "pinDel": 2,
+      "partDel": 3,
+      "expectPin": [
+        "      } catch (_tcErr) {",
+        "        /* not control JSON — fall through to normal chat handling */"
+      ],
+      "expectPart": [
+        "      } catch (_tcErr) {",
+        "        // Not control JSON — fall through to normal chat handling.",
+        "        logError('topic_control_parse', _tcErr);"
+      ]
+    },
+    {
+      "id": "W1109-group-forward-send",
+      "pinAt": 690,
+      "pinDel": 1,
+      "partDel": 1,
+      "expectPin": [
+        "        this.send(forwardText, null, { excludeToken: token }).catch(() => {});"
+      ],
+      "expectPart": [
+        "        this.send(forwardText, null, { excludeToken: token }).catch((_fwd) => logError('group_forward_send', _fwd));"
+      ],
+      "why": "[2026-11-14 debt sweep] group-chat fan-out failure was fully silent; now one bounded line via the same owner."
+    }
+  ],
+  "W290_EXCISIONS_RAW": [
+    {
+      "id": "W338-agentName-insertion",
+      "pinAt": 732,
+      "pinDel": 0,
+      "partDel": 1,
+      "expectPart": [
+        "        agentName: _w338AgentName(this), // [W338] phone header shows personality name"
+      ],
+      "why": [
+        "[W338 2026-11-07] personality-name line added to the topics snapshot inside the",
+        "pinned zone (phone header shows the agent personality name). Pure 1-line",
+        "insertion at pin offset 732; the line is pinned verbatim below."
+      ]
+    },
+    {
+      "id": "W340-text-ack-insertion",
+      "pinAt": 569,
+      "pinDel": 0,
+      "partDel": 8,
+      "expectPart": [
+        "      // [W340 2026-11-07] text-message delivery ack — W339's client retries a",
+        "      // text msg until it is acked by id, but only MEDIA msgs were acked (W290",
+        "      // _ingestPhoneMedia). Unacked text = infinite 8s retry + permanently",
+        "      // pending bubble on the phone. Ack here — AFTER the dedupe + security",
+        "      // gate, so only real accepted messages confirm; ack is idempotent on the",
+        "      // client (drop-pending / clear-timer are no-ops for unknown ids).",
+        "      try { this._sendPhoneAck(token, msg.id); } catch (_w340) { logError('phone_ack_send', _w340); }",
+        ""
+      ],
+      "why": [
+        "[W340 2026-11-07] text-message delivery ack inserted inside the pinned zone:",
+        "W339 makes the phone retry an unacked text msg.id forever, so accepted text",
+        "turns must ack. Pure insertion at pin offset 569; lines pinned verbatim."
+      ]
+    },
+    {
+      "id": "W339-dedupe-insertion",
+      "pinAt": 556,
+      "pinDel": 0,
+      "partDel": 22,
+      "expectPart": [
+        "      // [W339 2026-11-07] id-based dedupe: the phone now retries a message until",
+        "      // it is acked, so the same msg.id can arrive more than once. Without this",
+        "      // a retry would run the whole AI turn twice.",
+        "      try {",
+        "        if (!this._recentMsgIds) this._recentMsgIds = new Set();",
+        "        const _mid = msg.id ? String(msg.id) : \"\";",
+        "        if (_mid) {",
+        "          if (this._recentMsgIds.has(_mid)) {",
+        "            logger.debug(\"[YOY Link] W339 duplicate msg.id ignored:\", _mid);",
+        "            return;",
+        "          }",
+        "          this._recentMsgIds.add(_mid);",
+        "          if (this._recentMsgIds.size > 600) {",
+        "            let _i = 0;",
+        "            for (const _v of this._recentMsgIds) {",
+        "              if (_i++ >= 300) break;",
+        "              this._recentMsgIds.delete(_v);",
+        "            }",
+        "          }",
+        "        }",
+        "      } catch (_w339) { logError('recent_msg_ids_evict', _w339); }",
+        ""
+      ],
+      "why": [
+        "[W339 2026-11-07] id-based dedupe inserted inside the pinned zone (phone retries",
+        "an unacked msg.id, so the same id can arrive twice and would run the AI turn",
+        "twice). Pure insertion at pin offset 556; the inserted lines are pinned verbatim",
+        "below so the exception itself cannot drift."
+      ]
+    },
+    {
+      "id": "media-ingest-call",
+      "pinAt": 582,
+      "pinDel": 0,
+      "partDel": 3,
+      "expectPart": [
+        "      // [W290 P0] persist bytes -> ack the phone: yoy-link-media-methods.js",
+        "      const _savedMediaPath = (await this._ingestPhoneMedia(deviceId, msg, devState, token)).savedPath;",
+        ""
+      ]
+    },
+    {
+      "id": "2026-11-05-no-cartoon-injection",
+      "pinAt": 615,
+      "pinDel": 4,
+      "partDel": 6,
+      "expectPin": [
+        "      if (!messageText && msg.media && (msg.media.type === \"image\" || (msg.media.mime || \"\").startsWith(\"image/\"))) {",
+        "        messageText =",
+        "          \"Please look at this image I have shared. Describe what you see, and if I am asking for a cartoon or artwork version, generate it using the image generation tool.\";",
+        "      }"
+      ],
+      "expectPart": [
+        "      // [2026-11-05 Boss directive] Auto-injection REMOVED. The old code",
+        "      // synthesised an English \"look at this image / generate cartoon\" prompt",
+        "      // for every caption-less image, which self-looped: generated image ->",
+        "      // auto-display push to Chat Link -> injected prompt -> cartoon again.",
+        "      // Images now arrive with NO synthetic text; the AI responds only when",
+        "      // the user actually types something."
+      ],
+      "why": [
+        "[2026-11-05 Boss directive / #1170] RE-CERT. The caption-less image",
+        "auto-injection (a synthesised English \"look at this image, generate a",
+        "cartoon\" prompt) was REMOVED at source: it self-looped — generated image ->",
+        "Chat Link auto-display -> injected prompt -> cartoon again. This is an",
+        "approved permanent deviation from the pin, so it is registered as an",
+        "excision exactly like W290: the 4 pin lines must be GONE verbatim and the",
+        "6 explanatory lines must be there instead (pinned verbatim too, so the",
+        "exception itself cannot drift)."
+      ]
+    },
+    {
+      "id": "attachment-localPath",
+      "pinAt": 659,
+      "pinDel": 1,
+      "partDel": 2,
+      "expectPin": [
+        "        logger.debug(\"[YOY Link] Attachment:\", msg.media.type || \"file\", \"—\", msg.media.name || \"attachment\");"
+      ],
+      "expectPart": [
+        "        if (_savedMediaPath) Object.assign(attachments[0], { localPath: _savedMediaPath, savedToDisk: true });",
+        "        logger.debug(\"[YOY Link] Attachment:\", msg.media.type || \"file\", \"—\", msg.media.name || \"attachment\", _savedMediaPath ? (\"-> \" + _savedMediaPath) : \"(not persisted)\");"
+      ]
+    },
+    {
+      "id": "W341-media-turn-gate",
+      "pinAt": 694,
+      "pinDel": 1,
+      "expectPin": [
+        "      if (this.relay) {"
+      ],
+      "partDel": 5,
+      "expectPart": [
+        "      // [W341 2026-11-07] Caption-less media is STORED but never starts an AI",
+        "      // turn. The 2026-11-05 Boss directive removed synthetic prompts, yet",
+        "      // receiveMessage still fired on empty text — a U-turned echo could then",
+        "      // answer itself. No user text → no AI turn.",
+        "      if (this.relay && (messageText || \"\").trim()) {"
+      ],
+      "why": [
+        "[W341 2026-11-07] caption-less media turn-start gate inserted inside the",
+        "pinned zone: the 2026-11-05 Boss directive removed synthetic image prompts,",
+        "yet receiveMessage still fired on empty text — a U-turned echo could answer",
+        "itself. 1-line pin swap -> 4 comment lines + guarded if, at pin offset 694."
+      ]
+    }
+  ],
+  "MOVED": [
+    "_connectDeviceSession",
+    "_openDeviceWs",
+    "_closeDeviceSession",
+    "_scheduleDeviceReconnect",
+    "_startDevicePing",
+    "_stopDevicePing",
+    "_getDeviceState",
+    "_handleDeviceMessage",
+    "_pushTopicsSnapshot",
+    "_handlePhoneTopicControl"
+  ],
+  "KEEPERS": [
+    "constructor",
+    "init",
+    "getChatLink",
+    "getToken",
+    "regenerateToken",
+    "getStatus",
+    "send",
+    "trackMessage",
+    "sendTyping",
+    "sendStreamChunk",
+    "_flushStreamBuf",
+    "generateDeviceInvite",
+    "removeDevice",
+    "_notifyRelayDeviceRemoved",
+    "getRegisteredDevices",
+    "disconnectDevice",
+    "removeKnownDevice",
+    "getKnownDevices",
+    "stop",
+    "restart",
+    "_emitStatus",
+    "_emitToRenderer",
+    "_generateToken",
+    "_loadToken",
+    "_saveToken",
+    "_loadHistoryFromDisk",
+    "_debounceSaveHistory",
+    "_addToHistory",
+    "_pushHistoryToDevice",
+    "_pushSettingsToDevice",
+    "_pushFullHistoryToPhone"
+  ],
+  "MOVED_CONSTS": [
+    "SESSION_GAP_MS",
+    "CACHE_TTL_MS",
+    "PING_INTERVAL_MS",
+    "RECONNECT_CAP_MS",
+    "RECONNECT_TOAST_COOLDOWN_MS"
+  ],
+  "_note": "Generated 2026-11-13 from r38-yoy-link-device-split.test.js inline arrays (debt-19). Byte-verbatim via bracket-match extraction; expectPin/expectPart strings unchanged. 'why' fields carry the original per-item rationale comments."
+}

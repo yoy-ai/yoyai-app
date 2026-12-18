@@ -1,0 +1,30 @@
+# YOY Voice AI — Python dependencies for TTS + Document processing
+# Installed by src/installer/tier1.js into userData/system/venv/
+# These are the core packages needed for YOY's built-in voice and document features.
+
+# ── TTS Engine ────────────────────────────────────────
+kokoro-onnx>=0.4.0          # Kokoro TTS — 9 languages, 54 voices (Apache 2.0)
+numpy>=1.26.0               # Audio array processing (required by kokoro-onnx)
+
+# ── G2P Phonemization ────────────────────────────────
+misaki>=0.1.0               # Chinese/Japanese G2P — fixes garbled CJK voices
+
+# ── Document Processing ──────────────────────────────
+markitdown>=0.1.0           # PDF/PPTX/DOCX → Markdown extraction
+
+# ── Offline TTS Fallback ─────────────────────────────
+piper-tts>=1.2.0            # Piper TTS — 41 bundled ONNX voice models (MIT)
+
+# ── Language Detection ───────────────────────────────
+langdetect>=1.0.9           # Language identification for TTS auto-routing
+
+# ── VoxCPM2 — Open-Source Multilingual TTS (Apache 2.0) ──────────────
+# Commercially-safe TTS with explicit Cantonese (yue) support.
+# 2B params, 48kHz output, 30+ languages including Chinese dialects.
+voxcpm>=0.1.0               # VoxCPM2 TTS — Apache 2.0, commercial use OK
+soundfile>=0.12.0           # WAV audio output
+
+# ── Edge Neural TTS (2026-11-07 p30) ──────────────────────────────────────
+# Microsoft Edge neural voices — 300+ voices / 140+ locales, incl. zh-HK yue.
+# Online service; used for languages with no bundled Kokoro/OS voice.
+edge-tts>=7.0.0

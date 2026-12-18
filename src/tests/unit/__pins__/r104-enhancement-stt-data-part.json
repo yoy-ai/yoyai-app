@@ -1,0 +1,8 @@
+{
+  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
+  "pin_commit": "93f77eae61deb31450820f6eabdd82df991135bf",
+  "note": "enhancement-stt-data.js body = pinned Z1 + blank + Z2",
+  "bytes": 22643,
+  "lines": 580,
+  "sha256": "f103f718ee912a9b28fe729c620a4a4889bddb4a4ec57c3dd3e80f5ad2f53b05"
+}

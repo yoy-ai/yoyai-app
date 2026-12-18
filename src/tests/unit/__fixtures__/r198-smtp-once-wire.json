@@ -1,0 +1,209 @@
+{
+ "S1_happy_plain_port465": {
+  "resolved": {
+   "success": true,
+   "messageId": "<MSGID>"
+  },
+  "rejected": null,
+  "writes": [
+   {
+    "label": "net",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n",
+     "MAIL FROM:<user@example.com>\r\n",
+     "RCPT TO:<dest@example.com>\r\n",
+     "DATA\r\n",
+     "From: user@example.com\r\nTo: dest@example.com\r\nSubject: Hi\r\nDate: <DATE>\r\nMessage-ID: <MSGID>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nline one\r\n..dot\r\n\r\n.\r\n",
+     "QUIT\r\n"
+    ],
+    "destroyed": true
+   }
+  ]
+ },
+ "S2_happy_secure": {
+  "resolved": {
+   "success": true,
+   "messageId": "<MSGID>"
+  },
+  "rejected": null,
+  "writes": [
+   {
+    "label": "tls",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n",
+     "MAIL FROM:<user@example.com>\r\n",
+     "RCPT TO:<dest@example.com>\r\n",
+     "DATA\r\n",
+     "From: user@example.com\r\nTo: dest@example.com\r\nSubject: Hi\r\nDate: <DATE>\r\nMessage-ID: <MSGID>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nhello\r\n.\r\n",
+     "QUIT\r\n"
+    ],
+    "destroyed": true
+   }
+  ]
+ },
+ "S3_starttls_upgrade": {
+  "resolved": {
+   "success": true,
+   "messageId": "<MSGID>"
+  },
+  "rejected": null,
+  "writes": [
+   {
+    "label": "net",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "STARTTLS\r\n"
+    ],
+    "destroyed": true
+   },
+   {
+    "label": "tls",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n",
+     "MAIL FROM:<user@example.com>\r\n",
+     "RCPT TO:<dest@example.com>\r\n",
+     "DATA\r\n",
+     "From: user@example.com\r\nTo: dest@example.com\r\nSubject: S\r\nDate: <DATE>\r\nMessage-ID: <MSGID>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nb\r\n.\r\n",
+     "QUIT\r\n"
+    ],
+    "destroyed": false
+   }
+  ]
+ },
+ "S4_auth_535": {
+  "resolved": null,
+  "rejected": {
+   "message": "SMTP authentication failed. Check email/password. For Gmail/Yahoo/iCloud, use an App Password.",
+   "phase": "auth",
+   "safeToRetry": true
+  },
+  "writes": [
+   {
+    "label": "net",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n"
+    ],
+    "destroyed": true
+   }
+  ]
+ },
+ "S5_proto_500_connect": {
+  "resolved": null,
+  "rejected": {
+   "message": "SMTP error 500: go away",
+   "phase": "connect",
+   "safeToRetry": true
+  },
+  "writes": [
+   {
+    "label": "net",
+    "writes": [],
+    "destroyed": true
+   }
+  ]
+ },
+ "S6_end_before_completion": {
+  "resolved": null,
+  "rejected": {
+   "message": "SMTP connection ended before completion",
+   "phase": "connect",
+   "safeToRetry": true
+  },
+  "writes": [
+   {
+    "label": "net",
+    "writes": [],
+    "destroyed": true
+   }
+  ]
+ },
+ "S7_close_before_completion": {
+  "resolved": null,
+  "rejected": {
+   "message": "SMTP connection closed before completion",
+   "phase": "connect",
+   "safeToRetry": true
+  },
+  "writes": [
+   {
+    "label": "net",
+    "writes": [],
+    "destroyed": true
+   }
+  ]
+ },
+ "_probe": {
+  "afterTwo": 1,
+  "afterThree": 2
+ },
+ "S8_multiline_ehlo_wait": {
+  "resolved": {
+   "success": true,
+   "messageId": "<MSGID>"
+  },
+  "rejected": null,
+  "writes": [
+   {
+    "label": "net",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n",
+     "MAIL FROM:<user@example.com>\r\n",
+     "RCPT TO:<d@e.com>\r\n",
+     "DATA\r\n",
+     "From: user@example.com\r\nTo: d@e.com\r\nSubject: x\r\nDate: <DATE>\r\nMessage-ID: <MSGID>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\ny\r\n.\r\n",
+     "QUIT\r\n"
+    ],
+    "destroyed": true
+   }
+  ]
+ },
+ "S9_chunked_lines": {
+  "resolved": {
+   "success": true,
+   "messageId": "<MSGID>"
+  },
+  "rejected": null,
+  "writes": [
+   {
+    "label": "net",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n",
+     "MAIL FROM:<user@example.com>\r\n",
+     "RCPT TO:<d@e.com>\r\n",
+     "DATA\r\n",
+     "From: user@example.com\r\nTo: d@e.com\r\nSubject: x\r\nDate: <DATE>\r\nMessage-ID: <MSGID>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\ny\r\n.\r\n",
+     "QUIT\r\n"
+    ],
+    "destroyed": true
+   }
+  ]
+ },
+ "S10_headers_and_dotstuffing": {
+  "resolved": {
+   "success": true,
+   "messageId": "<MSGID>"
+  },
+  "rejected": null,
+  "writes": [
+   {
+    "label": "net",
+    "writes": [
+     "EHLO yoy.ai\r\n",
+     "AUTH PLAIN AHVzZXJAZXhhbXBsZS5jb20AYXBwLXB3\r\n",
+     "MAIL FROM:<user@example.com>\r\n",
+     "RCPT TO:<d@e.com>\r\n",
+     "DATA\r\n",
+     "From: user@example.com\r\nTo: d@e.com\r\nCc: cc@e.com\r\nSubject: x\r\nDate: <DATE>\r\nMessage-ID: <MSGID>\r\nIn-Reply-To: <prev@x>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\n..hidden\r\n\r\n.\r\n",
+     "QUIT\r\n"
+    ],
+    "destroyed": true
+   }
+  ]
+ }
+}

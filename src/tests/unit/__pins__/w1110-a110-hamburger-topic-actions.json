@@ -1,0 +1,8 @@
+{
+  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
+  "retires": "exact line-count pin (155)",
+  "file": "w1110-a110-hamburger-topic-actions-silent-catch.test.js",
+  "bytes": 7273,
+  "lines": 160,
+  "sha256": "6f81bfd525252f1ae8e964ab15555ca7353a453693b77e15d81fce19d7cd9f02"
+}

@@ -1,0 +1,214 @@
+/* ══════════════════════════════════════════════════════════════════
+   Onboarding Wizard v3 — migrated from approved draft
+   (onboarding-new-layout-draft-v3-english-default.html, 2026-11-10)
+   All selectors scoped under #onboarding-modal to avoid collisions.
+   Theme tokens copied 1:1 from main.css.
+   ══════════════════════════════════════════════════════════════════ */
+
+#onboarding-modal {
+  --obw-white: #ffffff;
+  --obw-background: #f8fafc;
+  --obw-border: #e2e8f0;
+  --obw-border-strong: #cbd5e1;
+  --obw-text: #1e293b;
+  --obw-text-secondary: #475569;
+  --obw-text-muted: #64748b;
+  --obw-primary: #0284c7;
+  --obw-primary-dark: #0369a1;
+  --obw-primary-hover: #075985;
+  --obw-primary-light: #ebf5ff;
+  --obw-primary-100: #dbeafe;
+  --obw-primary-bright: #0ea5e9;
+  --obw-primary-50: #e0f2fe;
+  --obw-brand-teal: #008080;
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(15, 23, 42, 0.85);
+  z-index: 9000;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--obw-text);
+}
+
+#onboarding-modal.obw-show { display: flex; }
+
+/* ═══════ Card shell (fills the old modal card role) ═══════ */
+#onboarding-modal .obw-card {
+  background: var(--obw-white);
+  border-radius: 20px;
+  width: 100%;
+  max-width: 780px;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+  animation: obwFadeUp .35s ease;
+}
+@keyframes obwFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ═══════ Top bar: YOY logo + progress ═══════ */
+#onboarding-modal .obw-topbar {
+  background: var(--obw-white);
+  border-bottom: 1px solid var(--obw-border);
+  padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 10;
+  border-radius: 20px 20px 0 0;
+}
+#onboarding-modal .obw-brand { display: flex; align-items: center; gap: 10px; }
+#onboarding-modal .obw-brand-logo {
+  width: 34px; height: 34px; border-radius: 8px;
+  background: linear-gradient(135deg, var(--obw-primary-bright), var(--obw-primary-dark));
+  display: flex; align-items: center; justify-content: center;
+  color: var(--obw-white); font-weight: 800; font-size: 13px;
+}
+#onboarding-modal .obw-brand-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; }
+#onboarding-modal .obw-brand-logo.obw-logo-fallback { background: var(--obw-primary, #2563eb); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+#onboarding-modal .obw-brand-logo.obw-logo-fallback::before { content: 'YOY'; }
+#onboarding-modal .obw-brand-name { font-weight: 700; font-size: 17px; color: var(--obw-text); }
+#onboarding-modal .obw-brand-sub { font-size: 11px; color: var(--obw-text-muted); font-weight: 500; }
+#onboarding-modal .obw-progress-wrap { display: flex; align-items: center; gap: 8px; }
+#onboarding-modal .obw-pbar { width: 180px; height: 6px; border-radius: 3px; background: var(--obw-border); overflow: hidden; }
+#onboarding-modal .obw-pbar-fill { height: 100%; width: 20%; background: linear-gradient(90deg, var(--obw-primary-bright), var(--obw-primary)); border-radius: 3px; transition: width .4s ease; }
+#onboarding-modal .obw-ptext { font-size: 12px; color: var(--obw-text-muted); font-weight: 600; }
+
+/* ═══════ Stage: step cards ═══════ */
+#onboarding-modal .obw-stage { padding: 28px 34px 34px; }
+#onboarding-modal .obw-step-card { display: none; animation: obwFadeUp .35s ease; }
+#onboarding-modal .obw-step-card.active { display: block; }
+#onboarding-modal .obw-step-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--obw-brand-teal); margin-bottom: 6px; }
+#onboarding-modal .obw-step-title { font-size: 24px; font-weight: 700; color: var(--obw-text); margin-bottom: 8px; }
+#onboarding-modal .obw-step-desc { font-size: 14px; color: var(--obw-text-secondary); line-height: 1.6; margin-bottom: 22px; }
+
+/* ═══════ Step 1: language grid ═══════ */
+#onboarding-modal .obw-lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+#onboarding-modal .obw-lang-chip {
+  border: 1.5px solid var(--obw-border); border-radius: 10px; padding: 12px 14px;
+  cursor: pointer; background: var(--obw-white); transition: all .15s ease;
+  display: flex; align-items: center; gap: 10px;
+}
+#onboarding-modal .obw-lang-chip:hover { border-color: var(--obw-primary-bright); background: var(--obw-primary-50); }
+#onboarding-modal .obw-lang-chip.sel { border-color: var(--obw-primary); background: var(--obw-primary-light); box-shadow: 0 0 0 3px var(--obw-primary-100); }
+#onboarding-modal .obw-lang-flag { font-size: 20px; }
+#onboarding-modal .obw-lang-name { font-size: 13px; font-weight: 600; color: var(--obw-text); }
+#onboarding-modal .obw-lang-native { font-size: 11px; color: var(--obw-text-muted); }
+
+/* ═══════ Step 2: provider cards ═══════ */
+#onboarding-modal .obw-prov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 12px; }
+#onboarding-modal .obw-prov-card {
+  border: 1.5px solid var(--obw-border); border-radius: 12px; padding: 16px 18px;
+  cursor: pointer; background: var(--obw-white); transition: all .15s ease; position: relative;
+}
+#onboarding-modal .obw-prov-card:hover { border-color: var(--obw-primary-bright); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(2,132,199,.12); }
+#onboarding-modal .obw-prov-card.sel { border-color: var(--obw-primary); background: var(--obw-primary-light); box-shadow: 0 0 0 3px var(--obw-primary-100); }
+#onboarding-modal .obw-prov-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+#onboarding-modal .obw-prov-emoji { font-size: 22px; }
+#onboarding-modal .obw-prov-name { font-size: 15px; font-weight: 700; color: var(--obw-text); flex: 1; }
+#onboarding-modal .obw-prov-tag { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+#onboarding-modal .obw-tag-rec { background: var(--obw-primary-100); color: var(--obw-primary-hover); }
+#onboarding-modal .obw-tag-free { background: #fef3c7; color: #92400e; }
+#onboarding-modal .obw-tag-val { background: #f0fdf4; color: #166534; }
+#onboarding-modal .obw-tag-prem { background: #fee2e2; color: #991b1b; }
+#onboarding-modal .obw-tag-pop { background: #d1fae5; color: #065f46; }
+#onboarding-modal .obw-prov-note { font-size: 12px; color: var(--obw-text-muted); line-height: 1.5; }
+
+/* ═══════ Step 3: key tutorial ═══════ */
+#onboarding-modal .obw-tutorial-box { border: 1px solid var(--obw-border); border-radius: 12px; overflow: hidden; margin-bottom: 18px; }
+#onboarding-modal .obw-tut-head { background: var(--obw-primary-light); padding: 14px 18px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--obw-border); }
+#onboarding-modal .obw-tut-provider-icon { font-size: 26px; }
+#onboarding-modal .obw-tut-provider-name { font-size: 16px; font-weight: 700; }
+#onboarding-modal .obw-tut-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--obw-primary); color: var(--obw-white);
+  font-size: 12px; font-weight: 600; padding: 7px 14px; border-radius: 8px;
+  text-decoration: none; margin-left: auto; cursor: pointer;
+}
+#onboarding-modal .obw-tut-link:hover { background: var(--obw-primary-hover); }
+#onboarding-modal .obw-tut-steps { padding: 16px 18px; }
+#onboarding-modal .obw-tut-step { display: flex; gap: 12px; padding: 9px 0; align-items: flex-start; }
+#onboarding-modal .obw-tut-num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--obw-primary-100); color: var(--obw-primary-hover);
+  font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 1px;
+}
+#onboarding-modal .obw-tut-text { font-size: 14px; color: var(--obw-text-secondary); line-height: 1.55; }
+#onboarding-modal .obw-tut-hint { margin: 0 18px 16px; padding: 10px 14px; background: var(--obw-primary-50); border-radius: 8px; font-size: 12px; color: var(--obw-primary-hover); font-family: ui-monospace, Menlo, monospace; }
+#onboarding-modal .obw-tut-benefits { margin: 0 18px 18px; padding: 12px 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; font-size: 13px; color: #166534; line-height: 1.6; }
+
+/* ═══════ Step 4: key input + test ═══════ */
+#onboarding-modal .obw-key-input-wrap {
+  border: 1.5px solid var(--obw-border-strong); border-radius: 10px;
+  display: flex; align-items: center; background: var(--obw-white); margin-bottom: 14px;
+}
+#onboarding-modal .obw-key-input-wrap:focus-within { border-color: var(--obw-primary); box-shadow: 0 0 0 3px var(--obw-primary-100); }
+#onboarding-modal .obw-key-icon { padding: 0 0 0 14px; font-size: 16px; color: var(--obw-text-muted); }
+#onboarding-modal .obw-key-input {
+  flex: 1; border: none; outline: none; padding: 14px 12px; font-size: 14px;
+  font-family: ui-monospace, Menlo, monospace; color: var(--obw-text); background: transparent;
+}
+#onboarding-modal .obw-key-eye { border: none; background: none; padding: 0 14px; cursor: pointer; font-size: 15px; color: var(--obw-text-muted); }
+#onboarding-modal .obw-test-result { border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.6; display: none; margin-bottom: 14px; }
+#onboarding-modal .obw-test-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; display: block; }
+#onboarding-modal .obw-test-fail { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; display: block; }
+#onboarding-modal .obw-test-spin { background: var(--obw-primary-50); border: 1px solid var(--obw-primary-100); color: var(--obw-primary-hover); display: block; }
+
+/* ═══════ Buttons ═══════ */
+#onboarding-modal .obw-btn-row { display: flex; gap: 10px; margin-top: 22px; align-items: center; flex-wrap: wrap; }
+#onboarding-modal .obw-btn { border: none; border-radius: 10px; padding: 12px 26px; font-size: 14px; font-weight: 700; cursor: pointer; transition: all .15s ease; }
+#onboarding-modal .obw-btn-primary { background: var(--obw-primary); color: var(--obw-white); }
+#onboarding-modal .obw-btn-primary:hover { background: var(--obw-primary-hover); }
+#onboarding-modal .obw-btn-primary:disabled { background: var(--obw-border); color: var(--obw-text-muted); cursor: not-allowed; }
+#onboarding-modal .obw-btn-ghost { background: transparent; color: var(--obw-text-secondary); border: 1.5px solid var(--obw-border); }
+#onboarding-modal .obw-btn-ghost:hover { border-color: var(--obw-border-strong); background: var(--obw-background); }
+#onboarding-modal .obw-skip { margin-left: auto; font-size: 12px; color: var(--obw-text-muted); cursor: pointer; text-decoration: underline; }
+#onboarding-modal .obw-skip:hover { color: var(--obw-text-secondary); }
+
+/* ═══════ Step 5: done ═══════ */
+#onboarding-modal .obw-done-hero { text-align: center; padding: 18px 0 8px; }
+#onboarding-modal .obw-done-icon { font-size: 52px; }
+#onboarding-modal .obw-done-title { font-size: 26px; font-weight: 800; margin-top: 8px; color: var(--obw-text); }
+#onboarding-modal .obw-done-sub { font-size: 14px; color: var(--obw-text-secondary); margin-top: 6px; line-height: 1.6; }
+#onboarding-modal .obw-next-hints { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 20px 0 6px; }
+#onboarding-modal .obw-hint-row {
+  display: flex; align-items: center; gap: 12px; padding: 13px 16px;
+  border: 1px solid var(--obw-border); border-radius: 12px; background: var(--obw-background);
+}
+#onboarding-modal .obw-hint-emoji { font-size: 22px; }
+#onboarding-modal .obw-hint-title { font-size: 14px; font-weight: 700; color: var(--obw-text); }
+#onboarding-modal .obw-hint-sub { font-size: 12px; color: var(--obw-text-muted); margin-top: 2px; }
+
+/* Close ✕ (top-right of card) */
+#onboarding-modal .obw-close {
+  position: absolute; top: 14px; right: 16px; z-index: 20;
+  width: 30px; height: 30px; border-radius: 8px; border: none;
+  background: rgba(30, 41, 59, 0.06); color: var(--obw-text-muted);
+  font-size: 15px; cursor: pointer; line-height: 1;
+}
+#onboarding-modal .obw-close:hover { background: rgba(30, 41, 59, 0.12); color: var(--obw-text); }
+
+/* ═══════════ Debt row 45: welcome CTA inert while wizard is open ═══════════ */
+/* Measured: #welcome-cta-api-key is rendered (offsetWidth 528) but covered by
+   the wizard overlay — document.elementFromPoint(centre) hits .obw-lang-grid —
+   AND it stays focusable from the keyboard: visually blocked but keyboard-live,
+   the worst combination (invisible action, still fires). The wizard's own step
+   2 already surfaces the key path ("I already have a key — enter it directly"),
+   so this CTA has nothing to offer until onboarding closes. Keyed on the
+   .obw-show state itself (the single wizard-open source of truth — every writer,
+   obwOpenWizard / obwDismiss / connect-tab / connect-oauth-test, toggles exactly
+   this class), so no JS writer gains a second mechanism. visibility (not
+   display/opacity) because it removes the control from BOTH the tab ring and
+   pointer hit-testing in one declaration, with no layout shift underneath the
+   modal. */
+body:has(#onboarding-modal.obw-show) #welcome-banner #welcome-cta-api-key {
+  visibility: hidden;
+}
+
+/* [2026-11-23] Resume CTA hover affordance (element styled inline in index.html;
+   gating logic lives in onboarding-wizard.js obwResumeCta()). */
+#obw-resume-cta:hover {
+  background: #dbeafe;
+  border-color: #7dd3fc;
+}

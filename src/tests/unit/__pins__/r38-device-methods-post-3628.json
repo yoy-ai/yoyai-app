@@ -1,0 +1,22 @@
+{
+  "_comment": "Certified shape after #3628 split _handleDeviceMessage (CC194) into a dispatch plus 9 methods and moved the phone-message family into its own file. The pre-#3628 monolith pin is retired here: every send now goes through the injected _deliver owner (src/chatroom/yoy-link-delivery.js logs '[YOY Link] ${tag} POST error'), so a line-exact comparison against the old body can never be satisfied. Any drift from these digests re-reds.",
+  "_retired_pin": "7df711bbaf593fbed63f85c67bf263bb7151bd70",
+  "files": {
+    "head": {
+      "path": "src/chatroom/yoy-link.js",
+      "bytes": 41195,
+      "sha256": "1eea5139278ce4242fbfee64fe6b4f4a6424e40966c57b59621ed8a5d18513e2"
+    },
+    "part": {
+      "path": "src/chatroom/yoy-link-device-methods.js",
+      "bytes": 34411,
+      "sha256": "a86193f6da0abaf6b59cfd1eb797094c6ba35b3eb47ce378ff6129b3bd22358f"
+    },
+    "child": {
+      "path": "src/chatroom/yoy-link-phone-message-methods.js",
+      "bytes": 13243,
+      "sha256": "3e27315f9d27e1597f928017526295f733cb22463a6e5f7937d09615c1ba6a3d"
+    }
+  },
+  "_recertified": "2026-11-18 beat0548: head re-certified after the send() CC83->30 decomposition (thin sequencer + 10 single-owner helpers). part/child untouched \u2014 their digests still certify the post-#3628 device/phone-message split, which this change does not enter."
+}
