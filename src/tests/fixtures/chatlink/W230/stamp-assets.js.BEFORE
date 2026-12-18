@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+/**
+ * Chat Link — Asset stamp  [CHANGE 0005 — W170, 2026-10-27]
+ * ===============================================================
+ * WHY THIS REWRITE (F15, mechanically proven in W170)
+ *   The v-W6b stamp computed the build id as
+ *       sha256(chat.js + strings.js + sw.js)[0..10]
+ *   while deploy/chat-web/sw.js EMBEDS that same id:
+ *       const _BUILD_ID = '960f8c63ae'; // <<STAMP:BUILD_ID>>
+ *   ⇒ SELF-REFERENCE. Injecting the id changes the bytes that produced it,
+ *     so the sequence has no fixed point. Measured with the real production
+ *     files (W170 evidence, evidence/W170/run-fixedpoint.txt):
+ *         iter1 326590cb41 -> iter2 fe30acfaa9 -> iter3 3287d47c65
+ *              -> iter4 ce9e0d1d23 -> iter5 83ee25f590 -> iter6 929567b489
+ *     Not one iteration ever repeated. Consequence: NO script can legally
+ *     stamp sw.js, so sw.js was hand-edited while index.html/buildid.txt were
+ *     scripted — and production drifted:
+ *         buildid.txt = 326590cb41 | index chip = 326590cb41
+ *         sw.js _BUILD_ID = 960f8c63ae   ← WRONG (proves drift, 2026-10-27T22:57Z)
+ *
+ * FIX (0005)
+ *   1. Hash sw.js in NORMALISED form (marker replaced by a fixed placeholder)
+ *      ⇒ the id no longer depends on the id ⇒ a true fixed point exists and
+ *        the stamp is idempotent (second run writes nothing).
+ *   2. sw.js IS now stamped (marker injected) — one source of truth.
+ *   3. buildid.txt IS now written by the same run (it never was before).
+ *   4. index.html gets all FOUR references stamped — the pre-0005 script only
+ *      touched `src=` refs and silently ignored:
+ *         <span id="hdr-build">ID</span>                      (phone chip)
+ *         navigator.serviceWorker.register('/sw.js?v=ID')     (SW update URL)
+ *      A stale SW registration URL is what keeps a phone pinned to an old SW.
+ *   5. `--check` verifies the 4-way invariant and exits 1 on ANY drift, naming
+ *      the exact field. deploy-gate C6 hashed sw.js but never compared sw.js's
+ *      marker against the id, so it structurally could not see this drift.
+ *
+ * Usage
+ *   node stamp-assets.js                 # stamp (writes only what changed)
+ *   node stamp-assets.js --check         # exit 1 on drift, no writes
+ *   node stamp-assets.js --json
+ *   node stamp-assets.js --dir=<path>    # operate on another chat-web tree
+ *
+ * Exit codes: 0 ok/fresh · 1 drift (--check) · 2 cannot run
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ARGS = process.argv.slice(2);
+const CHECK = ARGS.includes('--check');
+const JSON_OUT = ARGS.includes('--json');
+const DIR_ARG = (ARGS.find((a) => a.startsWith('--dir=')) || '').split('=')[1];
+
+const WEB = DIR_ARG ? path.resolve(DIR_ARG) : path.resolve(__dirname, '..', '..', 'deploy', 'chat-web');
+const INDEX = path.join(WEB, 'index.html');
+const SW = path.join(WEB, 'sw.js');
+const BUILDID_FILE = path.join(WEB, 'buildid.txt');
+const ID_LEN = 10;
+
+const MARK_RE = /const _BUILD_ID = '[0-9a-f]{6,40}';/;
+const MARK_CAPTURE = /const _BUILD_ID = '([0-9a-f]{6,40})';/;
+const PLACEHOLDER = "const _BUILD_ID = '__BUILD_ID__';";
+
+function die(msg) {
+  // W187: every "cannot run" path is exit 2 WITH verdict=ERROR in the payload,
+  // so no consumer has to infer truth from an exit code (W186 lesson).
+  if (JSON_OUT) console.log(JSON.stringify({ ok: false, mode: CHECK ? 'check' : 'stamp', verdict: 'ERROR', error: msg }));
+  else console.error('stamp-assets: CANNOT RUN \u2014 ' + msg + ' (this is NOT drift)');
+  process.exit(2);
+}
+
+// W187 P3: Node's default for an uncaught throw is exit 1 — the SAME code as
+// genuine drift. Measured before this handler: chmod 000 chat.js produced a raw
+// EACCES stack and exit 1, i.e. "your tree drifted" for a permissions problem.
+process.on('uncaughtException', (err) => {
+  die('uncaught ' + ((err && err.code) || 'exception') + ': ' + ((err && err.message) || err));
+});
+
+const HEX = '[0-9a-f]{6,40}';
+
+/**
+ * All four places index.html carries the build id.
+ * NOTE (W170 bug found in harness run #1): replacements are TEMPLATE STRINGS,
+ * not callbacks. A callback receives (match, p1..pn, offset, wholeString) and
+ * appending the id as an extra argument silently landed on `offset` —
+ * producing `chat.js?v=63ca6a3dbc55418`. Templates have no such trap.
+ */
+const INDEX_STAMPERS = [
+  {
+    name: 'chat.js src',
+    re: new RegExp('(src\\s*=\\s*["\']chat\\.js)(\\?v=' + HEX + ')?(["\'])', 'g'),
+    tpl: (id) => '$1?v=' + id + '$3',
+  },
+  {
+    name: 'strings.js src',
+    re: new RegExp('(src\\s*=\\s*["\']strings\\.js)(\\?v=' + HEX + ')?(["\'])', 'g'),
+    tpl: (id) => '$1?v=' + id + '$3',
+  },
+  {
+    name: 'sw.js register',
+    re: new RegExp('(/sw\\.js)(\\?v=' + HEX + ')?', 'g'),
+    tpl: (id) => '$1?v=' + id,
+  },
+  {
+    name: 'hdr-build chip',
+    re: new RegExp('(id="hdr-build"[^>]*>)(' + HEX + ')(<)', 'g'),
+    tpl: (id) => '$1' + id + '$3',
+  },
+];
+
+function readOr(file, fallback) {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    // W187 P1: only "genuinely absent" is evidence of drift. A permission/IO
+    // error says NOTHING about the artifact, so it must not be laundered into
+    // `actual: null` and then reported as a drift field.
+    if (e && e.code === 'ENOENT') return fallback;
+    die('cannot read ' + file + ' (' + ((e && e.code) || (e && e.message) || e) + ')');
+  }
+}
+
+/**
+ * Content-derived id that is INDEPENDENT of the id itself.
+ * sw.js is hashed with its marker blanked to a fixed placeholder, so changes
+ * anywhere else in sw.js still move the id, but the injected value cannot.
+ */
+function buildId() {
+  for (const f of ['chat.js', 'strings.js', 'sw.js']) {
+    if (!fs.existsSync(path.join(WEB, f))) die('missing ' + path.join(WEB, f));
+  }
+  const swText = fs.readFileSync(SW, 'utf8');
+  if (!MARK_RE.test(swText)) die('sw.js has no `const _BUILD_ID = \'<hex>\';` marker to stamp');
+  const h = crypto.createHash('sha256');
+  for (const f of ['chat.js', 'strings.js']) h.update(fs.readFileSync(path.join(WEB, f)));
+  h.update(Buffer.from(swText.replace(MARK_RE, PLACEHOLDER), 'utf8'));
+  return h.digest('hex').slice(0, ID_LEN);
+}
+
+/** Read the four current values (what the phone / SW would actually see). */
+function readState() {
+  const idx = readOr(INDEX, '');
+  const swText = readOr(SW, '');
+  const pick = (re) => {
+    const m = idx.match(re);
+    return m ? m[1] : null;
+  };
+  // Capture the id itself. Stripping non-hex from the WHOLE match was wrong:
+  // the literal word "const" contains hex letters (c,s,t) so the marker read
+  // back as "c960f8c63ae" and every comparison failed spuriously.
+  const swMarker = (swText.match(MARK_CAPTURE) || [])[1] || null;
+  return {
+    buildidTxt: (readOr(BUILDID_FILE, '').trim() || null),
+    swMarker: swMarker,
+    chatRef: pick(new RegExp('src\\s*=\\s*["\']chat\\.js\\?v=(' + HEX + ')')),
+    stringsRef: pick(new RegExp('src\\s*=\\s*["\']strings\\.js\\?v=(' + HEX + ')')),
+    swRegisterRef: pick(new RegExp('/sw\\.js\\?v=(' + HEX + ')')),
+    chip: pick(new RegExp('id="hdr-build"[^>]*>(' + HEX + ')<')),
+  };
+}
+
+const id = buildId();
+const before = readState();
+
+// ── stamp index.html (all four references) ───────────────────────────────────
+const originalIndex = readOr(INDEX, null);
+if (originalIndex === null) die('missing ' + INDEX);
+let nextIndex = originalIndex;
+const indexChanges = [];
+for (const s of INDEX_STAMPERS) {
+  // Count first, then replace with a STRING template.
+  // Bug found in W170 run #2: a replacer FUNCTION returns its value literally —
+  // `$1`/`$3` are NOT expanded — so `<script src="chat.js?v=…">` was replaced by
+  // the literal text `$1?v=63ca6a3dbc$3` and the tag vanished (index −37B,
+  // zero `chat.js` refs left). String replacement expands groups correctly.
+  const hits = (nextIndex.match(s.re) || []).length;
+  if (hits === 0) die('index.html: no ' + s.name + ' reference found — refusing to claim a stamp');
+  nextIndex = nextIndex.replace(s.re, s.tpl(id));
+  indexChanges.push({ field: s.name, hits: hits });
+}
+
+// ── stamp sw.js marker + buildid.txt ────────────────────────────────────────
+const originalSw = readOr(SW, '');
+const nextSw = originalSw.replace(MARK_RE, "const _BUILD_ID = '" + id + "';");
+const buildidText = id + '\n';
+
+const writes = [];
+if (nextIndex !== originalIndex) writes.push({ file: 'index.html', bytes: nextIndex.length });
+if (nextSw !== originalSw) writes.push({ file: 'sw.js', bytes: nextSw.length });
+if (readOr(BUILDID_FILE, '') !== buildidText) writes.push({ file: 'buildid.txt', bytes: buildidText.length });
+
+// ── --check: the 4-way invariant (the thing deploy-gate could not see) ───────
+const FIELDS = [
+  ['buildid.txt', before.buildidTxt],
+  ['sw.js _BUILD_ID', before.swMarker],
+  ['index chat.js?v=', before.chatRef],
+  ['index strings.js?v=', before.stringsRef],
+  ['index /sw.js?v=', before.swRegisterRef],
+  ['index hdr-build chip', before.chip],
+];
+
+if (CHECK) {
+  const drift = FIELDS.filter((f) => f[1] !== id);
+  const payload = {
+    ok: drift.length === 0,
+    mode: 'check',
+    verdict: drift.length === 0 ? 'IN_SYNC' : 'DRIFT',
+    expectedId: id,
+    drift: drift.map((f) => ({ field: f[0], actual: f[1] })),
+    fields: FIELDS.map((f) => f[0] + '=' + f[1]),
+  };
+  if (JSON_OUT) console.log(JSON.stringify(payload, null, 2));
+  else {
+    console.log('Chat Link build-id check — expected ' + id);
+    for (const f of FIELDS) {
+      const ok = f[1] === id;
+      console.log('  ' + (ok ? 'OK  ' : 'DRIFT') + '  ' + f[0].padEnd(22) + ' ' + (f[1] || '(missing)'));
+    }
+    if (drift.length) console.log('  → ' + drift.length + ' of ' + FIELDS.length + ' fields disagree; run: node scripts/chat-link-rig/stamp-assets.js');
+    else console.log('  all ' + FIELDS.length + ' references agree — fixed point reached');
+  }
+  process.exit(drift.length === 0 ? 0 : 1);
+}
+
+// ── stamp mode ───────────────────────────────────────────────────────────────
+if (writes.length === 0) {
+  if (JSON_OUT) console.log(JSON.stringify({ ok: true, mode: 'stamp', verdict: 'FRESH', buildId: id, stale: false, writes: [], changes: indexChanges }, null, 2));
+  else console.log('Chat Link asset stamp — buildId ' + id + '\n  already current — nothing written (idempotent)');
+  process.exit(0);
+}
+
+for (const w of writes) {
+  if (w.file === 'index.html') fs.writeFileSync(INDEX, nextIndex);
+  else if (w.file === 'sw.js') fs.writeFileSync(SW, nextSw);
+  else fs.writeFileSync(BUILDID_FILE, buildidText);
+}
+
+// Post-write self-verification: never report success on a drifted tree.
+const after = readState();
+const bad = FIELDS.map((f) => f[0]).filter((name, i) => {
+  const key = ['buildidTxt', 'swMarker', 'chatRef', 'stringsRef', 'swRegisterRef', 'chip'][i];
+  return after[key] !== id;
+});
+
+const payload = { ok: bad.length === 0, mode: 'stamp', verdict: bad.length === 0 ? 'STAMPED' : 'DRIFT', buildId: id, stale: true, writes: writes, changes: indexChanges, mismatchedAfterWrite: bad };
+if (JSON_OUT) console.log(JSON.stringify(payload, null, 2));
+else {
+  console.log('Chat Link asset stamp — buildId ' + id);
+  for (const c of indexChanges) console.log('  index.html ' + c.field + ': ' + c.hits + ' ref(s) stamped');
+  for (const w of writes) console.log('  wrote ' + w.file + ' (' + w.bytes + ' bytes)');
+  if (bad.length) console.log('  ✗ post-write verification FAILED: ' + bad.join(', '));
+  else console.log('  ✓ post-write verification: all 6 references agree on ' + id);
+}
+process.exit(bad.length === 0 ? 0 : 1);

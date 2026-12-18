@@ -1,0 +1,509 @@
+/**
+ * Tool catalog — System / Memory / Web Browser / Scheduler / Research / Browser Agent
+ * [AME u210] byte-verbatim slice of tool-definitions.js L1223-1716 (sha db560970dd7e5a5b)
+ */
+module.exports = [
+  // ── System ──
+  {
+    type: "function",
+    function: {
+      name: "yoy_health_check",
+      description: "Check tool availability and health.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "request_user_confirmation",
+      description: "Ask user to approve irreversible action. Returns {approved: bool}.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            description: "One-sentence action summary",
+          },
+          details: {
+            type: "string",
+            description: "What changes, what's irreversible",
+          },
+          risk: {
+            type: "string",
+            enum: ["low", "medium", "high"],
+            description: "Risk level",
+          },
+        },
+        required: ["action", "details"],
+      },
+    },
+  },
+  // ── Memory ──
+  {
+    type: "function",
+    function: {
+      name: "memory_read",
+      description: "Read persistent memory by key.",
+      parameters: {
+        type: "object",
+        properties: {
+          key: { type: "string", description: "Memory key" },
+        },
+        required: ["key"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "memory_write",
+      description: "Save to persistent memory for future conversations.",
+      parameters: {
+        type: "object",
+        properties: {
+          key: { type: "string", description: "Memory key" },
+          value: { type: "string", description: "Value (text or JSON)" },
+          domain: {
+            type: "string",
+            enum: ["yoy_ai", "code", "project", "personal", "lessons"],
+            description: "Domain",
+          },
+          priority: {
+            type: "string",
+            enum: ["critical", "high", "normal", "reference"],
+            description: "Priority",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tags",
+          },
+        },
+        required: ["key", "value"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "recall_context",
+      description: "Search long-term memory for relevant past context.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "What to recall" },
+          limit: { type: "number", description: "Max results (default 5)" },
+        },
+        required: ["query"],
+      },
+    },
+  },
+
+  // ── Web Browser ──
+  {
+    type: "function",
+    function: {
+      name: "web_navigate",
+      description: "Navigate browser to URL. Call before web_click/web_type.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "URL to navigate to" },
+        },
+        required: ["url"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_screenshot",
+      description: "Capture browser page screenshot.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_get_text",
+      description: "Extract text from current browser page.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_click",
+      description: "Click web element by CSS selector.",
+      parameters: {
+        type: "object",
+        properties: {
+          selector: { type: "string", description: "CSS selector" },
+        },
+        required: ["selector"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_type",
+      description: "Type into web field by CSS selector.",
+      parameters: {
+        type: "object",
+        properties: {
+          selector: { type: "string", description: "CSS selector" },
+          text: { type: "string", description: "Text to type" },
+        },
+        required: ["selector", "text"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_search",
+      description: "Search web. Returns titles, URLs, snippets.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Search query" },
+          count: {
+            type: "number",
+            description: "Results 1-10 (default 5)",
+          },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_fetch",
+      description: "Fetch webpage as text.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "URL to fetch" },
+        },
+        required: ["url"],
+      },
+    },
+  },
+
+  // ── Scheduler ──
+  {
+    type: "function",
+    function: {
+      name: "manage_schedule",
+      description:
+        "Schedule, list, or cancel tasks. action: create (natural-language schedule e.g. 'daily at 9am'), list, cancel (job_id).",
+      parameters: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["create", "list", "cancel", "cancel_all", "idle"],
+            description: "What to do with the scheduler",
+          },
+          task: {
+            type: "string",
+            description:
+              "Task description in plain English (required for create) — e.g. 'check the weather in your city'",
+          },
+          schedule: {
+            type: "string",
+            description:
+              "When to run in plain English (required for create) — e.g. 'daily at 9am', 'in 10 minutes', 'every hour'",
+          },
+          prompt: {
+            type: "string",
+            description:
+              "LLM-crafted rich prompt to execute when the task fires. Include full context, specific instructions, and desired output format.",
+          },
+          job_id: {
+            type: "string",
+            description: "Job ID to cancel (required for cancel — get IDs from action='list')",
+          },
+        },
+        required: ["action"],
+      },
+    },
+  },
+
+  // ── Research ──
+  {
+    type: "function",
+    function: {
+      name: "research_topic",
+      description:
+        "Multi-agent deep research: decomposes query → parallel sub-agents → source scoring → gap detection → cross-validation → synthesis. Tiers: quick (fast), standard (balanced), deep (thorough), ultra (maximum depth).",
+      parameters: {
+        type: "object",
+        properties: {
+          topic: { type: "string", description: "Topic to research" },
+          depth: {
+            type: "string",
+            enum: ["quick", "standard", "deep", "ultra"],
+            description: "Research depth. Omit to auto-select by query complexity (recommended).",
+          },
+        },
+        required: ["topic"],
+      },
+    },
+  },
+
+  // ── Browser Agent ──
+  {
+    type: "function",
+    function: {
+      name: "web_agent_start",
+      description: "Start browser agent for headed web automation.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "Starting URL" },
+          headless: {
+            type: "boolean",
+            description: "Run headless (default false)",
+          },
+        },
+        required: ["url"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_navigate",
+      description: "Navigate browser agent to URL.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "URL" },
+        },
+        required: ["url"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_screenshot",
+      description: "Screenshot browser agent page. Sensitive fields auto-redacted.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_click",
+      description: "Click element in browser agent.",
+      parameters: {
+        type: "object",
+        properties: {
+          selector: { type: "string", description: "CSS selector" },
+        },
+        required: ["selector"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_autofill",
+      description: "Autofill form fields. Passwords/cards never read by YOY.",
+      parameters: {
+        type: "object",
+        properties: {
+          fields: { type: "object", description: "selector → value pairs" },
+        },
+        required: ["fields"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_type",
+      description: "Type text into browser agent element.",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string", description: "Text to type" },
+          selector: {
+            type: "string",
+            description: "Optional CSS selector to focus",
+          },
+        },
+        required: ["text"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_confirm",
+      description: "HITL gate — confirm irreversible action before proceeding.",
+      parameters: {
+        type: "object",
+        properties: {
+          confirmation: {
+            type: "string",
+            description: "What you're confirming",
+          },
+        },
+        required: ["confirmation"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_status",
+      description: "Get browser agent status — URL, title, state.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_stop",
+      description: "Stop browser agent session.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_check_captcha",
+      description: "Check for CAPTCHA on current page.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_downloads",
+      description:
+        "List downloads observed in this browser agent session (URL, filename). CHECK this list before clicking any download button again — never re-trigger an already-completed download.",
+      parameters: { type: "object", properties: {}, required: [] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_fill_profile",
+      description: "Fill form from saved profile. Never touches passwords/cards.",
+      parameters: {
+        type: "object",
+        properties: {
+          profile: { type: "object", description: "Profile data" },
+        },
+        required: ["profile"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_checkpoint",
+      description: "Save browser agent state for later resume.",
+      parameters: {
+        type: "object",
+        properties: {
+          label: { type: "string", description: "Checkpoint label" },
+        },
+        required: ["label"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_resume",
+      description: "Resume browser agent from checkpoint.",
+      parameters: {
+        type: "object",
+        properties: {
+          label: { type: "string", description: "Checkpoint label" },
+        },
+        required: ["label"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_smart_fill",
+      description: "Auto-detect form fields and fill with provided data.",
+      parameters: {
+        type: "object",
+        properties: {
+          data: {
+            type: "object",
+            description: "Keys match field labels/names",
+          },
+        },
+        required: ["data"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_select",
+      description: "Select dropdown option in browser agent.",
+      parameters: {
+        type: "object",
+        properties: {
+          selector: {
+            type: "string",
+            description: "CSS selector of <select>",
+          },
+          value: { type: "string", description: "Value to select" },
+        },
+        required: ["selector", "value"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_scroll",
+      description: "Scroll browser agent page.",
+      parameters: {
+        type: "object",
+        properties: {
+          direction: {
+            type: "string",
+            enum: ["up", "down"],
+            description: "Direction",
+          },
+          amount: { type: "number", description: "Pixels (default 500)" },
+        },
+        required: ["direction"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_price_monitor",
+      description: "Monitor price on page, alert on change.",
+      parameters: {
+        type: "object",
+        properties: {
+          selector: {
+            type: "string",
+            description: "CSS selector of price element",
+          },
+          target: { type: "number", description: "Target price" },
+          url: { type: "string", description: "URL to monitor" },
+        },
+        required: ["selector"],
+      },
+    },
+  },
+];

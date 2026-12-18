@@ -1,0 +1,79 @@
+#!/bin/sh
+# Boot smoke (2026-10-24, P1-5): 7 boot-zombies in 3 days — merges that
+# passed review but died at next boot (import/TPM/closure/TDZ at module
+# scope). ~2-5s: syntax-parses every production src file + actually
+# require()s the main.js boot closure under an electron stub. Red here =
+# red boot later; do not bypass (if you must: git push --no-verify, loudly).
+echo "🧪 boot-smoke (P1-5)…"
+node "$(git rev-parse --show-toplevel)/scripts/boot-smoke.js" || {
+    echo ""
+    echo "⛔ BLOCKED: boot smoke failed — this push would ship a boot-zombie."
+    echo "   Fix above before pushing."
+    exit 1
+}
+
+protected_branch="main"
+zero_sha="0000000000000000000000000000000000000000"
+
+# P1-6 ref-check fix (2026-11-08): the old check only looked at the
+# *checked-out* branch (git rev-parse --abbrev-ref HEAD), so
+# `git push origin main` from a feature branch bypassed the guard entirely
+# (reproven on 256e0f2fd: feature branch + refs/heads/main ref => exit 0).
+# pre-push hooks receive the actual refs being pushed on stdin, one per
+# line: <local_ref> <local_sha> <remote_ref> <remote_sha>. Guard on the REFS.
+#
+# [2026-11-17 beat, queue row 3.1] DELETE FALSE-POSITIVE fix: until now the
+# verdict ALSO short-circuited on the checked-out branch
+# (current_branch == main => exit 1) BEFORE stdin was ever read. So a pure
+# branch cleanup — `git push origin --delete beat/some-paid-branch` — was
+# rejected with "Direct push to main is not allowed" whenever the worktree
+# happened to sit on main, even though a deletion publishes no commits to any
+# branch (repro: 2010 beat, branch housekeeping). The verdict is now decided
+# from the PUSHED REFS ONLY:
+#   block  <=> some stdin line has remote_ref = refs/heads/main AND a non-zero
+#              local_sha (a real update to main, incl. a force-push)
+#   allow  <=> any non-main remote_ref, from any checkout; and deletions
+#              (local_sha = 40 zeros) of anything EXCEPT main
+# Deleting refs/heads/main itself stays BLOCKED. None of this weakens P1-6:
+# the stdin ref check is still the only verdict, it just stops pre-empting
+# itself on a condition that says nothing about what is being pushed.
+
+pushed_to_main=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -z "$remote_ref" ] && continue
+    if [ "$remote_ref" = "refs/heads/$protected_branch" ]; then
+        if [ "$local_sha" = "$zero_sha" ]; then
+            pushed_to_main=1
+            echo "⛔ BLOCKED: deleting 'refs/heads/$protected_branch' is not allowed ($local_ref -> $remote_ref)."
+        else
+            pushed_to_main=1
+            echo "⛔ BLOCKED: push targets 'refs/heads/$protected_branch' ($local_ref -> $remote_ref, $local_sha)."
+        fi
+    fi
+done
+
+if [ "$pushed_to_main" -eq 1 ]; then
+    echo "   Direct pushes to 'main' are not allowed — any branch, any refspec."
+    echo "   Workflow: git checkout -b feat/xxx → commit → push → gh pr create"
+    echo ""
+    exit 1
+fi
+# ── CATCH RATCHET (2026-11-24) ──────────────────────────────────────────
+# Peer of the CI `catch-ratchet` job (unit-tests.yml): SAME script, SAME
+# baseline file. CI only speaks after the push; this speaks before it, so the
+# swallowed-error class is refused at the machine that introduced it.
+# Why it was needed: on a24076500 the baseline was 210 while the tree measured
+# 204 — 6 sites of headroom — so the very next empty catch PASSED (measured:
+# node scripts/audit-silent-catch.cjs => exit 0, 205 <= 210). Re-frozen to the
+# measured 204; one new site now fails immediately.
+echo "[ratchet] catch-ratchet (swallowed errors)..."
+node "$(git rev-parse --show-toplevel)/scripts/audit-silent-catch.cjs" || {
+    echo ""
+    echo "BLOCKED: swallowed-catch count grew past the frozen baseline."
+    echo "   Fix the empty/silent catch (log it, rethrow it, or return a real"
+    echo "   failure). Do not bump the baseline to make this go away — a raised"
+    echo "   baseline is a lie. Emergency bypass: git push --no-verify, loudly."
+    exit 1
+}
+
+exit 0

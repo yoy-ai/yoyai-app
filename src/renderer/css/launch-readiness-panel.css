@@ -1,0 +1,179 @@
+/* W118 — Launch Readiness panel (admin pre-launch audit). Display only. */
+#yoy-launch-readiness {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#yoy-launch-readiness .yoy-lr-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#yoy-launch-readiness .yoy-lr-title {
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.2px;
+}
+
+#yoy-launch-readiness .yoy-lr-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#yoy-launch-readiness .yoy-lr-good {
+  color: #7ee2a8;
+  background: rgba(126, 226, 168, 0.12);
+}
+
+#yoy-launch-readiness .yoy-lr-warn {
+  color: #f5c26b;
+  background: rgba(245, 194, 107, 0.12);
+}
+
+#yoy-launch-readiness .yoy-lr-bad {
+  color: #ff8f8f;
+  background: rgba(255, 143, 143, 0.12);
+}
+
+#yoy-launch-readiness .yoy-lr-muted {
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+#yoy-launch-readiness .yoy-lr-note {
+  color: rgba(255, 255, 255, 0.72);
+  margin: 6px 0 10px;
+}
+
+#yoy-launch-readiness .yoy-lr-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#yoy-launch-readiness .yoy-lr-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#yoy-launch-readiness .yoy-lr-row:last-child {
+  border-bottom: none;
+}
+
+#yoy-launch-readiness .yoy-lr-name {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+#yoy-launch-readiness .yoy-lr-state {
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+#yoy-launch-readiness .yoy-lr-todos {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#yoy-launch-readiness .yoy-lr-todos-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+#yoy-launch-readiness .yoy-lr-todo-list {
+  margin: 0;
+  padding-left: 18px;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+#yoy-launch-readiness .yoy-lr-todo-list li {
+  margin: 3px 0;
+}
+
+#yoy-lr-refresh {
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#yoy-lr-refresh:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ---- W134 — §10 activation gate + Day-gate reminder (display only) ---- */
+
+#yoy-launch-readiness .yoy-lr-act {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#yoy-launch-readiness .yoy-lr-act-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+#yoy-launch-readiness .yoy-lr-act-headline {
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 8px;
+}
+
+#yoy-launch-readiness .yoy-lr-act-rows {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+#yoy-launch-readiness .yoy-lr-act-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+#yoy-launch-readiness .yoy-lr-act-label {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+#yoy-launch-readiness .yoy-lr-act-value {
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+#yoy-launch-readiness .yoy-lr-act-note {
+  color: #f5c26b;
+  margin-bottom: 6px;
+}
+
+#yoy-launch-readiness .yoy-lr-act-gate {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+#yoy-launch-readiness .yoy-lr-act-remedy {
+  margin-top: 6px;
+  color: #ff8f8f;
+}

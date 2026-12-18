@@ -1,0 +1,120 @@
+name: Build Microsoft Store package (.appx)
+
+# Produces the .appx upload artifact for Partner Center submission.
+#
+# WHY CI AND NOT THE MAC
+# ----------------------
+# electron-builder's appx target is Windows-only. On macOS it shells out to
+# Wine, which is not installed on the HQ Mac (verified: `which wine` -> not
+# found). So the Store package is built here, on windows-latest.
+#
+# IDENTITY
+# --------
+# Partner Center issues three identity values per product. They are NOT secrets
+# in the cryptographic sense, but they must match exactly, so they live in repo
+# secrets to avoid drift:
+#
+#   STORE_IDENTITY_NAME   e.g. 1234YOYAI.YOYAIAGENT
+#   STORE_PUBLISHER       e.g. CN=8f3a1c2e-1111-2222-3333-444455556666
+#
+# Repository variables used for display name and languages are optional.
+#
+# DELIVERY (2026-10-15)
+# ---------------------
+# The .appx is published as a GitHub RELEASE ASSET, not an Actions artifact.
+# Actions artifact storage is account-wide and was permanently over quota
+# ("Failed to CreateArtifact: Artifact storage quota has been hit"), which
+# failed the run even though the build itself succeeded. Release assets use
+# separate storage and are not subject to that quota.
+#
+# This workflow never runs on push — Store submissions are deliberate.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_note:
+        description: "Optional note recorded in the run summary"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  appx:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Guard — identity secrets must be present
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.STORE_IDENTITY_NAME }}" ]; then
+            echo "::error::STORE_IDENTITY_NAME secret is not set. Copy it from Partner Center > Product identity."
+            exit 1
+          fi
+          if [ -z "${{ secrets.STORE_PUBLISHER }}" ]; then
+            echo "::error::STORE_PUBLISHER secret is not set. Copy it from Partner Center > Product identity."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Inject Partner Center identity into package.json
+        shell: bash
+        env:
+          STORE_IDENTITY_NAME: ${{ secrets.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ secrets.STORE_PUBLISHER }}
+        run: |
+          node -e "
+            const fs=require('fs');
+            const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+            p.build.appx.identityName=process.env.STORE_IDENTITY_NAME;
+            p.build.appx.publisher=process.env.STORE_PUBLISHER;
+            fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+            console.log('Injected:', p.build.appx.identityName, p.build.appx.publisher);
+          "
+
+      - name: Generate third-party notices
+        run: npm run prepare:notices
+
+      - name: Verify store identity (guard)
+        run: node scripts/check-store-identity.js
+
+      - name: Build .appx
+        # Store re-signs the package, so a signing cert is not required here.
+        # Disable auto-discovery so the build does not fail looking for one.
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win appx --x64 --publish never
+
+      - name: List output
+        shell: bash
+        run: ls -la dist/*.appx 2>/dev/null || find dist -name "*.appx" -maxdepth 2
+
+      - name: Publish .appx as Release asset
+        # Release assets use separate storage and are NOT subject to the
+        # Actions artifact quota that was failing every prior run.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NOTE: ${{ github.event.inputs.version_note }}
+        run: |
+          set -euo pipefail
+          APPX=$(ls dist/*.appx | head -1)
+          TAG="store-appx-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" "$APPX" \
+            --title "Microsoft Store .appx — $TAG" \
+            --notes "Automated Microsoft Store .appx build (run ${{ github.run_id }}, commit ${{ github.sha }}). Not a product release. ${VERSION_NOTE}" \
+            --repo "${{ github.repository }}"
+          echo "::notice title=Store .appx published::Release $TAG asset $(basename "$APPX")"
