@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-enabled-set.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-enabled-set.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * record_screen — real MP4 screen recording (2026-11-11)
  *
@@ -179,3 +184,6 @@ describe("record_screen — registry wiring", () => {
     expect(src).toMatch(/"record_screen"/);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/tool-handlers/tool-enabled-set.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

@@ -25,9 +25,20 @@ function _budgetOf(acoResult) {
 // turn can project. The archive stays append-only and complete; tiers,
 // memory_search and compaction are untouched (lens change, not memory change).
 const DEFAULT_LIVE_VIEW_MAX_TOKENS = 60_000;
-const TRIVIAL_TURN_CAP = 20_000;
+// [w1222 2026-12-19] Boss directive (after the 2026-12-18 memory deep review):
+// 20_000 -> 40_000. Measured: trivial turns spent 17.6-18.5K of 20K (88-93% —
+// the cap was binding) and covered only ~450 turns vs ~1,244 at 60K. 2x gives the
+// short turn a real view without paying the 60K lens for a one-word ack.
+const TRIVIAL_TURN_CAP = 40_000;
 const TRIVIAL_TURN_CHARS = 64; // a one-liner ack / short command
 const TRIVIAL_TURN_WORDS = 12; // a real request needs more words than this
+
+// [w1222 2026-12-19] A CONTINUATION COMMAND is a task command, not a trivial ack.
+// "Please continue" is 15 chars / 2 words, so the length heuristic classified it
+// as trivial and cut the live view to the trivial cap at the exact moment the
+// agent most needs the task context. Continue-class turns keep the full 60K lens.
+const CONTINUE_CMD_RX =
+  /^(?:please\s+|pls\s+)?(?:continue|cont\.?|go\s+on|go\s+ahead|carry\s+on|keep\s+going|resume|proceed|next|照跑|繼續跑|继续跑|繼續|继续|再跑|放行)\s*[!！。.…]*$/i;
 
 /** Env override wins (operator-set), else the platform default. */
 function _liveViewMaxTokens() {
@@ -48,6 +59,7 @@ function _isTrivialTurn(text) {
   if (t.length > TRIVIAL_TURN_CHARS) return false;
   if (t.includes("?")) return false;
   if (t.split(/\s+/).filter(Boolean).length > TRIVIAL_TURN_WORDS) return false;
+  if (CONTINUE_CMD_RX.test(t)) return false; // [w1222] continuation ≠ trivial
   return true;
 }
 

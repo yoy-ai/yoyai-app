@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-groups.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-groups.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 "use strict";
 /**
  * GapClose G3 (2026-12-01) — file-edit undo pins (OpenManus str_replace_editor parity).
@@ -107,3 +112,6 @@ describe("GapClose G3 — file-edit undo", () => {
     expect(gated).toBe(2);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/runtime/sdk/tools/tool-composition.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

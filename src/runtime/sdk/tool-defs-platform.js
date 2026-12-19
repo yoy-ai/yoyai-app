@@ -16,14 +16,14 @@ const { S, execTool } = require("./tool-state");
 
 const checkSystems = {
   description:
-    "Check system health: disk, memory, YOY process, relay, Ollama, API keys. Returns healthy/warning/critical rating.",
+    "Check system health: disk usage, free memory, uptime. Returns healthy/warning/critical rating. Areas with no active monitor are reported as NOT MONITORED (never a false HEALTHY).",
   inputSchema: jsonSchema({
     type: "object",
     properties: {
       focus: {
         type: "string",
         description:
-          "What to check: 'all' (default), 'disk', 'memory', 'relay', 'ollama', 'yoy_process', 'api_keys', 'agent_traces'",
+          "What to check: 'all' (default), 'disk', 'memory'. Any other area reports NOT MONITORED unless a systems monitor is initialised.",
       },
     },
   }),
@@ -45,7 +45,12 @@ const checkSystems = {
         return `[SystemsMonitor error: ${e.message}]`;
       }
     }
-    // Inline fallback — basic health checks without external monitor
+    // Inline fallback — only disk + memory are measurable in-process.
+    // Any other focus must answer NOT MONITORED, never a false ✅ HEALTHY.
+    const INLINE_FOCUS = ["all", "disk", "memory"];
+    if (!INLINE_FOCUS.includes(focus)) {
+      return `**System Health: ⚪ NOT MONITORED**\n\n• focus: ${focus}\n• systems monitor not initialised in this build — '${focus}' was NOT checked\n• checkable now: 'disk', 'memory'`;
+    }
     try {
       const { execSync } = require("child_process");
       const metrics = {};
@@ -86,6 +91,7 @@ const checkSystems = {
 
       // Uptime
       metrics.uptime = `${(os.uptime() / 3600).toFixed(1)} hours`;
+      metrics.checked = "disk, memory only — systems monitor not initialised";
 
       const icon = status === "critical" ? "🔴" : status === "warning" ? "🟡" : "✅";
       const alertStr = alerts.length

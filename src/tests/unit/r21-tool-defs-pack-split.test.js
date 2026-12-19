@@ -1,4 +1,7 @@
 /**
+ * [RE-PIN 2026-12-19 20:30, Brian] PIN moved a1d964b4dc → 4e4247c4a8 after rebase onto main (pro-strip dead-code deletion shrank the 7 packs 152874 → 152589 B).
+ * [RE-PIN 2026-12-19 late, Hugo] PIN moved 83addd39e4 → a1d964b4dc. Reason: #5234 edited tool-defs-platform.js (check_systems honest focus: description + NOT MONITORED path) so the 7 pack bodies grew 152339 → 152874 bytes (+535); no main ancestor carries the new bytes yet, so the pin is anchored to the PR-head merge commit (first commit where the packs are byte-identical to live). Previous move:
+ * [RE-PIN 2026-12-19] PIN moved 651c593990c5 → 83addd39e4. Reason: 651c5939 was no longer an ancestor of main (history rewritten) so G7 was red on pristine main. Re-pinned to the last main commit touching any of the 7 packs (verified ancestor of main + HEAD, packs byte-identical to live).
  * [RE-PIN 2026-12-01 07:5x, Charles] PIN moved 98a30a661acb → 651c593990c5. Reason: #4841 (gapclose-g3 file-edit undo —
  * save_file snapshot history + undo_file tool) added one tool definition, so the 7 pack bodies grew
  * 149871 → 152339 bytes (G3 tool defs 138 → 139, G4 export keys 131 → 132 in the same commit). No main
@@ -82,7 +85,7 @@ const path = require("path");
 
 const REPO = path.join(__dirname, "..", "..");
 const SDK = path.join(REPO, "runtime/sdk");
-const PIN = "651c593990c57ab795e72ac479ae4a9f01a22d2a"; // [RE-PIN 2026-11-30 21:00, Charles] #4821 edited tool-defs-browser.js (15240→15266B) post-pin and merged, so G2 was red on pristine main @98a30a661. Re-pinned to the merge commit — a permanent main ancestor, the last commit touching any of the 7 packs (`git log -1 -- <7 packs>`), packs byte-identical to live.
+const PIN = "4e4247c4a8eeff3d52ce909ee60a6ce4be0bbeaf"; // [RE-PIN 2026-12-19 20:30, Brian] pro-strip dead-code deletion (tool-defs-perception.js unreachable callees removed) -> packs 152874 -> 152589 B; pin = the rebased commit carrying the final pack bytes. [RE-PIN 2026-12-19 late, Hugo] #5234 edited tool-defs-platform.js (check_systems honest focus: description + NOT MONITORED path) so G2 was red on the PR — live 152874 vs pinned 152339 (+535 bytes). Re-pinned to the PR-head merge commit (ancestor of HEAD, packs byte-identical to live; the old pin 83addd39e4 predates the edit). // [RE-PIN 2026-12-19] the old pin 651c5939 was no longer an ancestor of main (history rewritten), so G7 was red on pristine main. Re-pinned to the last main commit touching any of the 7 packs (verified ancestor of main + HEAD, packs byte-identical to live). // [RE-PIN 2026-11-30 21:00, Charles] #4821 edited tool-defs-browser.js (15240→15266B) post-pin and merged, so G2 was red on pristine main @98a30a661. Re-pinned to the merge commit — a permanent main ancestor, the last commit touching any of the 7 packs (`git log -1 -- <7 packs>`), packs byte-identical to live.
 
 const PACKS = ["core", "perception", "browser", "desktop", "documents", "knowledge", "platform"];
 
@@ -362,7 +365,10 @@ describe("R21 tool-defs pack split lineage", () => {
     // Census 140 as of the 2026-12-13 amendment (+browser_site_consent, #5123 — additive; the per-site
     // consent loop needs a dispatchable tool). Predecessors: 139 (2026-12-01 G3 amendment, +undo_file #4841),
     // 138 (2026-11-29 BU-gap U2, +web_agent_downloads), 137 (2026-11-19).
-    expect(keys.length).toBe(140);
+    // [re-anchor 2026-12-18] 141: +web_agent_extract (defined in the governance pack —
+    // pack bytes frozen, so G2 byte-equality and G4 pack export count (132) are unchanged).
+    // [re-anchor 2026-12-19] 142: +web_agent_batch (cell-loop Phase 2)
+    expect(keys.length).toBe(142);
     for (const k of keys) {
       expect(typeof defs[k].description).toBe("string");
       expect(defs[k].inputSchema).toBeTruthy();

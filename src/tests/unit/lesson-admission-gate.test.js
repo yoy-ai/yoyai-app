@@ -162,5 +162,31 @@ describe("lesson-admission-gate", () => {
       expect(r.admit).toBe(true);
       expect(r.reason).toBe("test-worker-bypass");
     });
+
+    // [w1221 2026-12-18] LessonExtractor.formatLesson writes "Task: <summary>"
+    // — a "please continue" turn became a 3KB lesson because the anchored
+    // lifecycle regex only matched the phrase alone.
+    it("[w1221] rejects a lesson whose Task line is lifecycle chatter", () => {
+      const body =
+        "Task: Please continue\n" +
+        "Solution: root cause was a stale cache; fixed by clearing it and adding a guard. " +
+        LONG +
+        " " +
+        LONG;
+      const r = admitLesson({ key: "lesson_1797597778853", value: body });
+      expect(r.admit).toBe(false);
+      expect(r.reason).toBe("lifecycle-task-title");
+    });
+
+    it("[w1221] still admits a real lesson with a proper Task line", () => {
+      const body =
+        "Task: Fix the GC log noise after worktree prune\n" +
+        "Solution: root cause was a stale worktree registration; fixed in #4703. " +
+        LONG +
+        " " +
+        LONG;
+      const r = admitLesson({ key: "lesson_1797597778854", value: body });
+      expect(r.admit).toBe(true);
+    });
   });
 });

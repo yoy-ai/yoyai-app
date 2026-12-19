@@ -208,7 +208,7 @@ let _warnedAmeBindFailure = false;
 let _ameOverrideForTest = null;
 function rebindAmeFacade() {
   try {
-    const ame = _ameOverrideForTest || require("../../runtime/ame");
+    const ame = _ameOverrideForTest || (() => { throw new Error("Pro module stripped from the free release tree"); })();
     _ameFacade = _dataDir ? ame.createAME({ dataDir: _dataDir }) : null;
   } catch (_) {
     _ameBindFailures += 1;
@@ -272,6 +272,7 @@ module.exports = {
   __laneBAmeFacadeStats: () => ({ ameBindFailures: _ameBindFailures, warnedAmeBindFailure: _warnedAmeBindFailure }),
   __laneBSetAmeForTest: (v) => { _ameOverrideForTest = v; },
   __laneBRebindAmeFacadeForTest: () => { rebindAmeFacade(); },
+  __laneBResetAmeFacadeWarnForTest: () => { _warnedAmeBindFailure = false; },
   // [LaneB b25 2026-11-09] memory-integrity fail-open visibility (restored 2026-11-11)
   laneBRecallErrors,
   laneBMemoryWriteErrors,

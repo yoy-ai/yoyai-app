@@ -204,6 +204,17 @@ function admitLesson(input) {
     return { admit: false, reason: "lifecycle-chatter", bodyChars: body.length };
   }
 
+  // Rule: the lesson's own "Task:" line is pure lifecycle chatter.
+  // [w1221 2026-12-18] LessonExtractor.formatLesson writes "Task: <summary>"
+  // (e.g. "Task: Please continue"), so the anchored LIFECYCLE_NOISE_RX above
+  // can never match — the body is the whole reply, not the phrase alone. The
+  // gate admitted thousands of "Task: Please continue" transcripts that way
+  // (lesson_1797597778853 = a 3KB dump of a "Please continue" turn).
+  const _taskLine = /^\s*(?:\*\*)?Task(?:\*\*)?\s*:\s*(.+)$/m.exec(body);
+  if (_taskLine && LIFECYCLE_NOISE_RX.test(_taskLine[1].trim())) {
+    return { admit: false, reason: "lifecycle-task-title", bodyChars: body.length };
+  }
+
   // Rule: transport weather without any learning content.
   const effLen = effectiveLength(body);
   const hasSubstance = effLen >= MARKER_MIN_CHARS && SUBSTANCE_MARKERS.some((rx) => rx.test(body));

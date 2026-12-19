@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js, executor-prelude-family.js, tool-enabled-set.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-executor.js + executor-prelude-family.js + tool-enabled-set.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 // fleet-tool-gate.test.js — fleet-audit 2026-10-24
 //
 // WHY: the W4 governance wave (2026-10-23) shipped tool definitions
@@ -161,3 +166,6 @@ describe("fleet audit 2026-10-24 — advertised tools must dispatch", () => {
     expect(gate).toBeGreaterThan(-1);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/tool-executor.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

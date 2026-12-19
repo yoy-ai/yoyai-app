@@ -85,6 +85,22 @@ const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 // Eliminates redundant exec during capability routing (same CLI probed many times)
 const _installCache = new Map();
 
+// [2026-12-19] Hub-version probe memo — MEASURED engine.init() hang > 120 s.
+// isHubAvailable() exec'd `cli-hub --version` (1,825 ms) for EVERY probed app;
+// a cold init probes 68 discovered apps → ~124 s of serial subprocess time.
+// A verified hub is remembered for CACHE_TTL; a failed probe is cooled down.
+let _hubAvailableAt = 0;
+let _hubVersionFailedAt = 0;
+const HUB_VERSION_FAIL_COOLDOWN_MS = 60000;
+
+// [2026-12-19] Per-process budget for the exec `cli-hub search` fallback.
+// MEASURED: search = 1,070 ms per call, paid once per discovered app that
+// missed the catalogue match (68 apps → ~73 s of the same init hang). Plausible
+// hits are answered locally from the cached catalogue (_localTemplateMatch),
+// so the subprocess search is a bounded fallback only.
+const SEARCH_EXEC_BUDGET = 3;
+let _searchExecUsed = 0;
+
 // Map: normalized app name → cli-anything template entry
 const _appToTemplate = null;
 
@@ -138,22 +154,44 @@ function normalizeAppName(name) {
  * Fetch all available cli-anything templates as JSON.
  * Returns array of { name, display_name, description, category, entry_point, ... }
  */
+// Timeout budget for `cli-hub list --json` — MEASURED on the build machine
+// (2026-12-19): cold start = 11,557 ms (python import cost); --version 1,825 ms,
+// search 1,070 ms, info 917 ms. The previous 10,000 ms budget sat BELOW the
+// measured cost, so the list call timed out on every probe → this function
+// returned [] → lookupTemplate() returned null → the whole Tier-0
+// cli-anything bridge silently reported "app has no template" while the hub
+// was installed and healthy. 30 s = 2.5× the measured worst case.
+const TEMPLATE_LIST_TIMEOUT_MS = 30000;
+// A timed-out list must NOT be retried by the next probe: with no negative
+// cache each app probed at init paid its own 10 s timeout serially (15 probes
+// ≈ 3 min — the measured engine-init stall). Remember the failure for a minute.
+const TEMPLATE_LIST_FAIL_COOLDOWN_MS = 60000;
+let _templateListFailedAt = 0;
+
 async function fetchTemplateList() {
   const now = Date.now();
   if (_templateCache && now - _templateCacheTime < CACHE_TTL) {
     return _templateCache;
   }
+  // Negative cache: a recent failure short-circuits every probe for a minute.
+  if (_templateListFailedAt && now - _templateListFailedAt < TEMPLATE_LIST_FAIL_COOLDOWN_MS) {
+    return [];
+  }
 
   try {
     await _ensureHubBin();
     const { stdout } = await execAsync(`"${CLI_HUB_BIN}" list --json 2>/dev/null`, {
-      timeout: 10000,
+      timeout: TEMPLATE_LIST_TIMEOUT_MS,
     });
     const templates = JSON.parse(stdout);
     _templateCache = templates;
     _templateCacheTime = now;
+    _templateListFailedAt = 0;
     return templates;
   } catch (err) {
+    _templateListFailedAt = Date.now();
+    const _t = _tregTrail("fetchTemplateList/list", err);
+    if (_t) logger.warn(_t);
     if (global.YOY_DEBUG) logger.warn(`[template-registry] Could not fetch template list: ${err.message}`);
     return [];
   }
@@ -223,6 +261,48 @@ const APP_ALIASES = {
  *   2. Fallback: cli-hub info Status field (covers harnesses without a
  *      conventional entry-point binary).
  */
+/**
+ * One-shot scan of installed cli-anything harness entry points.
+ *
+ * [2026-12-19] MEASURED: isCLITemplateInstalled() exec'd `command -v` AND
+ * `cli-hub info` (917 ms) PER PROBED APP; 68 apps at init → ~13 s of the
+ * remaining engine-init stall (after the hub-version memo). The installed
+ * entry points are just cli-anything-* binaries in a handful of dirs, so ONE
+ * scan answers every template with a local Set lookup.
+ *
+ * MEASURED on the build machine: the 4 installed harnesses live in
+ * ~/Library/Python/3.15/bin — NOT on PATH — so the old PATH probe reported
+ * them as "not installed". The Python user-bin glob covers them.
+ *
+ * Returns null on scan failure so the caller keeps the legacy per-template
+ * probes as a fallback (never silently report "not installed" on error).
+ */
+let _harnessSetCache = null;
+let _harnessSetCacheTime = 0;
+
+async function getInstalledHarnessSet() {
+  if (_IS_WIN) return null; // legacy per-template probes stay the Windows path
+  if (_harnessSetCache && Date.now() - _harnessSetCacheTime < CACHE_TTL) return _harnessSetCache;
+  try {
+    const { stdout } = await execAsync(
+      'ls -1 ~/.local/bin/cli-anything-* /opt/homebrew/bin/cli-anything-* /usr/local/bin/cli-anything-* "$HOME"/Library/Python/*/bin/cli-anything-* "$HOME"/.local/pipx/venvs/*/bin/cli-anything-* "$HOME"/Library/Application\\ Support/pipx/venvs/*/bin/cli-anything-* 2>/dev/null; true',
+      { timeout: 5000 },
+    );
+    const set = new Set();
+    for (const line of String(stdout || "").split("\n")) {
+      const m = line.trim().match(/cli-anything-([a-z0-9_-]+)$/i);
+      if (m) set.add(m[1].toLowerCase());
+    }
+    _harnessSetCache = set;
+    _harnessSetCacheTime = Date.now();
+    return set;
+  } catch (err) {
+    const _t = _tregTrail("getInstalledHarnessSet/scan", err);
+    if (_t) logger.warn(_t);
+    return null; // caller falls back to the legacy probes
+  }
+}
+
 async function isCLITemplateInstalled(templateName) {
   // Sanitize templateName to prevent shell injection (allow [a-z0-9-_])
   const safe = String(templateName || "").replace(/[^a-z0-9\-_]/gi, "");
@@ -233,6 +313,16 @@ async function isCLITemplateInstalled(templateName) {
   const cacheKey = `inst:${safe}`;
   if (_installCache.has(cacheKey) && Date.now() - _installCache.get(cacheKey).t < CACHE_TTL) {
     return _installCache.get(cacheKey).v;
+  }
+
+  // 0. One-shot installed-harness set (2026-12-19 perf) — replaces the
+  //    per-app `command -v` + `cli-hub info` exec pair (~13 s over 68 apps).
+  //    A null return (scan failed) falls through to the legacy probes below.
+  const harnessSet = await getInstalledHarnessSet();
+  if (harnessSet) {
+    const hit = harnessSet.has(safe.toLowerCase());
+    _installCache.set(cacheKey, { t: Date.now(), v: hit });
+    return hit;
   }
 
   // 1. Entry-point binary on PATH (most reliable — this is what we execute)
@@ -304,11 +394,19 @@ async function getInstalledCLISet() {
  * Check if cli-anything-hub itself is installed and functional.
  */
 async function isHubAvailable() {
+  const now = Date.now();
+  // [2026-12-19] Memoised hit + failed-probe cooldown. Without this the
+  // 1,825 ms `--version` exec ran once per probed app (68 apps ≈ 124 s).
+  if (_hubAvailableAt && now - _hubAvailableAt < CACHE_TTL) return true;
+  if (_hubVersionFailedAt && now - _hubVersionFailedAt < HUB_VERSION_FAIL_COOLDOWN_MS) return false;
   try {
     await _ensureHubBin();
     await execAsync(`"${CLI_HUB_BIN}" --version 2>/dev/null`, { timeout: 3000 });
+    _hubAvailableAt = now;
+    _hubVersionFailedAt = 0;
     return true;
   } catch (err) {
+    _hubVersionFailedAt = Date.now();
     const _t = _tregTrail("isHubAvailable/version", err);
     if (_t) logger.warn(_t);
     return false;
@@ -338,12 +436,47 @@ async function lookupTemplate(appName) {
 
   if (match) return match;
 
+  // LOCAL fuzzy pass (2026-12-19 perf): the catalogue is already in memory, so
+  // a plausible name correlation costs no subprocess. MEASURED: the exec
+  // `cli-hub search` fallback below costs 1,070 ms per call and was paid by
+  // every discovered app that missed the exact match (68 apps → ~73 s of the
+  // 120 s+ engine-init hang). Same plausibility rule as searchTemplate():
+  // equal / prefix / containment — a mid-word substring hit is still rejected.
+  const localHit = _localTemplateMatch(templates, normalized);
+  if (localHit) return localHit;
+
   // AUTO-SEARCH fallback (2026-12-18): exact + alias match missed. The catalog
   // has 103 CLIs whose names rarely equal a macOS bundle name ("Notes" vs
   // "notes-cli", "Blender" vs "blender"). Ask cli-hub itself rather than
   // giving up — the returned entry is verified against the template list so a
   // fuzzy hit can never invent a CLI that is not installable.
+  // Bounded (2026-12-19): at most SEARCH_EXEC_BUDGET subprocess searches per
+  // process — the fallback must never scale with the number of installed apps.
+  if (_searchExecUsed >= SEARCH_EXEC_BUDGET) return null;
+  _searchExecUsed++;
   return await searchTemplate(appName);
+}
+
+/**
+ * Local plausibility match over the cached template catalogue [2026-12-19].
+ * Mirrors searchTemplate()'s acceptance rule without a subprocess: the
+ * template name (or display name) must correlate with the query — equal, a
+ * prefix of one another, or containment.
+ */
+function _localTemplateMatch(templates, nq) {
+  if (!nq || !Array.isArray(templates)) return null;
+  for (const t of templates) {
+    const nn = normalizeAppName(t && t.name);
+    const dn = normalizeAppName(t && t.display_name);
+    const ok =
+      nn === nq ||
+      nn.startsWith(nq) ||
+      nq.startsWith(nn) ||
+      nq.includes(nn) ||
+      (dn && (dn === nq || dn.startsWith(nq) || nq.startsWith(dn)));
+    if (ok) return t;
+  }
+  return null;
 }
 
 /**
@@ -367,6 +500,16 @@ async function searchTemplate(appName) {
     if (!hit) return null;
 
     const name = hit[1];
+    // Plausibility guard (2026-12-19): `cli-hub search` returns ANY fuzzy hit —
+    // MEASURED: search "Notes" → first hit "notebooklm" (the query is only a
+    // mid-word substring). Accepting it makes probeApp probe+install an
+    // unrelated CLI for 3 min. Require the hit name to correlate with the
+    // query: equal, a prefix of one another, or the query contains the name.
+    const nq = normalizeAppName(appName);
+    const nn = normalizeAppName(name);
+    const plausible = nn === nq || nn.startsWith(nq) || nq.startsWith(nn) || nq.includes(nn);
+    if (!plausible) return null;
+
     const templates = await fetchTemplateList();
     const canonical = templates.find((t) => t.name === name);
     return canonical || { name, display_name: name, description: "" };
@@ -490,10 +633,20 @@ async function autoInstallTemplate(templateName) {
 
   const p = (async () => {
     try {
+      // PEP 668: `cli-hub install` shells out to `pip install`. On Homebrew /
+      // OS-managed Python the interpreter is marked externally-managed and pip
+      // refuses instantly ("error: externally-managed-environment"), so EVERY
+      // auto-install died before downloading anything. PIP_BREAK_SYSTEM_PACKAGES
+      // is pip's documented override; PIP_USER keeps the install in the user
+      // site (~/Library/Python/<X.Y>) so the system Python stays untouched.
       await _ensureHubBin();
       const { stdout } = await execAsync(`"${CLI_HUB_BIN}" install ${safe} 2>&1`, {
-        timeout: 180000, // 3 min — pip installs can be slow on first run
+        // 2026-12-19: installs are now fired from probeApp WITHOUT awaiting, so
+        // this budget is the real completion window — MEASURED 2–6 min for
+        // four harnesses (13:33–13:44). 180 s killed every install mid-pip.
+        timeout: 600000, // 10 min — background pip install
         maxBuffer: 1024 * 1024,
+        env: { ...process.env, PIP_BREAK_SYSTEM_PACKAGES: "1", PIP_USER: "1" },
       });
       const ok = await isCLITemplateInstalled(safe); // ground-truth verify
       _installAttempts.set(safe, { t: Date.now(), ok });
@@ -532,9 +685,14 @@ async function probeApp(appName) {
   // Check if the template CLI is installed
   let installed = await isCLITemplateInstalled(template.name);
   if (!installed) {
-    // P0: auto-install the harness instead of skipping (was: log + return null)
-    installed = await autoInstallTemplate(template.name);
-    if (!installed) return null;
+    // P0: auto-install the harness instead of skipping (was: log + return null).
+    // MEASURED (2026-12-19): a real `cli-hub install` takes 2–6 min (4 harnesses
+    // landed 13:33–13:44) while the awaited budget was 180 s → probeApp stalled
+    // 3 min (Notes: 192 s) and STILL returned null. So: kick the install off in
+    // the background and answer now — a later probe picks it up once pip
+    // finishes. Never block a capability probe on a package download.
+    autoInstallTemplate(template.name).catch(() => {});
+    return null;
   }
 
   // Template found and installed — return capabilities

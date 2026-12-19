@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-executor.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * [win-sync w1138c] read_qrcode was a ghost tool on Mac: the executor case, the read-only mode list and the
  * decoder were all present, but no declaration existed — so the model could never call it. A handler nobody
@@ -52,3 +57,6 @@ describe("read_qrcode is reachable, not just implemented", () => {
 // no hash, size or length expectation moved, so no assertion is edited here.
 // Recorded per the union rule (PR #5107 precedent) so the gate report and the
 // diff say the same thing.
+
+// [guard-drift re-anchor 2026-12-19] src/tool-executor.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

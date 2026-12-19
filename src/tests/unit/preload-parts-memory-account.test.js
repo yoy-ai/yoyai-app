@@ -86,6 +86,12 @@ const POST_PIN_REMOVALS = Object.freeze({
 });
 
 const POST_PIN_CHANNELS = Object.freeze({
+  // [2026-12-19] mcp-set-enabled — Extensions MCP on/off persisted (config.enabled):
+  // handler in integration-mcp-handlers.js writes the flag then starts/stops. The old
+  // mcp-toggle-server was start/stop only (and compared against a status the real
+  // manager never emits), so the switch could not pause a server or survive a restart.
+  // Lands in the SAME commit as this declaration.
+  "mcp-set-enabled": "mcp-toggle-enable-persist-1219",
   // [2026-12-07 PR #5000 Brian] 14-day sign-in ASK (never a wall): the renderer asks the main process
   // whether to show the non-blocking prompt, and reports that it was shown. shouldBlock() is false in
   // every state by construction, so these channels can never gate a turn.

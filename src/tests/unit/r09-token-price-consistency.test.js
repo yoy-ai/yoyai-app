@@ -12,6 +12,7 @@
  * feed the same context budget.
  *
  * [AME C840 re-anchor] aco.js changed in PR #1580; token-price pin re-verified.
+ * [re-anchor 2026-12-19] aco.js require path changed (script-weights moved ame/ -> sdk/); token-price pin re-verified.
  * CONTRACT LOCKED HERE:
  *   - ACO and the offloader must price identical text identically
  *   - the weighted-char budget must be the same scale as _weightedChars output

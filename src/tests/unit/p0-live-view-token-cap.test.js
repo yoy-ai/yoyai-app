@@ -7,7 +7,7 @@
  *
  * Contract (lens change, NOT a memory change):
  *   - DEFAULT_LIVE_VIEW_MAX_TOKENS = 60000 caps the live view.
- *   - A trivial turn (short user text) tightens the cap to 20000.
+ *   - A trivial turn (short user text) tightens the cap to 40000 ([w1222]).
  *   - YOY_LIVE_VIEW_MAX_TOKENS env override.
  *   - Applied to the LIVE VIEW ONLY: the archive stays append-only and
  *     complete; tiers / memory_search / compaction are untouched.
@@ -22,7 +22,7 @@ const live = require("../../runtime/sdk/live-history-projection");
 const hp = require("../../runtime/sdk/history-projection");
 
 const DEFAULT_LIVE_VIEW_MAX_TOKENS = 60000;
-const TRIVIAL_TURN_CAP = 20000;
+const TRIVIAL_TURN_CAP = 40000;
 
 function makeHistory(n, chars) {
   const out = [];
@@ -67,7 +67,7 @@ describe("[win#972 port] live-view token cap — projectForTurn", () => {
     expect(view.totals.budget).toBeLessThanOrEqual(DEFAULT_LIVE_VIEW_MAX_TOKENS);
   });
 
-  it("T2: 1M budget + trivial one-line turn — tightened to 20K", () => {
+  it("T2: 1M budget + trivial one-line turn — tightened to 40K", () => {
     const view = live.projectForTurn({
       dataDir: tmp,
       topicContext: { id: "CAP" },
@@ -77,6 +77,22 @@ describe("[win#972 port] live-view token cap — projectForTurn", () => {
     });
     expect(view).toBeTruthy();
     expect(view.totals.spent).toBeLessThanOrEqual(TRIVIAL_TURN_CAP);
+  });
+
+  // [w1222 2026-12-19] Boss directive: a CONTINUATION command is not a trivial
+  // ack — it must keep the full 60K lens (the agent needs the task context).
+  it("T2b: 'Please continue' keeps the normal 60K lens (not trivial)", () => {
+    for (const turnText of ["Please continue", "continue", "繼續", "go ahead", "照跑"]) {
+      const view = live.projectForTurn({
+        dataDir: tmp,
+        topicContext: { id: "CAP" },
+        budgetTokens: 1_000_000,
+        liveMessages: BIG_HISTORY,
+        turnText,
+      });
+      expect(view).toBeTruthy();
+      expect(view.totals.budget).toBe(DEFAULT_LIVE_VIEW_MAX_TOKENS);
+    }
   });
 
   it("T3: YOY_LIVE_VIEW_MAX_TOKENS env override is honoured", () => {

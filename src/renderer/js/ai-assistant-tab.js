@@ -36,7 +36,21 @@ async function loadAIAssistantTab() {
   // Check if email is connected
   try {
     const cfg = await YOY.getConfig();
-    const emailConnected = cfg?.integrations?.email?.connected || cfg?.connectors?.email?.connected;
+    // Truth sources for "email connected" (2026-12-19): the wizard persists to
+    // cfg.connectors.email (legacy copy in cfg.integrations.email). A mailbox
+    // registered via email-accounts-add also counts — it is what the proactive
+    // digest actually reads, so the card, the banner and the digest can never
+    // disagree about whether mail is reachable.
+    let emailConnected = cfg?.integrations?.email?.connected || cfg?.connectors?.email?.connected || false;
+    if (!emailConnected) {
+      try {
+        const accounts = await YOY.emailAccountsList(false);
+        const list = Array.isArray(accounts) ? accounts : accounts?.accounts || [];
+        emailConnected = list.some((a) => a && a.enabled !== false);
+      } catch (e) {
+        logError("ai_assistant_email_accounts", e);
+      }
+    }
     const onboarding = document.getElementById("ai-onboarding-banner");
 
     // Honest-capability gating: Email/Calendar Intelligence cards only
@@ -329,7 +343,8 @@ function _buildActivityLogHTML(log, stats) {
   html += "<strong>" + (stats.totalDiscarded || 0) + "</strong> discarded";
   html += "</div>";
   if (log.length === 0) {
-    html += '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">No activity yet.</div>';
+    html +=
+      '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 20px;">No activity yet.</div>';
   } else {
     for (const entry of log) html += _activityLogEntryHTML(entry);
   }

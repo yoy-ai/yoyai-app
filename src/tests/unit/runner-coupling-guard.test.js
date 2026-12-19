@@ -72,6 +72,44 @@ describe("runner coupling", () => {
     ).toEqual([]);
   });
 
+  // [un-dark 2026-12-18, the half of window #1220's inverse rule that needs no script-style list] The test above
+  // checks "node:test file => excluded". Its inverse - "excluded => runs somewhere else" - needs the list of
+  // script-style files that window keeps in scripts/node-script-tests.json. [2026-12-19 mac-noderunner-1219]
+  // this tree keeps that list now too, and the whole inverse rule (every literal exclude is node:test-only OR
+  // named there) is asserted next to the runner that owns the list: src/tests/unit/run-node-tests.test.js.
+  // This half stays here, it needs no list: a LITERAL exclude may not name a file vitest can run - one that imports
+  // vitest in code or uses the dual-runner shim - nor a file that does not exist. Measured: w1109-a5-gmail-
+  // oauth-timeout-release (it imports vitest) sat behind a literal for 35 days, 5 tests dark.
+  it("no literal exclude names a file vitest can run, or a file that does not exist", () => {
+    const lines = fs.readFileSync(CONFIG, "utf8").split(/\r?\n/);
+    const literal = [];
+    let inExclude = false;
+    for (const line of lines) {
+      if (/exclude:\s*\[/.test(line)) inExclude = true;
+      if (!inExclude) continue;
+      if (/\.\.\.nodeTestExcludes\(\)/.test(line)) break;
+      const m = line.match(/"\*\*\/src\/tests\/unit\/([^"]+\.test\.js)"/);
+      if (m) literal.push(m[1]);
+    }
+    expect(literal.length).toBeGreaterThan(20); // the list was read, not missed
+    const offenders = literal.filter((base) => {
+      const full = path.join(UNIT_DIR, base);
+      if (!fs.existsSync(full)) return true; // a literal that names no file is dead config
+      if (isNodeTestOnly(full)) return false; // legitimately excluded: node:test-only, vitest cannot collect it
+      const code = stripComments(fs.readFileSync(full, "utf8"));
+      const vitestCanRunIt =
+        /from\s+["']vitest["']|require\(\s*["']vitest["']\s*\)/.test(code) ||
+        /globalThis\.(test|describe|it)\b/.test(code);
+      return vitestCanRunIt;
+    });
+    expect(
+      offenders,
+      `These files are literally excluded from vitest although vitest can run them (or they do not exist),\n` +
+        `so they run under NO runner. Fix: delete the literal in vitest.config.js and make the file green here:\n` +
+        offenders.map((f) => `  ${f}`).join("\n"),
+    ).toEqual([]);
+  });
+
   // [un-dark 2026-12-18, port of window 9aa725be6 (#1113)] THE OTHER HALF OF THE COUPLING. The test above checks
   // "node:test file => excluded"; it never checked "excluded => really node:test". The detector used to match its
   // markers on the RAW text, so 18 plain vitest files (globals:true) whose HEADER says `(was require("node:test") …)`

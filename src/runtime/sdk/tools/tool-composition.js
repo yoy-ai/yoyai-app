@@ -263,12 +263,10 @@ function _applySecurityFilter(base, sec, devMode) {
 
   // Voice tools removed from LLM schema (2026-05-04) — TTS/STT is chatroom infrastructure
 
-  // MCP Plugins — gate all MCP tools when lock is ON
-  if (sec.mcpPlugins === false) {
-    for (const k of Object.keys(base)) {
-      if (k.startsWith("mcp_")) delete base[k];
-    }
-  }
+  // MCP tools (mcp_*) are no longer gated by a separate Security-tab flag —
+  // the MCP Plugins switch was removed 2026-12-19 (Boss directive). Per-server
+  // on/off lives in Extensions; Safe Mode still hides every MCP tool via
+  // SAFE_MODE_TOOLS (returned above when lockedMode === true).
 
   base.list_action_recipes = listActionRecipes;
   base.search_failures = searchFailures; // P3a: failure-pattern memory — always available
@@ -360,10 +358,30 @@ function _applyDegradationGate(base) {
       // [win-sync w1134] the emergency keep-set carries the LOCAL generation family as well: documents,
       // spreadsheets, PDF, charts, diagrams and SVG need nothing from the network, so "Emergency Mode" must
       // not be the moment the assistant forgets how to write a file.
-      const EMERGENCY = ["shell_exec", "read_file", "save_file", "memory_read", "memory_write",
-        "recall_context", "todo_read", "todo_write", "web_search", "web_fetch", "yoy_health_check",
-        "create_document", "create_spreadsheet", "create_pdf", "createChart", "create_diagram", "create_svg",
-        "read_pdf", "update_pdf", "fill_pdf", "merge_pdf", "read_spreadsheet"];
+      const EMERGENCY = [
+        "shell_exec",
+        "read_file",
+        "save_file",
+        "memory_read",
+        "memory_write",
+        "recall_context",
+        "todo_read",
+        "todo_write",
+        "web_search",
+        "web_fetch",
+        "yoy_health_check",
+        "create_document",
+        "create_spreadsheet",
+        "create_pdf",
+        "createChart",
+        "create_diagram",
+        "create_svg",
+        "read_pdf",
+        "update_pdf",
+        "fill_pdf",
+        "merge_pdf",
+        "read_spreadsheet",
+      ];
       const keep = {};
       for (const k of EMERGENCY) if (base[k]) keep[k] = base[k];
       // Brian Sep 13: never inject a flag object into the tool map — SDK serialises
@@ -388,7 +406,7 @@ function _applyDegradationGate(base) {
   return base;
 }
 
-/** Granular security locks — shell / fileAccess / screenCapture / inputControl / browserControl / appControl / mcpPlugins. Mutates base in place. */
+/** Granular security locks — shell / fileAccess / screenCapture / inputControl / browserControl / appControl / (mcp lock removed 2026-12-19). Mutates base in place. */
 function _applyGranularLocks(base, sec) {
   // ── Granular locks ─────────────────────────────────────────────────────────
   if (sec.shell === false) {
@@ -483,12 +501,10 @@ function _applyGranularLocks(base, sec) {
 
   // Voice tools removed from LLM schema (2026-05-04) — TTS/STT is chatroom infrastructure
 
-  // MCP Plugins — gate all MCP tools when lock is ON
-  if (sec.mcpPlugins === false) {
-    for (const k of Object.keys(base)) {
-      if (k.startsWith("mcp_")) delete base[k];
-    }
-  }
+  // MCP tools (mcp_*) are no longer gated by a separate Security-tab flag —
+  // the MCP Plugins switch was removed 2026-12-19 (Boss directive). Per-server
+  // on/off lives in Extensions; Safe Mode still hides every MCP tool via
+  // SAFE_MODE_TOOLS (returned above when lockedMode === true).
 
   return base;
 }
@@ -629,7 +645,6 @@ function _applyDciMemoryTools(base) {
  *   inputControl      — clipboard, keyboard, mouse, desktop control tools
  *   desktopAutomation — alias for inputControl (saveSecurity maps both together)
  *   browserControl    — web_navigate, web_click, web_type, browser automation tools
- *   mcpPlugins        — all MCP tools (mcp_*) — independent lock
  *   speaker           — DEPRECATED (voice tools removed from LLM schema)
  *   microphone        — DEPRECATED (voice tools removed from LLM schema)
  *

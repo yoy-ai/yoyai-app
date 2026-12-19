@@ -1,6 +1,10 @@
 // w68-email-wizard-saveconfig.test.js — the email connect wizard claimed "connected" without
 // checking whether the config write actually landed.
 //
+// RE-ANCHORED 2026-12-19 (PR #5237): connect-email-wizard.js changed (now 35941 B / sha
+// 6447ef58c140). All four saveConfig call sites (L244/L307/L425/L536) still assertIpcOk-guarded;
+// a new OAuth scope gate was added and is pinned by the last test below.
+//
 // WHY (row w68, found by Charles 2026-11-25 during the 10-min fleet result check, same class as
 // #4674-#4679): the main-side `save-config` handler returns the envelope from saveConfig()
 // ({success:true} | {success:false,error}, src/ipc/security-config-handlers.js:103-135,
@@ -63,5 +67,15 @@ describe("connect-email-wizard: a failed config persist must not paint success",
     const lastCatch = before.lastIndexOf("catch (");
     expect(lastTry).toBeGreaterThan(-1);
     expect(lastTry).toBeGreaterThan(lastCatch); // inside a try that has no catch yet
+  });
+
+  it("OAuth success with identity-only scope steers to App Password, never paints connected (PR #5237)", () => {
+    // Google sign-in only proves identity: gmail.readonly is a RESTRICTED scope, so without
+    // the opt-in the app cannot read a single mail. The branch must bounce to the App
+    // Password step instead of rendering a connected mailbox that can never be read.
+    const gate = SRC.indexOf("gmail\\.(readonly|metadata|modify)");
+    expect(gate).toBeGreaterThan(-1);
+    expect(SRC.slice(gate, gate + 400)).toContain("renderEmailWizardStep2(");
+    expect(SRC).toContain('authMethod: "password"');
   });
 });

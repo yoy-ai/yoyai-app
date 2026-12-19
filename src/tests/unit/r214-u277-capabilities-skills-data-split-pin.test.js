@@ -56,7 +56,7 @@ describe("r214 - u277 capabilities-skills data split lineage", () => {
     const healthSrc = fs.readFileSync(HEALTH, "utf8");
     const healthLines = healthSrc.split("\n").length;
     t(healthLines === 82, "G1.6 health part is 82 lines (canary, measured " + healthLines + ")"); // W1117 2026-11-17: 79->82 — rebase adopted #3491 bounded log-once catch (+3L) into the seam-2 owner
-    t(partLines === 78, "G1.7 part is 78 lines (measured " + partLines + ")"); // W1117 2026-11-17: data part grew 60->78 via #3128/#3130/#3131 on main — stale pin re-anchored
+    t(partLines === 80, "G1.7 part is 80 lines (measured " + partLines + ")"); // [w1224 2026-12-19] data part 78->80: SK_AUTO_PRIORITY.imageedit drops google (2-line comment)
 
     // G2 - host no longer declares the tables, still consumes them
     t(!hostSrc.includes("const SK_KEY_ALIASES"), "G2.1 host does NOT declare SK_KEY_ALIASES");

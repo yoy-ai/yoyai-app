@@ -23,7 +23,6 @@ const SECURITY_KEYS = Object.freeze([
   "browserControl",
   "browserMode",
   "desktopAutomation",
-  "mcpPlugins",
   "screenCapture",
   "notifications",
 ]);

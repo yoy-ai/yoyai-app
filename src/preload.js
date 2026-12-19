@@ -480,6 +480,7 @@ try {
     mcpStopServer: (id) => ipcRenderer.invoke("mcp-stop-server", id),
     mcpRestartServer: (id) => ipcRenderer.invoke("mcp-restart-server", id),
     mcpToggleServer: (name) => ipcRenderer.invoke("mcp-toggle-server", name),
+    mcpSetEnabled: (name, enabled) => ipcRenderer.invoke("mcp-set-enabled", name, enabled),
     mcpTestServer: (name) => ipcRenderer.invoke("mcp-test-server", name),
     mcpServerStatus: (id) => ipcRenderer.invoke("mcp-server-status", id),
     mcpServerTools: (id) => ipcRenderer.invoke("mcp-server-tools", id),

@@ -133,7 +133,8 @@ const desktopObserve = {
 };
 
 const desktopClickRef = {
-  description: "Click the element a d-ref from desktop_observe points at. A ref from before a desktop change is refused.",
+  description:
+    "Click the element a d-ref from desktop_observe points at. A ref from before a desktop change is refused.",
   inputSchema: jsonSchema({
     type: "object",
     properties: { ref: { type: "string", description: "A d-ref, e.g. d3" } },
@@ -142,7 +143,9 @@ const desktopClickRef = {
   }),
   execute: async ({ ref }) => {
     const grounding = require("../../tools/desktop-grounding");
-    const id = String(ref || "").trim().replace(/^d/i, "");
+    const id = String(ref || "")
+      .trim()
+      .replace(/^d/i, "");
     if (!/^\d+$/.test(id)) return { ok: false, error: `not a d-ref: ${ref}` };
     const resolved = grounding.resolveRef(Number(id));
     if (!resolved.ok) return { ok: false, error: resolved.error };
@@ -401,10 +404,7 @@ const missionPlan = {
       // in a fenced block for the LLM's own use.
       let card = "";
       try {
-        const UR = require("../ame/user-report");
-        const missionId = (plan && (plan.id || plan.missionId)) || undefined;
-        const units = (plan && (plan.units || (plan.plan && plan.plan.units))) || [];
-        card = UR.formatProposal({ id: missionId, objective: String(objective), units }) + "\n\n";
+        throw new Error("Pro module stripped from the free release tree");
       } catch (e) {
         // presentation must never break planning; record the first failure only.
         noteOnce("tool-defs-perception:formatProposal", e);
@@ -511,8 +511,7 @@ const missionStart = {
       const data = S._ameFacade.materialise(store, plan, true);
       let card = "";
       try {
-        const UR = require("../ame/user-report");
-        if (typeof UR.formatStatus === "function") card = UR.formatStatus(data) + "\n\n";
+        throw new Error("Pro module stripped from the free release tree");
       } catch (e) {
         // presentation must never break the start; record the first failure only.
         noteOnce("tool-defs-perception:formatStatus", e);

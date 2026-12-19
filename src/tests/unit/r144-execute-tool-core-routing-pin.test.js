@@ -195,6 +195,8 @@ const FROZEN = {
   web_agent_fill_profile: "_webBrowser",
   web_agent_checkpoint: "_webBrowser",
   web_agent_downloads: "_webBrowser", // [BU-gap U2 2026-11-29] G11 downloads ledger
+  web_agent_extract: "_webBrowser", // [re-anchor 2026-12-18] cell-loop one-call extraction
+  web_agent_batch: "_webBrowser", // [re-anchor 2026-12-19] cell-loop Phase 2 bounded batch
   web_agent_resume: "_webBrowser",
   web_agent_smart_fill: "_webBrowser",
   web_agent_select: "_webBrowser",
@@ -307,9 +309,11 @@ test("G1: prelude stages appear, strictly in canonical order", () => {
 });
 
 // ── G2: dispatch freeze (count + set) ──
-test("G2a: label count is exactly the frozen 157", () => {
+test("G2a: label count is exactly the frozen 159", () => {
   // [w1131a] 151 -> 153 (todos); 2026-12-05 -> 156 (knowledge trio);
   // 2026-12-13 -> 157 (browser_site_consent)
+  // 2026-12-18 -> 158 (web_agent_extract)
+  // 2026-12-19 -> 159 (web_agent_batch)
   const labelCount = (live.win.match(/case "/g) || []).length;
   expect(labelCount).toBe(Object.keys(FROZEN).length);
 });

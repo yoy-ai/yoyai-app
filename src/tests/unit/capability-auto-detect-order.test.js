@@ -1,6 +1,9 @@
 /**
  * Capability auto-detect: main-chat provider first, and manual caps detect within their own list.
  *
+ * [w1224 re-anchor 2026-12-19] capabilities-skills-data.js: SK_AUTO_PRIORITY.imageedit drops
+ * google (no ai_edit implementation) — pins re-verified green same-change.
+ *
  * Boss's stated model (2026-11-16): the system auto-scans every saved API key, tries the provider
  * the main chat already uses FIRST, and falls back to any saved key whose provider supports that
  * capability — including video and photo generation.

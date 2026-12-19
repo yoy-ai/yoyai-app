@@ -402,27 +402,24 @@ window.showAbout = showAbout;
 window.showToast = showToast;
 window.showTypingIndicator = showTypingIndicator;
 
-// ── Email CTA fix (2026-11-11): the AI Assistant email CTA used to
-// jump to the Channels tab (Telegram/WhatsApp) — a dead end for
-// email setup. The Gmail Connect flow actually lives in
-// Extensions → "Email, Calendar & Cloud Drive" (connectNativeApp).
+// ── Email CTA (rewired 2026-12-19): this used to scroll to the Extensions
+// "Gmail" row, whose Connect button runs a Google OAuth that only grants
+// identity scopes (openid + userinfo) — it can never read a single message,
+// so users saw "connected" with a mailbox that stayed empty (misleading UX).
+// The honest, working path for EVERY provider (Gmail, Outlook, iCloud, Yahoo,
+// any IMAP) is the email wizard (App Password → IMAP/SMTP), so route there.
+// This file loads LAST, so it must agree with the copy in ai-assistant-tab.js.
 function goToEmailConnect() {
-  showTab("extensions");
-  setTimeout(function () {
-    var row = document.querySelector('.ext-native-row[data-app="gmail"]');
-    if (!row) return;
-    var body = row.closest(".modal-body");
-    if (body) {
-      var target = body.scrollTop + row.getBoundingClientRect().top - body.getBoundingClientRect().top - 140;
-      body.scrollTo({ top: target, behavior: "smooth" });
-    } else {
-      row.scrollIntoView({ behavior: "smooth", block: "center" });
+  try {
+    if (typeof renderEmailWizardStep1 === "function") {
+      renderEmailWizardStep1();
+      return;
     }
-    row.style.transition = "box-shadow 1.6s ease";
-    row.style.boxShadow = "0 0 0 3px var(--primary-light, #dbeafe)";
-    setTimeout(function () {
-      row.style.boxShadow = "";
-    }, 1600);
-  }, 120);
+    var overlay = document.getElementById("connect-wizard-overlay");
+    if (overlay) overlay.style.display = "flex";
+  } catch (e) {
+    // Bounded trail: message only — no stack, no account data.
+    console.warn("[renderer:email-cta] email connect flow failed:", (e && e.message) || String(e));
+  }
 }
 window.goToEmailConnect = goToEmailConnect;

@@ -715,7 +715,10 @@ describe("R54 cdp-nav split (Cycle 52)", () => {
     // (two commits past b1811a58b, where 61a0f9cf was stamped), so main tip was red on r54 too.
     // Byte re-stamp only; behaviour independently guarded (r49/r50/r52/w70/w30/p28/laneB).
     expect(sha256(join(REPO, "src/tools/cdp-launch.js")), "cdp-launch.js digest").toBe(
-      "66744605c5ab972ffc7229c8e60db09fc0b82b26f7af459dec668e0ef4fde4e7", // [2026-12-15] -> 66744605: probeCDPIdentity takes an optional baseUrl (tests use a real localhost server, no module mocks). Byte re-stamp only. // [2026-12-13] -> 1f1a761e: seeder fills MISSING files only so the clone's own sign-in survives restarts. Byte re-stamp only; behaviour guarded by r52 + w70/w30/p28/laneB.
+      "6f8e38214934fcd53bfd41f0133703c4725a3aad54fe03a2f97c9501570cc702", // [2026-12-19 re-stamp #2] 5e3b95af -> 6f8e3821: _buildLaunchArgs drops --disable-extensions (it blocked EVERY extension, so Load unpacked was a no-op and the YOY Bridge extension could never install). Byte re-stamp only; behaviour guarded by r52 + w70/w30/p28/laneB. // PREV: [2026-12-19] 66744605 -> 5e3b95af: attached-instance probe (probeAttachedInstance/
+      //   classifyAttachedCmdline) names WHICH Chrome holds the CDP port; ensureChromeWithDebug
+      //   now returns { attached }. Byte re-stamp only; behaviour guarded by r52 + w70/w30/p28/laneB.
+      // // [2026-12-15] -> 66744605: probeCDPIdentity takes an optional baseUrl (tests use a real localhost server, no module mocks). Byte re-stamp only. // [2026-12-13] -> 1f1a761e: seeder fills MISSING files only so the clone's own sign-in survives restarts. Byte re-stamp only; behaviour guarded by r52 + w70/w30/p28/laneB.
     );
     // [2026-11-29] e18066fa -> de52b710: BU-U8 domain-guard arm/disarm wiring (pre-commit
     // hook formatted the inserted blocks after the 07e16f81 hand re-pin — final

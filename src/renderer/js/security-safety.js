@@ -39,7 +39,6 @@ function updateSecurityBanner() {
     { id: "desktop-automation-enabled", label: "Desktop" },
     { id: "shell-commands-enabled", label: "Shell" },
     { id: "browser-control-user-toggle", label: "Browser" },
-    { id: "mcp-plugins-enabled", label: "Plugins" },
     { id: "software-control-apps-enabled", label: "App Control" },
   ];
   const active = toolChecks.filter((t) => document.getElementById(t.id)?.checked);
@@ -136,7 +135,6 @@ function toggleLockedMode() {
       "browser-control-user-toggle",
       "browser-control-enabled",
       "shell-commands-enabled",
-      "mcp-plugins-enabled",
       // microphone-access & camera-access: independent of Safe Mode (basic device controls)
       // speaker-access removed: TTS always user-initiated
     ].forEach((id) => {
@@ -301,7 +299,6 @@ function _restoreCapabilityToggles(sec) {
     "desktop-automation-enabled": "desktopAutomation",
     "software-control-apps-enabled": "softwareControlApps",
     "shell-commands-enabled": "shell",
-    "mcp-plugins-enabled": "mcpPlugins",
     "microphone-access": "microphone",
     "camera-access": "camera",
     // speaker-access removed: TTS is always user-initiated (click speaker icon). No lock needed.
@@ -500,8 +497,6 @@ function _securityConfigFromDOM(locked, existingLang) {
     // which left fresh installs (no appControl key in config) permanently dormant.
     // softwareControlApps is still persisted for back-compat but gates nothing.
     appControl: daOn,
-    // MCP Plugins — independent lock
-    mcpPlugins: locked ? false : !!document.getElementById("mcp-plugins-enabled")?.checked,
     // Browser control: save tier + derive legacy boolean flag
     browserMode: locked ? "isolated" : _browserTier || "isolated",
     browserControl: !locked && !!document.getElementById("browser-control-user-toggle")?.checked,
@@ -523,7 +518,6 @@ function _activeToolLabels(security, locked) {
   if (locked) return toolList;
   if (security.fileAccess) toolList.push("File Access");
   if (security.shell) toolList.push("Shell");
-  if (security.mcpPlugins) toolList.push("MCP Plugins");
   if (security.desktopAutomation) toolList.push("Desktop Automation");
   if (security.browserControl) {
     toolList.push(security.browserMode === "isolated" ? "Browser (YOY)" : "Browser Control");

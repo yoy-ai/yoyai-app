@@ -230,3 +230,6 @@ test("R17-GUARD-8: zh-HK/zh-TW/zh-CN packs must translate the EN-leaked placehol
   }
   expect(leaks, `EN-leaked values: ${leaks.join(", ")}`).toEqual([]);
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

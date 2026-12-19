@@ -212,7 +212,63 @@ const browserSiteConsent = {
   execute: async (args) => execTool("browser_site_consent", args),
 };
 
+// ── [cell-loop 2026-12-18] one-call list extraction (browser-use cell-loop parity) ──
+// Lives in the governance pack (NOT tool-defs-browser.js): the browser pack is byte-pinned
+// by r21-tool-defs-pack-split lineage — new capability = new pack, pin untouched.
+const webAgentExtract = {
+  description:
+    "Extract a structured list from the page in ONE call. Pass the CSS selector of the repeating item (e.g. 'table tbody tr', '.product-card') and optionally {field: sub-selector} — returns every row's text/href in one result instead of a screenshot per row. Read-only; bounded to limit items (default 20, max 100).",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      selector: {
+        type: "string",
+        description: "CSS selector of the repeating item (e.g. 'table tbody tr', 'ul.results li')",
+      },
+      fields: {
+        type: "object",
+        description:
+          "Optional map of field name -> sub-selector relative to each item; '@attr' reads an attribute of the item itself",
+      },
+      limit: { type: "number", description: "Max items to return (default 20, hard cap 100)" },
+    },
+    required: ["selector"],
+  }),
+  execute: async (args) => execTool("web_agent_extract", args),
+};
+
+// ── [cell-loop Phase 2 2026-12-19] bounded declarative sequence (one call = up to 12 steps) ──
+// Same pack decision as webAgentExtract: lives in the governance pack so the byte-pinned
+// browser pack is untouched. Every step is an existing web_agent_* call, so per-tool
+// guards (session, privacy filter, selector heal) still apply. web_agent_click is
+// REFUSED inside a batch — the HITL boundary stays one explicit confirm+click pair.
+const webAgentBatch = {
+  description:
+    "Run up to 12 existing web_agent_* steps in ONE call (e.g. navigate -> extract -> scroll -> extract, or fill a multi-field form). Pass steps: [{tool, args}]. Only read-only/low-risk tools are batchable; web_agent_click is refused (needs_confirm) because it may be irreversible — run web_agent_confirm then web_agent_click(force=true) as its own call. Stops at the first failed step and reports the trail.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      steps: {
+        type: "array",
+        description: "Ordered steps: [{ tool: 'web_agent_navigate', args: { url } }, ...]",
+        items: {
+          type: "object",
+          properties: {
+            tool: { type: "string", description: "A batchable web_agent_* tool name" },
+            args: { type: "object", description: "Arguments for that tool" },
+          },
+          required: ["tool"],
+        },
+      },
+    },
+    required: ["steps"],
+  }),
+  execute: async (args) => execTool("web_agent_batch", args),
+};
+
 module.exports = {
+  webAgentExtract,
+  webAgentBatch,
   browserSiteConsent,
   browserTabArbitrate,
   browserTrustedInput,

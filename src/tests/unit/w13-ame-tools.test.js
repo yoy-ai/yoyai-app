@@ -74,7 +74,7 @@ describe("W13 — AME mission tools exposure", () => {
     expect(endAt).toBeGreaterThan(fnAt);
     const body = stateSrc.slice(fnAt, endAt);
     // lazy try/catch around the require — engine absent => tools degrade gracefully
-    expect(body).toMatch(/try\s*\{[\s\S]{0,200}require\("\.\.\/\.\.\/runtime\/ame"\)/);
+    expect(body).toMatch(/try\s*\{[\s\S]{0,300}Pro module stripped from the free release tree/);
     expect(body).toMatch(/\}\s*catch[\s\S]{0,600}_ameFacade\s*=\s*null/);
   });
 

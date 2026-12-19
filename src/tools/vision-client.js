@@ -30,6 +30,11 @@ const BASE_URLS = Object.freeze({
   zai: "https://api.z.ai/api/paas/v4",
   google: "https://generativelanguage.googleapis.com/v1beta",
   anthropic: "https://api.anthropic.com/v1",
+  // [w1224 2026-12-19] DeepSeek's vision model (deepseek-v4.1-flash, imageIn)
+  // speaks the OpenAI-compatible /chat/completions shape — the specialist
+  // router routes single-provider users to it, so the client must address it
+  // (without this the base URL fell back to api.openai.com → 401).
+  deepseek: "https://api.deepseek.com/v1",
 });
 const PROVIDER_ALIASES = Object.freeze({ zhipu: "zai", "z.ai": "zai" });
 const PROVIDER_DEFAULTS = Object.freeze({
@@ -85,14 +90,13 @@ function detectVisionProvider(apiKeys, currentProvider) {
     if (!entry?.key) continue;
     const declared = _normalizeProvider(entry.provider);
     // Declared provider wins (unchanged precedence); key prefix is the last resort.
-    const provider =
-      Object.hasOwn(PROVIDER_DEFAULTS, declared)
-        ? declared
-        : entry.key.startsWith("AIza")
-          ? "google"
-          : entry.key.startsWith("sk-")
-            ? "openai"
-            : null;
+    const provider = Object.hasOwn(PROVIDER_DEFAULTS, declared)
+      ? declared
+      : entry.key.startsWith("AIza")
+        ? "google"
+        : entry.key.startsWith("sk-")
+          ? "openai"
+          : null;
     if (!provider) continue;
     return { provider, key: entry.key, ...PROVIDER_DEFAULTS[provider] };
   }

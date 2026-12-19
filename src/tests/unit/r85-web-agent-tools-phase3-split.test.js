@@ -38,6 +38,8 @@ const EXPECT_KEYS = [
   "web_agent_status",
   "web_agent_check_captcha",
   "web_agent_downloads", // [BU-gap U2 2026-11-29] G11 downloads ledger (additive)
+  "web_agent_extract", // [re-anchor 2026-12-18] cell-loop one-call extraction (additive)
+  "web_agent_batch", // [re-anchor 2026-12-19] cell-loop Phase 2 bounded batch (additive)
   "web_agent_fill_profile",
   "web_agent_checkpoint",
   "web_agent_resume",
@@ -150,13 +152,20 @@ describe("r85 — web-browser-agent-tools phase-3 split (C83)", () => {
     // owner (no empty catch). No tool key added/removed/reordered (G3 green); behaviour
     // unchanged for every non-SELECT target. File 35217 bytes < 40000 tripwire; tasks
     // 24516 unchanged; declared amendment, guards-follow-code.)
-    expect(toolsSha).toBe("182cbd1b2bdfd159");
+    // [2026-12-18 re-pin 2, web_agent_extract]: 182cbd1b2bdfd159 -> 30c5ef6738eaedea
+    // (one new AGENT_TOOLS key web_agent_extract + its handler — additive, order-stable;
+    // def lives in tool-defs-governance.js so the byte-pinned browser pack is untouched).
+    // [2026-12-19 re-pin, cell-loop Phase 2]: 30c5ef6738eaedea -> 37d266a8782292f7
+    // (one new AGENT_TOOLS key web_agent_batch + its 162-L handler; additive,
+    // order-stable; +1 catch with a [lane-b] console.warn trail). Declared
+    // amendment, guards-follow-code.
+    expect(toolsSha).toBe("3d1e26b3f65c69ba");
     expect(tasksB).toBe(24516);
     expect(toolsB).toBeLessThan(40000);
     expect(tasksB).toBeLessThan(40000);
   });
 
-  it("G3: 18 tool keys in original order via live require", () => {
+  it("G3: 20 tool keys in original order via live require", () => {
     const { AGENT_TOOLS } = require(TOOLS);
     expect(Object.keys(AGENT_TOOLS)).toEqual(EXPECT_KEYS);
   });

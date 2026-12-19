@@ -535,15 +535,30 @@ async function unifiedRenderList() {
     container.innerHTML = items
       .map((s) => {
         const isActive = s.enabled;
+        // MCP rows carry a live mcpStatus — an enabled but stopped/errored
+        // server must not read "✅ Active" (2026-12-19 audit: context7 was
+        // stopped with 0 tools and still showed ✅ Active).
+        const _mcpRow = !!s.mcpCommand;
+        const _mcpBad =
+          _mcpRow && isActive && !!s.mcpStatus && s.mcpStatus !== "connected" && s.mcpStatus !== "starting";
+        const _mcpErr = _mcpBad && s.mcpStatus === "error";
+        const statusLabel = !isActive
+          ? "⏸ Paused"
+          : _mcpBad
+            ? _mcpErr
+              ? "❌ Error"
+              : "⚠️ Not connected"
+            : s.mcpStatus === "starting" && _mcpRow
+              ? "⏳ Starting"
+              : "✅ Active";
+        const statusColor = !isActive ? "#6b7280" : _mcpBad ? (_mcpErr ? "#991b1b" : "#92400e") : "#065f46";
+        const statusBg = !isActive ? "#f9fafb" : _mcpBad ? (_mcpErr ? "#fef2f2" : "#fffbeb") : "#f0fdf4";
+        const statusBorder = !isActive ? "#e5e7eb" : _mcpBad ? (_mcpErr ? "#fecaca" : "#fde68a") : "#bbf7d0";
         const isSkillPack = s.kind === "skill" || (!s.mcpCommand && s.kind !== "mcp");
         const typeLabel = isSkillPack ? "Skill Pack" : "MCP Tool";
         const typeColor = isSkillPack ? "#7c3aed" : "#2563eb";
         const typeBg = isSkillPack ? "#f5f3ff" : "#eff6ff";
         const icon = s.icon || (isSkillPack ? "🧩" : "🌐");
-        const statusLabel = isActive ? "✅ Active" : "⏸ Paused";
-        const statusColor = isActive ? "#065f46" : "#6b7280";
-        const statusBg = isActive ? "#f0fdf4" : "#f9fafb";
-        const statusBorder = isActive ? "#bbf7d0" : "#e5e7eb";
         const _sn = _escHtml(s.name || s.id);
         const _sd = _escHtml(s.description || "No description");
         const _si = _escHtml(s.id || s.name);
@@ -587,7 +602,8 @@ async function unifiedRenderList() {
 }
 
 async function unifiedToggle(id, enable) {
-  // Skills use pluginToggleSkill; MCP servers use mcpToggleServer — try skill first, fall back to MCP
+  // Skills use pluginToggleSkill; MCP servers use mcpSetEnabled (persisted
+  // config.enabled + start/stop) — try skill first, fall back to MCP.
   try {
     const skillRes = await window.YOY.pluginToggleSkill(id, enable).catch(() => null);
     if (skillRes?.success) {
@@ -595,7 +611,9 @@ async function unifiedToggle(id, enable) {
       await unifiedRenderList();
       return;
     }
-    const mcpRes = await window.YOY.mcpToggleServer(id).catch(() => null);
+    const mcpRes = window.YOY.mcpSetEnabled
+      ? await window.YOY.mcpSetEnabled(id, enable).catch(() => null)
+      : await window.YOY.mcpToggleServer(id).catch(() => null);
     if (mcpRes?.success) {
       skillShowToast(enable ? "Activated" : "Paused", "success");
       await unifiedRenderList();

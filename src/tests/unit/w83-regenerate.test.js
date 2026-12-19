@@ -196,3 +196,6 @@ describe("w83 wiring", () => {
     expect(at("chat-regenerate.js")).toBeGreaterThan(at("index-tail-message.js")); // AFTER
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

@@ -144,3 +144,6 @@ describe("onboarding modal owns focus (queue 0432)", () => {
 // (CHIPS, packs, querySelectorAll results), not source measurements — verified 2026-12-13.
 // Re-anchored at commit 7d8a8135e / source pin unchanged.
 // guard-drift: behaviour-contract onboarding-wizard.js
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

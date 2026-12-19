@@ -47,6 +47,7 @@ const EXPECTED_CHANNELS = [
   "mcp-server-tools",
   "mcp-all-tools",
   "mcp-toggle-server",
+  "mcp-set-enabled",
   "mcp-test-server",
   "mcp-get-tools",
   "mcp-catalog",
@@ -102,9 +103,9 @@ function registerFresh(deps) {
   return harness;
 }
 
-describe("integration-mcp-handlers — IPC registration contract (27 channels)", () => {
+describe("integration-mcp-handlers — IPC registration contract (28 channels)", () => {
   // ── 1. exact channel names AND exact source order ────────────────────────
-  it("registers exactly 27 handle() channels in exact source order", () => {
+  it("registers exactly 28 handle() channels in exact source order", () => {
     const { handled } = registerFresh();
     // toEqual on the array pins BOTH membership and order. A rename or a
     // reorder both go red here.
@@ -115,13 +116,13 @@ describe("integration-mcp-handlers — IPC registration contract (27 channels)",
     const { handled, handlers } = registerFresh();
     const unique = new Set(handled);
     expect(unique.size).toBe(handled.length); // no dupes
-    expect(unique.size).toBe(27);
+    expect(unique.size).toBe(28);
     expect(handled.length).toBe(EXPECTED_CHANNELS.length); // no extras
     // nothing registered that the contract does not name
     for (const channel of handled) {
       expect(EXPECTED_CHANNELS).toContain(channel);
     }
-    expect(Object.keys(handlers).length).toBe(27);
+    expect(Object.keys(handlers).length).toBe(28);
   });
 
   it("every registered handler is a function", () => {
@@ -132,7 +133,7 @@ describe("integration-mcp-handlers — IPC registration contract (27 channels)",
   });
 
   // ── 2. ipcMain.on surface (module has none — pin the zero) ──────────────
-  it("registers zero ipcMain.on listeners (all 27 are invoke/handle)", () => {
+  it("registers zero ipcMain.on listeners (all 28 are invoke/handle)", () => {
     const { listened } = registerFresh();
     expect(listened).toEqual([]);
     expect(listened.length).toBe(0);
@@ -153,7 +154,7 @@ describe("integration-mcp-handlers — IPC registration contract (27 channels)",
     expect(() => {
       harness = registerFresh(nullDeps());
     }).not.toThrow();
-    expect(harness.handled.length).toBe(27);
+    expect(harness.handled.length).toBe(28);
   });
 
   it("does not throw at registration time with Proxy inert stub deps", () => {
@@ -203,19 +204,19 @@ describe("integration-mcp-handlers — IPC registration contract (27 channels)",
     expect(ok).toEqual({ success: true, id: "imap" });
   });
 
-  it("mcp-toggle-server flips running->stopped and stopped->running", async () => {
+  it("mcp-toggle-server flips connected->stopped and stopped->connected (real manager statuses)", async () => {
     const stopped = [];
     const started = [];
-    let running = true;
+    let live = true;
     const mcpManager = {
-      getServerStatus: () => ({ status: running ? "running" : "stopped" }),
+      getServerStatus: () => ({ status: live ? "connected" : "stopped" }),
       stopServer: async (name) => {
         stopped.push(name);
-        running = false;
+        live = false;
       },
       startServer: async (name) => {
         started.push(name);
-        running = true;
+        live = true;
       },
     };
     const { handlers } = registerFresh({
@@ -223,13 +224,43 @@ describe("integration-mcp-handlers — IPC registration contract (27 channels)",
       getMcpManager: () => mcpManager,
     });
 
+    // 2026-12-19 audit: the old handler only stopped when status === "running",
+    // which the real manager never emits (lazy|starting|connected|stopped|error)
+    // — a connected server could never be toggled off.
     const off = await handlers["mcp-toggle-server"]({}, "srv");
     expect(off).toEqual({ success: true, status: "stopped" });
     expect(stopped).toEqual(["srv"]);
 
     const on = await handlers["mcp-toggle-server"]({}, "srv");
-    expect(on).toEqual({ success: true, status: "running" });
+    expect(on).toEqual({ success: true, status: "connected" });
     expect(started).toEqual(["srv"]);
+  });
+
+  it("mcp-set-enabled delegates to manager.setServerEnabled and returns the persisted flag", async () => {
+    const calls = [];
+    const mcpManager = {
+      setServerEnabled: async (name, enabled) => {
+        calls.push([name, enabled]);
+        return { status: enabled ? "connected" : "stopped", toolCount: 1, error: null };
+      },
+    };
+    const { handlers } = registerFresh({
+      ...nullDeps(),
+      getMcpManager: () => mcpManager,
+    });
+
+    const off = await handlers["mcp-set-enabled"]({}, "srv", false);
+    expect(off.success).toBe(true);
+    expect(off.enabled).toBe(false);
+    expect(off.status.status).toBe("stopped");
+
+    const on = await handlers["mcp-set-enabled"]({}, "srv", true);
+    expect(on.success).toBe(true);
+    expect(on.enabled).toBe(true);
+    expect(calls).toEqual([
+      ["srv", false],
+      ["srv", true],
+    ]);
   });
 
   it("mcp-add-server refuses a config with no id/name and never calls the manager", async () => {

@@ -27,7 +27,6 @@ const { BrowserWindow } = require("electron");
 const noteSwallowed = (site, e) =>
   console.warn(`[autoloop] swallowed ${site}: ${e && e.message ? e.message : e}`.slice(0, 200));
 
-
 function installMissionUnitRunner(proto) {
   /**
    * AME (G11): execute ONE mission unit via the YAR agent.
@@ -121,47 +120,7 @@ function installMissionActivityPersistence(proto) {
     try {
       const body = typeof text === "string" ? text.trim() : "";
       if (!body) return;
-      const { appendMissionActivity } = require("../runtime/ame/live-activity");
-      const missionId = ctx.missionId || (unit && unit.missionId) || "mission";
-      const unitId = (unit && (unit.id || unit.unitId)) || "u";
-      const title = (unit && (unit.title || unit.task || unit.objective)) || "";
-      const topicId = ctx.topicId || this._activeTopicId || "home";
-      const entry = {
-        text: body,
-        streamId: `mission-${missionId}-${unitId}`,
-        topicId,
-        missionId,
-        unitId,
-        title,
-      };
-
-      // Active topic (or no topic manager) → in-memory array + standard save.
-      const activeId = this._activeTopicId || "home";
-      if (!this.topicManager || topicId === activeId) {
-        if (!Array.isArray(this.history)) return;
-        appendMissionActivity(this.history, entry);
-        if (typeof this.saveHistory === "function") this.saveHistory();
-        return;
-      }
-
-      // Different topic → append into that topic's own history file, isolated.
-      const tm = this.topicManager;
-      if (typeof tm._historyFile !== "function" || typeof tm.saveTopicHistory !== "function") {
-        // Cannot resolve safely — skip rather than risk cross-topic leakage.
-        return;
-      }
-      const fs = require("fs");
-      const file = tm._historyFile(topicId);
-      let arr = [];
-      try {
-        const parsed = JSON.parse(chatroomFs.readFileSync(file, "utf8"));
-        if (Array.isArray(parsed)) arr = parsed;
-        else if (parsed && Array.isArray(parsed.messages)) arr = parsed.messages;
-      } catch (_) {
-        arr = [];
-      }
-      appendMissionActivity(arr, entry);
-      tm.saveTopicHistory(topicId, arr);
+      throw new Error("Pro module stripped from the free release tree");
     } catch (e) {
       noteSwallowed("_persistMissionActivity.saveTopicHistory", e);
     }
@@ -170,69 +129,17 @@ function installMissionActivityPersistence(proto) {
 
 function installMissionActivityFeed(proto) {
   proto._missionActivityFeed = function (unit, ctx = {}) {
-    const { createLiveActivityFeed } = require("../runtime/ame/live-activity");
-    const missionId = ctx.missionId || (unit && unit.missionId) || "mission";
-    const unitId = (unit && (unit.id || unit.unitId)) || "u";
-    const streamId = `mission-${missionId}-${unitId}`;
-    const topicId = this.currentTopicId || (ctx.topicContext && ctx.topicContext.id) || null;
-    const title = (unit && (unit.title || unit.task || unit.objective)) || "";
-    const win = () => {
-      try {
-        const wins = BrowserWindow.getAllWindows?.() || [];
-        return wins[0] || null;
-      } catch (_) {
-        return null;
-      }
-    };
-    return createLiveActivityFeed({
-      streamId,
-      topicId,
-      title,
-      // W36-P2: the bubble now carries the agent's identity, so the user reads
-      // "YOY · <unit title>" instead of an anonymous system progress card.
-      agentName: "YOY",
-      // W36-P3: coalesce chunk IPC so a long mission cannot flood the renderer.
-      throttleMs: 80,
-      // W36-P3: brief (tool names only) by default; verbose adds step numbers.
-      detail: (() => {
-        try {
-          return this.ameActivityDetail || process.env.YOY_AME_ACTIVITY_DETAIL || "brief";
-        } catch (_) {
-          return "brief";
-        }
-      })(),
-      sendChunk: (chunk, isFirst) => {
-        const w = win();
-        if (w) w.webContents.send("stream-chunk", { streamId, chunk, isFirst, topicId });
-        // BUG-1 fix (Plan B): broadcast streaming status on first chunk — same channel
-        // as result-pending (proven working). TopicSidebar listens via topic:status.
-        // LaneB §5: guard w — previously a null deref here threw, was silently
-        // swallowed by live-activity's catch, and skipped the Chat Link forward
-        // below (phone streaming died whenever no window existed).
-        if (w && isFirst && topicId) {
-          w.webContents.send("topic:status", { topicId, status: "streaming" });
-        }
-        // Phone streaming parity (Chat Link) — same contract as _yarOnStream.
-        if (this.yoyLinkRef?.sendStreamChunk) {
-          try {
-            this.yoyLinkRef.sendStreamChunk(chunk, { streamId, isFirst });
-          } catch (e) {
-            noteSwallowed("feed.sendChunk.yoyLink", e);
-          }
-        }
-      },
-      sendStep: (data) => {
-        const w = win();
-        if (w) w.webContents.send("stream-step", data);
-      },
-      sendDone: (data) => {
-        const w = win();
-        if (w) w.webContents.send("stream-done", { streamId, topicId, fullText: toStreamDoneText(data.fullText) });
-      },
-    });
+    try {
+      throw new Error("Pro module stripped from the free release tree");
+    } catch (_) {
+      // Pro module (AME) is stripped from the free release tree.
+      // Degrade to a no-op feed: the scheduled turn still runs and persists
+      // its result, only the live progress card is absent.
+      const noop = () => {};
+      return { onStream: noop, onStep: noop, finish: noop };
+    }
   };
 }
-
 
 /**
  * [DEBT LONGFN 6.9 extraction] ONE owner for the AutoLoop report's markdown
@@ -241,7 +148,6 @@ function installMissionActivityFeed(proto) {
  * Body moved verbatim from _createAutoLoopReport (dedented one level); the
  * lineage pin (r86 G2) reverts this extraction for its byte-exact replay.
  */
-
 
 // Applied via applyAutoLoopMethods(ChatroomRelay.prototype) at bottom of relay.js
 // [DEBT LONGFN 2026-11-20] was one 367-line body (debt row 6.9) — now six

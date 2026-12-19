@@ -3,7 +3,7 @@
   "name": "YOY Bridge",
   "version": "0.1.0",
   "description": "Lets the YOY agent act inside EVERY frame (including cross-origin iframes) of the user's real browser.",
-  "permissions": ["tabs", "scripting", "storage", "webNavigation"],
+  "permissions": ["tabs", "scripting", "storage", "webNavigation", "alarms"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [

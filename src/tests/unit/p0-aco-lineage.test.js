@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 // [AME C840 re-anchor] aco.js changed in PR #1580; source-contract pin re-verified.
+// [re-anchor 2026-12-19] aco.js require path changed (script-weights moved ame/ -> sdk/); source-contract pin re-verified.
 const { acoProcess, calculateBudget } = require("../../runtime/sdk/aco.js");
 const { GraduatedSummarizer, TIERS } = require("../../runtime/sdk/graduated-summarizer.js");
 

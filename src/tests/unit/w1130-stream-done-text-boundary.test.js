@@ -54,12 +54,18 @@ test("owner: null/undefined -> null (C157b no-bubble rescue contract preserved)"
 
 test("owner: content-part arrays join their text parts (the real J14 payload shape)", () => {
   expect(
-    toStreamDoneText([{ type: "text", text: "hi" }, { type: "text", text: "yo" }]),
+    toStreamDoneText([
+      { type: "text", text: "hi" },
+      { type: "text", text: "yo" },
+    ]),
   ).toBe("hi\nyo");
   expect(toStreamDoneText([{ type: "text", text: "only" }])).toBe("only");
   // mixed array: non-text parts dropped, text parts kept
   expect(
-    toStreamDoneText([{ type: "image_url", image_url: "x" }, { type: "text", text: "kept" }]),
+    toStreamDoneText([
+      { type: "image_url", image_url: "x" },
+      { type: "text", text: "kept" },
+    ]),
   ).toBe("kept");
 });
 
@@ -88,10 +94,24 @@ test("owner: any other value yields a replaceable string — total, never throws
 
 // ── producer wiring: the boundary is the FIX, pin all four send sites ─────
 const PRODUCERS = [
-  ["src/chatroom/relay-pm-steps/ai-pipeline-bands.js", 'fullText: toStreamDoneText(aiResponse)', 'require("../stream-done-text")'],
-  ["src/chatroom/relay-pm-zone-steps/shared.js", "toStreamDoneText(payload.fullText)", 'require("../stream-done-text")'],
-  ["src/chatroom/relay-pm-fallback-steps/yar-fallback-run.js", "fullText: toStreamDoneText(fbResult?.content || null)", 'require("../stream-done-text")'],
-  ["src/chatroom/relay-autoloop-methods.js", "fullText: toStreamDoneText(data.fullText)", 'require("./stream-done-text")'],
+  [
+    "src/chatroom/relay-pm-steps/ai-pipeline-bands.js",
+    "fullText: toStreamDoneText(aiResponse)",
+    'require("../stream-done-text")',
+  ],
+  [
+    "src/chatroom/relay-pm-zone-steps/shared.js",
+    "toStreamDoneText(payload.fullText)",
+    'require("../stream-done-text")',
+  ],
+  [
+    "src/chatroom/relay-pm-fallback-steps/yar-fallback-run.js",
+    "fullText: toStreamDoneText(fbResult?.content || null)",
+    'require("../stream-done-text")',
+  ],
+  // [pro-strip 2026-12-19, Brian] relay-autoloop-methods.js send site removed with the
+  // stripped Pro live-activity feed (lint no-undef dead-code cleanup) — no stream-done
+  // producer remains in that file, so it is no longer pinned here.
 ];
 
 for (const [rel, callSite, requireLine] of PRODUCERS) {

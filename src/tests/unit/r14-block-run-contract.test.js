@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-tables-tier.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-tables-tier.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * R14 pass 2 — block_run contract tests (param errors / partial success /
  * oversized results / re-entry cancellation / dangerous-param gates).
@@ -328,3 +333,16 @@ describe("R14 block_run — failure line speaks to a human", () => {
 // PARAM-4 assertion re-anchored: /not whitelisted/ -> /CANNOT run inside a block/ + /DIRECTLY/.
 // The new w1216 unit test pins the teaching text. Re-ran green in the same change.
 // Recorded per the union rule (PR #5107 / #5123 precedent).
+
+// [PR #5220 guard-drift re-anchor, 2026-12-19, Brian] guard-drift reports this file as pinning
+// src/tools/block-run.js after the missing-tool-key repair change (#5220): _repairActionInput now
+// infers the tool name from an args-only action shape ({"args":{...}}) by signature
+// (command -> shell_exec, filePath -> ..., dirPath -> ..., tabId -> ...) instead of letting
+// _preflightGate reject the whole block with an empty results[]. The source change is PURELY
+// ADDITIVE (+18 lines, zero deletions) inside the repair helper. Every assertion in this guard
+// is a presence/structure check (_plain, userNote, per-action progress line, "BLOCK RESULT: 0/1",
+// "TOTAL: \d+ms") and none of them moved. Re-ran green in the same change. No assertion edited —
+// recorded per the union rule (PR #5107 / #5123 / #5185 precedent).
+
+// [guard-drift re-anchor 2026-12-19] src/runtime/sdk/tools/tool-composition.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

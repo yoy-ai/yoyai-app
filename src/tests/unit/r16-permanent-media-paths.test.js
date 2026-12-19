@@ -1,4 +1,6 @@
 // R16-F001: generated outputs must save to PERMANENT workspace zones (not media/ 90-day-cleanup, not Desktop)
+// [w1224 re-anchor 2026-12-19] creative-media-av-family.js: _generateMusic adds a skills-tab
+// music key pool fallback (fal) — pins re-verified green same-change.
 // Contract locks:
 //  G1 — _downloadsDir (chart/doc default) returns workspace/output/YYYY-MM; Desktop only as catch-fallback
 //  G2 — _outputDir default is "generated" (PATHS key → workspace/generated), never "media" (90-day cleanup zone)

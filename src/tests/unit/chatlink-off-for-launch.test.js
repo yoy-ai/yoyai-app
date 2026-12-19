@@ -262,3 +262,6 @@ describe("Chat Link is OFF for launch (Boss directive 2026-12-07)", () => {
     expect(textOnly).not.toMatch(/point your (phone )?camera|qr code with your phone/i);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

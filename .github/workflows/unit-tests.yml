@@ -29,6 +29,13 @@ on:
       - ".github/workflows/unit-tests.yml"
       - "package.json"
       - "package-lock.json"
+      # [2026-12-19 mac-noderunner-1219] the node-test gate's own inputs. Without these a PR that changes only
+      # the runner, its ledger, the script-style list or the detector would skip this workflow entirely - the
+      # one PR that can break the gate would be the one PR that never runs it.
+      - "scripts/run-node-tests.js"
+      - "scripts/node-test-ledger.json"
+      - "scripts/node-script-tests.json"
+      - "vitest.node-test-excludes.js"
   workflow_dispatch:
 concurrency:
   group: unit-tests-${{ github.ref }}
@@ -114,6 +121,44 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Swallowed-catch ratchet (fail if the count grows)
         run: node scripts/audit-silent-catch.cjs
+
+  # ── NODE-TEST GATE (the files the vitest glob keeps out) ─────────────────
+  # [2026-12-19 mac-noderunner-1219] 54 files under src/tests/unit were excluded from the vitest glob on
+  # purpose and ran under NO runner: 43 node:test-only files (the marker scan in
+  # vitest.node-test-excludes.js) and 11 script-style files (literal entries in vitest.config.js). No script,
+  # no workflow and no cron on this lineage invoked `node --test`. The exclude comments say "green via plain
+  # node", i.e. somebody ran each one by hand once. scripts/run-node-tests.js (a port of the Windows
+  # lineage's runner) now runs all 54 with the same baseline vitest gives its own files and enforces a
+  # ledger: a red file needs a {reason, since} entry, a green file must not have one, and a gate that cannot
+  # read its input exits 2 instead of passing.
+  #
+  # MEASURED, not assumed - the first run on main 06f1c5027 found three guards red with nobody looking:
+  #   - r203 / r204: #5204 (2026-12-18) changed semantic-backfill-methods.js without re-pinning (1 day)
+  #   - obw-empty-save-feedback: its extractor matched a comment above the function (7 days)
+  # Fixed in the same PR as the runner; the ledger starts empty.
+  #
+  # WHY ITS OWN JOB and not a step in the vitest shards: the shards run 4x in a matrix, so a step there
+  # would run this gate four times or need a `matrix.shard == 1` condition that silently stops running the
+  # day the matrix is reshaped. The gate is ~15 s and stdlib-driven; it needs node_modules only for what the
+  # files and the src modules they load require (measured: `acorn` directly from two files, plus whatever
+  # the required src modules import), so it gets the same `npm ci` as the shards and nothing else. It joins
+  # the `vitest` aggregator below, so the stable check name goes red with it.
+  node-test:
+    name: node-test
+    runs-on: ubuntu-latest
+    # 54 files at a 120 s per-file ceiling (YOY_NODE_TEST_TIMEOUT_MS) cannot finish inside this if every
+    # file hangs; the ceiling exists to turn a hang into a red row with the file's name, not to bound the job.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Node-test gate (node:test-only + script-style files, ledgered)
+        run: node scripts/run-node-tests.js
 
   # ── SHARDED vitest ────────────────────────────────────────────────────────
   # [C912 2026-11-11] The monolithic job was structurally NEVER-GREEN and both
@@ -266,7 +311,7 @@ jobs:
     name: vitest
     # [2026-11-12 P4] lint-gate joined: red lint-gate => this gate red =>
     # merge lane blocked without burning the vitest matrix (fail-fast).
-    needs: [lint-gate, catch-ratchet, unit-tests]
+    needs: [lint-gate, catch-ratchet, unit-tests, node-test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -292,3 +337,14 @@ jobs:
             exit 1
           fi
           echo "Swallowed-catch ratchet green."
+      # [2026-12-19 mac-noderunner-1219] node-test joined `needs` above, asserted the same way: a skipped or
+      # failed node-test job must not leave this aggregator green (`if: always()`).
+      - name: Verify node-test passed
+        run: |
+          node_test='${{ needs.node-test.result }}'
+          echo "node-test result: $node_test"
+          if [ "$node_test" != "success" ]; then
+            echo "::error::node-test gate did not pass (result: $node_test) - see the node-test job for the FAIL / STALE rows"
+            exit 1
+          fi
+          echo "Node-test gate green."

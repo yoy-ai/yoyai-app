@@ -61,6 +61,11 @@ npm run dev
 npm test
 # → This must be green on your machine before you start.
 #   If it is not, tell us in an issue — do not work around it.
+
+# 4b. Run the files vitest does NOT run: the node:test-only and script-style tests
+npm run test:node
+# → 54 guard files are kept out of the vitest glob on purpose (43 node:test-only, 11 script-style).
+#   scripts/run-node-tests.js runs them all. Same rule as above: green, or red with a ledger reason.
 ```
 
 **Requirements:** Node.js 22+ and the platform toolchain for the app you are
@@ -99,6 +104,7 @@ building. Platform-specific build notes live in `docs/`.
 Before you open a PR, confirm all of these:
 
 - [ ] The suite is green: `npm test`
+- [ ] The other runner is green: `npm run test:node` (the files the vitest glob excludes)
 - [ ] I added a test that **fails without my fix**
 - [ ] I ran the relevant platform build (`npm run build`) locally
 - [ ] I updated `docs/` if behaviour changed

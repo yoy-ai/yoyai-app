@@ -1,6 +1,9 @@
 // [deep-audit w60] settle window for the off-turn search-cache rebuild: a burst of ingest saves costs ONE
 // rebuild, and a chat turn rarely begins inside it. A query arriving earlier still builds synchronously.
 const KB_CACHE_REBUILD_DELAY_MS = 400;
+// [w1223 2026-12-19] Body excerpt length stored in the index record so the FTS
+// haystack (haystackOf) can match document CONTENT, not just what_about.
+const MAX_KB_EXCERPT_CHARS = 600;
 
 const _tok = require("../sdk/multilingual-tokenizer.js");
 const {
@@ -59,6 +62,11 @@ function haystackOf(rec) {
     ...(rec.locations || []),
     rec.file_date,
     rec.rawText,
+    // [w1223 2026-12-19] index records carry only the lightweight fields, so
+    // rec.rawText above was ALWAYS undefined (0/138,744 on Brian) → the KB
+    // only searched filename/what_about/tags. excerpt = first N chars of the
+    // body written into the index record by save().
+    rec.excerpt,
   ]
     .filter(Boolean)
     .join(" ")
@@ -112,7 +120,11 @@ function kbApplyRareFlags(termSets, terms, M) {
     .filter((v) => v != null)
     .sort((a, b) => a - b);
   const rareThreshold = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
-  for (const ts of termSets) ts.rare = !ts.isUbiq && ts.rawIdf != null && ts.rawIdf >= rareThreshold;
+  // [w1223 2026-12-19] rawIdf == null means the term is not in the per-doc
+  // top-200 IDF vocabulary — i.e. it is RARE, not untrusted. Treat it as a
+  // rare hit so a single unique-word query ("firesafety") passes the
+  // coverage gate instead of returning 0 results (recall bug, measured).
+  for (const ts of termSets) ts.rare = !ts.isUbiq && (ts.rawIdf == null || ts.rawIdf >= rareThreshold);
 }
 
 // Pre-rank replay — verbatim transcription of rankRecords' per-record math
@@ -236,6 +248,9 @@ class KnowledgeBase {
     // Both are pure functions of this._index alone, so they are memoised here
     // and invalidated by every mutation (save/remove/removeMany/reconcile/load).
     this._searchCache = null; // { idfModel, concat, offsets, ids }
+
+    // ── [w1223-KB-SEMANTIC] semantic lane (vector) — lazy, fail-open ──────
+    this._semanticIndex = null;
   }
 
   // _saveVector and _vectorSearch removed — DCI semantic.js handles all vector operations.
@@ -265,6 +280,9 @@ class KnowledgeBase {
     // Load existing index
     this._loadIndex();
     this._ready = true;
+
+    // [w1223-KB-SEMANTIC] bring up the semantic lane (fail-open — never blocks init)
+    this._initSemanticLane();
   }
 
   // ── [T2-N 2026-11-15] Search cache: single owner for haystack/IDF state ──
@@ -420,6 +438,109 @@ class KnowledgeBase {
     }
   }
 
+  // ── [w1223-KB-SEMANTIC] Semantic lane (hybrid search) ──────────────────────
+  // KB query() was keyword-only (searchMode "fts"). This brings up the vector
+  // lane without touching FTS ranking: FTS hits stay first, semantic-only hits
+  // append. Fail-open: no embedder / no vectors ⇒ exactly the old behaviour.
+  _initSemanticLane() {
+    try {
+      const { KBSemanticIndex } = require("./knowledge-base-semantic.js");
+      const vectorsPath = path.join(path.dirname(this._indexPath || "."), "vectors.json");
+      this._semanticIndex = new KBSemanticIndex({ vectorsPath });
+      this._semanticIndex.init();
+      // Gentle bounded backfill for records indexed before this lane existed
+      // (off the boot path). A missing embedder leaves the lane dormant.
+      const _t = setTimeout(() => {
+        try {
+          this.semanticBackfill(100);
+        } catch (e) {
+          /* best-effort backfill — never fatal */
+          logger.debug("[KnowledgeBase] semantic backfill skipped: " + ((e && e.message) || e));
+        }
+      }, 20000);
+      if (_t && typeof _t.unref === "function") _t.unref();
+    } catch (e) {
+      this._semanticIndex = null;
+      logger.debug("[KnowledgeBase] semantic lane unavailable: " + ((e && e.message) || e));
+    }
+  }
+
+  /** Queue existing records for embedding (bounded). Returns how many were queued. */
+  semanticBackfill(limit = 100) {
+    try {
+      if (!this._semanticIndex) return 0;
+      const ids = Object.keys(this._index || {});
+      let queued = 0;
+      for (const id of ids) {
+        if (queued >= limit) break;
+        const base = this._index[id];
+        if (!base) continue;
+        let rec = base;
+        try {
+          // the index projection has no body text — read the record JSON for rawText
+          const rp = path.join(this._filesDir, `${id}.json`);
+          if (fs.existsSync(rp)) rec = { ...base, ...JSON.parse(fs.readFileSync(rp, "utf8")) };
+        } catch (e) {
+          /* unreadable record JSON — embed the index projection (filename/about) */
+          logger.debug("[KnowledgeBase] backfill record JSON unreadable: " + ((e && e.message) || e));
+        }
+        queued += this._semanticIndex.backfill([rec], 1);
+      }
+      return queued;
+    } catch (e) {
+      /* backfill is best-effort */
+      return 0;
+    }
+  }
+
+  /**
+   * Merge the semantic lane into an FTS result list.
+   * FTS hits keep their order; semantic-only hits are appended (score-ranked).
+   */
+  async _withSemanticLane(query, ftsRecords, limit) {
+    const fts = Array.isArray(ftsRecords) ? ftsRecords : [];
+    const sem = this._semanticIndex;
+    if (!sem || typeof sem.search !== "function") {
+      return { results: fts, query, total: fts.length, searchMode: "fts" };
+    }
+    let hits = [];
+    try {
+      hits = await sem.search(query, limit);
+    } catch (e) {
+      /* semantic lane failed — FTS results still stand */
+      logger.debug("[KnowledgeBase] semantic lane search failed: " + ((e && e.message) || e));
+      hits = [];
+    }
+    if (!hits.length) {
+      return { results: fts, query, total: fts.length, searchMode: "fts" };
+    }
+    const seen = new Set(fts.map((r) => r && r.fileId));
+    const extra = [];
+    for (const hit of hits) {
+      if (!hit || !hit.fileId || seen.has(hit.fileId)) continue;
+      const base = this._index[hit.fileId];
+      if (!base) continue;
+      let rec = null;
+      try {
+        const rp = path.join(this._filesDir, `${hit.fileId}.json`);
+        if (fs.existsSync(rp)) rec = JSON.parse(fs.readFileSync(rp, "utf8"));
+      } catch (e) {
+        /* record JSON unreadable — fall back to the index projection below */
+        logger.debug("[KnowledgeBase] semantic hit record JSON unreadable: " + ((e && e.message) || e));
+      }
+      const merged = { ...(rec || {}), ...base, score: hit.score, searchMode: "semantic" };
+      if (this._sourceMissing(merged)) continue;
+      extra.push(merged);
+      seen.add(hit.fileId);
+      if (fts.length + extra.length >= limit) break;
+    }
+    if (!extra.length) {
+      return { results: fts, query, total: fts.length, searchMode: "fts" };
+    }
+    const results = [...fts, ...extra].slice(0, limit);
+    return { results, query, total: results.length, searchMode: fts.length ? "hybrid" : "semantic" };
+  }
+
   /**
    * Immediate index write — call on shutdown or scan completion.
    * B2 FIX (2026-08-22): now async (fs.promises) — never blocks the main
@@ -550,6 +671,10 @@ class KnowledgeBase {
       size_kb: record.size_kb,
       status: "indexed",
       sourcePath: record.sourcePath || null,
+      // [w1223 2026-12-19] body excerpt so the FTS haystack can match document
+      // CONTENT, not just the LLM what_about summary (measured: unique body
+      // token missed with 0 hits). Bounded == MAX_KB_EXCERPT_CHARS.
+      excerpt: record.rawText ? String(record.rawText).slice(0, MAX_KB_EXCERPT_CHARS) : "",
     };
 
     // [T2-N] index mutated → search cache stale (see _ensureSearchCache)
@@ -575,6 +700,8 @@ class KnowledgeBase {
 
     // Vector pipeline removed — DCI semantic.js handles embeddings.
     logger.debug(`[KnowledgeBase] 📄 Indexed: ${record.filename}${opts.deferVectors ? " (vector deferred)" : ""}`);
+    // [w1223-KB-SEMANTIC] queue for the semantic lane (fire-and-forget, never awaited)
+    if (this._semanticIndex) this._semanticIndex.queueRecord(record);
   }
 
   // ── Change detection ───────────────────────────────────────────────────────
@@ -703,7 +830,8 @@ class KnowledgeBase {
       logger.debug(`[KnowledgeBase] fts: ${ftsResults.length} hits → ${_openable.length} results`);
     }
 
-    return { results: _openable, query, total: _openable.length, searchMode: "fts" };
+    // [w1223-KB-SEMANTIC] hybrid: FTS hits first, then semantic-only hits
+    return await this._withSemanticLane(query, _openable, limit);
   }
 
   // ── List ───────────────────────────────────────────────────────────────────

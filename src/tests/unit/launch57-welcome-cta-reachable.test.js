@@ -191,3 +191,6 @@ describe("launch57: welcome CTAs stay reachable after a chip send", () => {
     expect(WELCOME).toContain("window._hideWelcomeBanner = _hideWelcomeBanner");
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

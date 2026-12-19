@@ -60,3 +60,6 @@ describe("degradation keeps local document generation", () => {
     global.__degradationLevel = 0;
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/runtime/sdk/tools/tool-composition.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

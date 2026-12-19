@@ -289,3 +289,6 @@ it("app control derives from desktopAutomation alone (no third switch)", () => {
   expect(src).toContain("appControl: daOn,");
   expect(src).not.toContain("appControl: daOn && scOn,");
 });
+
+// [guard-drift re-anchor 2026-12-19] src/ipc/security-config-handlers.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

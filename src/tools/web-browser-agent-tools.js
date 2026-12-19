@@ -852,6 +852,101 @@ const AGENT_TOOLS = {
     return { ...r, active: Boolean(S._agentPage) };
   },
 
+  /**
+   * web_agent_extract — [cell-loop 2026-12-19] One-call structured list
+   * extraction. Instead of screenshot → read → screenshot per row (N LLM
+   * turns), pass ONE selector for the repeating item and get every row's
+   * text (or the named sub-fields) back in a single tool result.
+   *
+   * Read-only: never clicks, types or navigates. Bounded: at most `limit`
+   * items (default 20, hard cap 100) and each string truncated to 300 chars,
+   * so a large table cannot blow the context window.
+   */
+  async web_agent_extract({ selector, fields = null, limit = 20 } = {}) {
+    if (!S._agentPage) return NO_AGENT_SESSION;
+    if (!selector) {
+      return {
+        ok: false,
+        error:
+          "selector is required — CSS selector of the repeating item (e.g. 'table tbody tr', '.product-card')",
+      };
+    }
+    const pf = getPrivacyFilter();
+    const cap = Math.max(1, Math.min(100, Number(limit) || 20));
+    try {
+      const res = await S._agentPage.evaluate(
+        ({ sel, flds, max }) => {
+          const MAXLEN = 300;
+          const cut = (s) => {
+            const t = String(s == null ? "" : s)
+              .replace(/\s+/g, " ")
+              .trim();
+            return t.length > MAXLEN ? t.slice(0, MAXLEN) + "…" : t;
+          };
+          let nodes;
+          try {
+            nodes = Array.from(document.querySelectorAll(sel));
+          } catch (e) {
+            return { error: "invalid selector: " + sel };
+          }
+          const total = nodes.length;
+          const items = nodes.slice(0, max).map((el) => {
+            const rec = {};
+            if (flds && typeof flds === "object") {
+              for (const [k, sub] of Object.entries(flds)) {
+                if (typeof sub !== "string" || !sub) {
+                  rec[k] = cut(el.textContent);
+                  continue;
+                }
+                if (sub.startsWith("@")) {
+                  rec[k] = cut(el.getAttribute(sub.slice(1)));
+                  continue;
+                }
+                const c = el.querySelector(sub);
+                if (!c) {
+                  rec[k] = null;
+                  continue;
+                }
+                rec[k] = cut(c.textContent) || cut(c.getAttribute("href"));
+              }
+            } else {
+              rec.text = cut(el.textContent);
+              const a = el.querySelector && el.querySelector("a[href]");
+              if (a) rec.href = cut(a.getAttribute("href"));
+            }
+            return rec;
+          });
+          return { total, items };
+        },
+        { sel: selector, flds: fields, max: cap }
+      );
+      if (res && res.error) return { ok: false, error: res.error };
+      const total = Number(res && res.total) || 0;
+      const items = (res && res.items) || [];
+      pf.auditLog("extract", { selector, total, returned: items.length });
+      return {
+        ok: true,
+        selector,
+        total,
+        returned: items.length,
+        truncated: total > items.length,
+        items,
+      };
+    } catch (e) {
+      return { ok: false, error: `Extract failed on "${selector}": ${e.message}` };
+    }
+  },
+
+  // [cell-loop Phase 2 2026-12-19] web_agent_batch lives in its own module
+  // (web-browser-agent-batch.js) so this file stays under the r85 40KB tripwire.
+  web_agent_batch: require("./web-browser-agent-batch")({
+    getAgentTools: () => AGENT_TOOLS,
+    getPrivacyFilter,
+    S,
+    NO_AGENT_SESSION,
+  }),
+
+
   ...agentTasksPart(),
 };
 // [Lane B silent-catch b33] test seam — read-only counter accessor (no behavior change).

@@ -44,7 +44,10 @@ export default defineConfig({
     exclude: [
       "**/node_modules/**",
       "**/dist/**",
-      "**/src/tests/unit/u3-wire-ab.test.js",
+      // [un-dark 2026-12-18, port of window #1220] u3-wire-ab is a vitest file (globals: true - "C256: was
+      // node:test require", see its header) and this literal is not: the two arrived together in bac87c1bf
+      // (2026-11-13), so 6 tests sat in runner limbo for 35 days - excluded from vitest, and not node:test
+      // so nothing else ran it. Removed; it runs here.
       "**/src/tests/unit/u4-prompt-cache.test.js",
       "**/src/tests/unit/u5-speed-stack.test.js",
       "**/src/tests/unit/r203-u268-semantic-backfill-split.test.js",
@@ -74,14 +77,10 @@ export default defineConfig({
       "**/src/tests/unit/w1110-a61-feedback-router-silent-catch-pins.test.js",
       "**/src/tests/unit/w1110-tool-telemetry-silent-catch-sentinels.test.js",
       "**/src/tests/unit/w1110-a65-ingestion-md-silent-catch-pins.test.js",
-      // [Test-debt 2026-11-12 C958] w1109-a5-gmail-oauth-timeout-release is
-      // node:test-format (require("node:test") + assert) — vitest collects it
-      // but finds no vitest suites ("No test suite found" -> red file in every
-      // full-suite run since it landed via 10908ed8c). Its green native run is
-      // the contract: 5/5 via `node --test src/tests/unit/<file>`. Same
-      // documented reason as the C756 p2-2/p2-3 entries above. No production
-      // change.
-      "**/src/tests/unit/w1109-a5-gmail-oauth-timeout-release.test.js",
+      // [un-dark 2026-12-18, port of window #1220] w1109-a5-gmail-oauth-timeout-release IMPORTS VITEST - it is
+      // not the node:test file the comment that stood here described. File and literal arrived together in
+      // bac87c1bf (2026-11-13) on this lineage, so 5 tests were dark for 35 days: the runner-marker scan
+      // never excluded it, this literal did. Removed; it runs here.
       // [2026-11-21 night repair] Four w1120 regression files landed tonight via
       // #4277/#4278 as node:test-format (require("node:test") + node:assert, run
       // green with `node --test`), but vitest collects them from the unit glob and

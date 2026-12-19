@@ -564,6 +564,8 @@ class ToolExecutor {
       // Wave 3: CAPTCHA + Profile + Checkpoints
       case "web_agent_check_captcha":
       case "web_agent_downloads":
+      case "web_agent_extract":
+      case "web_agent_batch":
       case "web_agent_fill_profile":
       case "web_agent_checkpoint":
       case "web_agent_resume":
@@ -810,7 +812,7 @@ ToolExecutor.prototype._deliverableDedupCheck = deliverableDedupCheck;
 ToolExecutor.prototype._deliverableDedupRecord = deliverableDedupRecord;
 applyResidualFamily(ToolExecutor);
 
-// [AME C520] dynamic default arm — MCP (mcpPlugins-gated) + AppControl registry
+// [AME C520] dynamic default arm — MCP (ungated since 2026-12-19) + AppControl registry
 // (appControl-gated) dispatch + not-implemented fallback. The FINAL inline block
 // of the _executeToolCore switch; the switch is now sealed thin (r126 invariant).
 const { applyDynamicDefaultFamily } = require("./tool-handlers/executor-dynamic-default");
