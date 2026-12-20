@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Questions & help
+    url: https://github.com/yoy-ai/yoyai-app/discussions/categories/q-a
+    about: Ask anything about installing, using or configuring YOY AI.
+  - name: 💡 Share an idea
+    url: https://github.com/yoy-ai/yoyai-app/discussions/categories/ideas
+    about: Suggest a feature, or vote on ideas from other users.
+  - name: 🛡️ Report a security vulnerability (private)
+    url: https://github.com/yoy-ai/yoyai-app/security/advisories/new
+    about: Please do NOT open a public issue for security problems — report it privately here.
+  - name: 🌐 Website & downloads
+    url: https://yoyai.io
+    about: Download the latest signed build, read the docs, and see what YOY can do.
