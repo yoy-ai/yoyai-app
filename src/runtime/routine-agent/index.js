@@ -41,32 +41,54 @@ function loadOptional(relPath, defaults) {
 
 const getLastBriefingTime = () => null;
 const {
-  initMorningBriefing, updateBriefingConfig, shutdown: stopMorningBriefing,
+  initMorningBriefing,
+  updateBriefingConfig,
+  shutdown: stopMorningBriefing,
   triggerMorningBriefing: generateAndDeliverBriefing,
   getMorningBriefingStatus: isMorningBriefingEnabled,
 } = loadOptional("./morning-briefing", {
-  initMorningBriefing: () => {}, updateBriefingConfig: () => {}, shutdown: () => {},
-  triggerMorningBriefing: async () => {}, getMorningBriefingStatus: () => false,
+  initMorningBriefing: () => {},
+  updateBriefingConfig: () => {},
+  shutdown: () => {},
+  triggerMorningBriefing: async () => {},
+  getMorningBriefingStatus: () => false,
 });
 
 // [P1-a] Weekly Learning Briefing — closes the learning loop
 const {
-  initWeeklyBriefing, updateWeeklyBriefingConfig, shutdown: stopWeeklyBriefing,
+  initWeeklyBriefing,
+  updateWeeklyBriefingConfig,
+  shutdown: stopWeeklyBriefing,
   triggerWeeklyBriefing: triggerWeeklyBriefingFn,
   getWeeklyBriefingStatus: getWeeklyBriefingStatusFn,
 } = loadOptional("./weekly-briefing", {
-  initWeeklyBriefing: () => {}, updateWeeklyBriefingConfig: () => {}, shutdown: () => {},
-  triggerWeeklyBriefing: async () => {}, getWeeklyBriefingStatus: () => ({}),
+  initWeeklyBriefing: () => {},
+  updateWeeklyBriefingConfig: () => {},
+  shutdown: () => {},
+  triggerWeeklyBriefing: async () => {},
+  getWeeklyBriefingStatus: () => ({}),
 });
 
 const {
-  initSmartMonitor, stopSmartMonitor, updateMonitorConfig,
-  addMonitor, removeMonitor, toggleMonitor,
-  listMonitors: smartListMonitors, getSmartMonitorStatus, cleanupExpired,
+  initSmartMonitor,
+  stopSmartMonitor,
+  updateMonitorConfig,
+  addMonitor,
+  removeMonitor,
+  toggleMonitor,
+  listMonitors: smartListMonitors,
+  getSmartMonitorStatus,
+  cleanupExpired,
 } = loadOptional("./smart-monitor", {
-  initSmartMonitor: () => {}, stopSmartMonitor: () => {}, updateMonitorConfig: () => {},
-  addMonitor: () => {}, removeMonitor: () => {}, toggleMonitor: () => {},
-  listMonitors: () => [], getSmartMonitorStatus: () => ({}), cleanupExpired: () => {},
+  initSmartMonitor: () => {},
+  stopSmartMonitor: () => {},
+  updateMonitorConfig: () => {},
+  addMonitor: () => {},
+  removeMonitor: () => {},
+  toggleMonitor: () => {},
+  listMonitors: () => [],
+  getSmartMonitorStatus: () => ({}),
+  cleanupExpired: () => {},
 });
 const { getPath } = require("../paths"); // canonical path map
 
@@ -175,26 +197,7 @@ class RoutineAgent {
    */
   _attachMissionSupport(executionFn, resolvedDataDir) {
     try {
-      const { installMissionSupport } = require("../ame/runtime-bridge");
-      const { missionsDirFor } = require("../ame/reentry-inject");
-      const missionsDir = resolvedDataDir ? missionsDirFor(resolvedDataDir) : null;
-      this._missionHost = installMissionSupport(this._scheduler, {
-        missionsDir,
-        getRun: () => this._missionRunner,
-        // [2026-10-26, Boss directive] mission progress must reach Telegram too,
-        // not just the local chat UI. 'normal' priority = IPC-only — agents
-        // running AME missions looked "hidden" from every communication app:
-        // the only external trace was the LLM's own per-fire reply. Progress
-        // lines are already noise-gated (formatHeartbeat fires only on genuine
-        // unit completion / count advance; terminal states have their own
-        // one-liners), so 'proactive' (IPC + Telegram) is safe here.
-        notify: (m) => this._notify(m, "proactive"),
-      });
-      // If an executor was supplied at init, wrap it now so mission routing is
-      // live from the first tick (setExecutionFn may run later — it re-wraps).
-      this._rawExecutionFn = executionFn || this._rawExecutionFn || null;
-      this._applyMissionWrapping();
-      logger.debug("[RoutineAgent] ✅ AME mission support attached (G11)");
+      throw new Error("Pro module stripped from the free release tree");
     } catch (e) {
       console.warn("[RoutineAgent] AME attach error (non-fatal):", e && e.message);
     }
@@ -210,11 +213,7 @@ class RoutineAgent {
    */
   _attachNightShift(resolvedDataDir) {
     try {
-      const { installNightShift } = require("../nightshift/runtime-wiring");
-      const projectsDir = resolvedDataDir
-        ? require("path").join(require("../paths").getPath("workspace", resolvedDataDir), "projects")
-        : null;
-      installNightShift(this, { projectsDir });
+      throw new Error("Pro module stripped from the free release tree");
     } catch (e) {
       console.warn("[RoutineAgent] NightShift attach error (non-fatal):", e && e.message);
     }
@@ -541,10 +540,7 @@ class RoutineAgent {
     const raw = this._rawExecutionFn || this._scheduler._executionFn;
     if (typeof raw !== "function") return;
     try {
-      const { createMissionAwareExecutionFn } = require("../ame/runtime-bridge");
-      const wrapped = createMissionAwareExecutionFn({ original: raw, host: this._missionHost });
-      this._scheduler._executionFn = wrapped;
-      this._executionFn = wrapped;
+      throw new Error("Pro module stripped from the free release tree");
     } catch (e) {
       console.warn("[RoutineAgent] AME executionFn wrap error (non-fatal):", e && e.message);
     }
@@ -567,13 +563,7 @@ class RoutineAgent {
   resumeMissions() {
     if (!this._missionHost) return [];
     try {
-      const { resumeActiveMissions } = require("../ame/runtime-bridge");
-      const kicked = resumeActiveMissions(this._missionHost, {
-        missionsDir: this._missionHost.missionsDir,
-        getRun: () => this._missionRunner,
-      });
-      if (kicked && kicked.length) logger.debug(`[RoutineAgent] ✅ AME resumed ${kicked.length} active mission(s)`);
-      return kicked || [];
+      throw new Error("Pro module stripped from the free release tree");
     } catch (e) {
       console.warn("[RoutineAgent] AME resume error (non-fatal):", e && e.message);
       return [];

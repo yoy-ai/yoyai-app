@@ -136,3 +136,6 @@ describe("P4 — proactive detectors + wiring safety", () => {
     expect(ep).toMatch(/register\("resource-guard"/);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/runtime/sdk/tools/tool-composition.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

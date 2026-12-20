@@ -22,10 +22,14 @@
  *     guard that still printed success.
  * The selection above is unchanged; what follows only decides WHO runs each selected file. The classification is
  * not a third list: it is the config's own resolved `exclude` array plus the same detector the config imports.
- * This lineage has no scripts/run-node-tests.js and no red ledger, so the other runner is node itself, with the
- * two commands vitest.config.js documents for those files: `node --test <file>` for a node:test file, `node <file>`
- * for a script-style one. Every selected file must exit 0 on its runner or the hook BLOCKS - a pin guard that did
- * not run is UNVERIFIED, not green. Test: src/tests/unit/pin-changed-runner-routing.test.js.
+ * This tree had no scripts/run-node-tests.js and no red ledger when this routing landed, so the other runner is node
+ * itself, with the two commands vitest.config.js documents for those files: `node --test <file>` for a node:test file,
+ * `node <file>` for a script-style one. Every selected file must exit 0 on its runner or the hook BLOCKS - a pin guard
+ * that did not run is UNVERIFIED, not green. Test: src/tests/unit/pin-changed-runner-routing.test.js.
+ * [2026-12-19 mac-noderunner-1219] The runner and its ledger exist on this tree now (`npm run test:node`, CI job
+ * `node-test`). This hook is unchanged on purpose: it still spawns node directly and reads no ledger, so a pin that is
+ * red WITH a ledger reason still blocks a commit that stages its source. Routing the hook through the runner is a
+ * separate change, with its own test.
  *
  * Carried with the port because the node leg spawns the same test files: the GIT_* scrub of window #1227 (a git
  * hook exports GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE at the real repo; a fixture test that spawns `git` in a

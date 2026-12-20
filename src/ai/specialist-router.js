@@ -83,6 +83,62 @@ SERVICE_CAPABILITIES[SERVICE_TYPES.MUSIC_GENERATION] = "textToMusic";
 SERVICE_CAPABILITIES[SERVICE_TYPES.TTS] = "textToSpeech";
 SERVICE_CAPABILITIES[SERVICE_TYPES.STT] = "speechToText";
 
+// ── [w1224 2026-12-19] IMPLEMENTATION-AWARE FILTER (Boss design-intent audit) ──
+// The registry lists models the executor cannot actually call — cogview-4 and
+// cogvideox-3 have no image/video method in the exec layer, and the vision
+// client only speaks four providers. Auto-routing must never pick a dead end:
+// filter the candidate list to providers an executor implementation backs.
+// Keep each list in step with its executor: IMG_PROVIDER_METHODS (imagegen band),
+// EDIT_CAPABLE (creative-image-operations), video-gen.js switch, music-gen.js
+// switch, VisionClient BASE_URLS.
+var SERVICE_IMPLEMENTED_PROVIDERS = {};
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.IMAGE_GENERATION] = [
+  "openai",
+  "stability",
+  "together",
+  "fal",
+  "replicate",
+  "google",
+  "ideogram",
+  "leonardo",
+  "xai",
+];
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.IMAGE_EDITING] = ["openai", "stability"];
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.VIDEO_GENERATION] = [
+  "minimax",
+  "fal",
+  "runway",
+  "google",
+  "openai",
+  "replicate",
+];
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.VIDEO_EDITING] = [
+  "minimax",
+  "fal",
+  "runway",
+  "google",
+  "openai",
+  "replicate",
+];
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.IMAGE_TO_VIDEO] = [
+  "minimax",
+  "fal",
+  "runway",
+  "google",
+  "openai",
+  "replicate",
+];
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.MUSIC_GENERATION] = ["google", "minimax", "elevenlabs", "fal", "replicate"];
+SERVICE_IMPLEMENTED_PROVIDERS[SERVICE_TYPES.VISION] = ["openai", "anthropic", "google", "zhipu", "deepseek"];
+
+function filterImplementedModels(serviceType, models) {
+  var impl = SERVICE_IMPLEMENTED_PROVIDERS[serviceType];
+  if (!impl || !Array.isArray(models)) return models;
+  return models.filter(function (m) {
+    return impl.indexOf(normalizeProvider({ provider: m.provider })) !== -1;
+  });
+}
+
 var PROVIDER_POPULARITY = [
   "openai",
   "google",
@@ -380,6 +436,8 @@ function resolveType3(serviceType, context) {
   }
 
   var availableModels = getModelsForService(serviceType);
+  // [w1224] never route to a provider the executor has no implementation for.
+  availableModels = filterImplementedModels(serviceType, availableModels);
   if (availableModels.length === 0) {
     logger.warn("[SpecialistRouter] No models for: " + serviceType);
     return null;

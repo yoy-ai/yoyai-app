@@ -71,6 +71,7 @@ class AutomationOrchestrator {
   /**
    * @param {object} [options]
    * @param {Function|object} [options.verifier]  (ctx) => {verified, reason} | {verify(ctx)}
+   * @param {Function|object} [options.judge]     (ctx) => {goalMet, reason} | {judge(ctx)} — goal-level completion check
    * @param {Function} [options.classifier]       ({rung, status, reason}) => void
    * @param {object}   [options.metrics]          object with optional record({...}) method
    * @param {Function} [options.onSuccess]        recipe write-back hook: ({rung, request, output})
@@ -81,6 +82,7 @@ class AutomationOrchestrator {
   constructor(options = {}) {
     this._handlers = new Map();
     this._verifier = AutomationOrchestrator.normalizeVerifier(options.verifier);
+    this._judge = AutomationOrchestrator.normalizeJudge(options.judge);
     this._classifier = typeof options.classifier === "function" ? options.classifier : null;
     this._metrics = options.metrics && typeof options.metrics === "object" ? options.metrics : null;
     this._onSuccess = typeof options.onSuccess === "function" ? options.onSuccess : null;
@@ -97,6 +99,15 @@ class AutomationOrchestrator {
     if (typeof verifier === "function") return verifier;
     if (verifier && typeof verifier.verify === "function") {
       return (ctx) => verifier.verify(ctx);
+    }
+    return null;
+  }
+
+  /** Accept either a bare function or an object exposing judge(). Returns {goalMet, reason}. */
+  static normalizeJudge(judge) {
+    if (typeof judge === "function") return judge;
+    if (judge && typeof judge.judge === "function") {
+      return (ctx) => judge.judge(ctx);
     }
     return null;
   }
@@ -149,6 +160,12 @@ class AutomationOrchestrator {
     return this;
   }
 
+  /** Replace the completion judge (function or {judge()} object; null detaches). */
+  setJudge(judge) {
+    this._judge = AutomationOrchestrator.normalizeJudge(judge);
+    return this;
+  }
+
   /** Replace the failure classifier (null detaches). */
   setClassifier(classifier) {
     this._classifier = typeof classifier === "function" ? classifier : null;
@@ -173,6 +190,77 @@ class AutomationOrchestrator {
 
   has(rungKey) {
     return this._handlers.has(rungKey);
+  }
+
+  /**
+   * Success gates for a rung that reported success:
+   *   1. independent verification (only for rungs flagged needsVerification)
+   *   2. the goal-level completion judge (only when request.goal + judge wired)
+   * Returns { blocked, status?, reason?, judged }.
+   */
+  async _successGates({ rung, request, result, options }) {
+    const wantsVerification =
+      rung.needsVerification === true && this._verifier && options.verify !== false && request.verify !== false;
+
+    if (wantsVerification) {
+      let verdict;
+      try {
+        verdict = await this._verifier({ rung, request, result });
+      } catch (error) {
+        verdict = { verified: false, reason: errorText(error) };
+      }
+      if (verdict && verdict.verified === false) {
+        return {
+          blocked: true,
+          status: "unverified",
+          reason: verdict?.reason || "verification found no change",
+          judged: { blocked: false, goalMet: null, judgeReason: null },
+        };
+      }
+    }
+
+    const judged = await this._completionJudgeGate({ rung, request, result, options });
+    if (judged.blocked) return { blocked: true, status: "goal_unmet", reason: judged.reason, judged };
+
+    return { blocked: false, judged };
+  }
+
+  /** Copy the completion-judge verdict onto a success response (additive fields only). */
+  _attachJudgeVerdict(response, judged) {
+    if (!judged) return response;
+    if (judged.goalMet === true) response.goalMet = true;
+    if (judged.judgeReason) response.judgeReason = judged.judgeReason;
+    return response;
+  }
+
+  /**
+   * Completion-judge gate — goal-level success check (browser-use parity).
+   * Only runs when the caller supplied `request.goal` AND a judge is wired.
+   * Fail-open: a judge that throws is reported, never blocks a working rung.
+   *
+   * @returns {Promise<{blocked:boolean, reason?:string, goalMet:boolean|null, judgeReason:string|null}>}
+   */
+  async _completionJudgeGate({ rung, request, result, options }) {
+    const goal = typeof request.goal === "string" ? request.goal.trim() : "";
+    const wantsJudge = goal.length > 0 && this._judge && options.judge !== false && request.judge !== false;
+    if (!wantsJudge) return { blocked: false, goalMet: null, judgeReason: null };
+
+    let verdict = null;
+    let judgeReason = null;
+    try {
+      verdict = await this._judge({ rung, request, result, output: resultOutput(result) });
+    } catch (error) {
+      judgeReason = errorText(error); // fail open — reported, never silent
+    }
+    if (verdict && verdict.goalMet === false) {
+      const reason =
+        (typeof verdict.reason === "string" && verdict.reason.trim()) || "completion judge: goal not met";
+      return { blocked: true, reason, goalMet: null, judgeReason: reason };
+    }
+    if (verdict && typeof verdict.reason === "string" && verdict.reason.trim()) {
+      judgeReason = verdict.reason.trim();
+    }
+    return { blocked: false, goalMet: verdict && verdict.goalMet === true ? true : null, judgeReason };
   }
 
   /**
@@ -239,30 +327,11 @@ class AutomationOrchestrator {
           continue;
         }
 
-        // Verified-success gate — only for rungs that ask for it.
-        const wantsVerification =
-          rung.needsVerification === true &&
-          this._verifier &&
-          safeOptions.verify !== false &&
-          safeRequest.verify !== false;
-
-        if (wantsVerification) {
-          let verdict;
-          try {
-            verdict = await this._verifier({ rung, request: safeRequest, result });
-          } catch (error) {
-            verdict = { verified: false, reason: errorText(error) };
-          }
-          if (verdict && verdict.verified === false) {
-            lastReason = this._failAttempt(
-              attempts,
-              rung,
-              "unverified",
-              verdict?.reason || "verification found no change",
-              Date.now() - rungStartedAt,
-            );
-            continue;
-          }
+        // Success gates — independent verification, then the goal-level judge.
+        const gate = await this._successGates({ rung, request: safeRequest, result, options: safeOptions });
+        if (gate.blocked) {
+          lastReason = this._failAttempt(attempts, rung, gate.status, gate.reason, Date.now() - rungStartedAt);
+          continue;
         }
 
         // ── Success ──
@@ -284,6 +353,7 @@ class AutomationOrchestrator {
           escalated: Math.max(0, realAttempts - 1),
           elapsedMs,
         };
+        this._attachJudgeVerdict(response, gate.judged);
         this._record({ request: safeRequest, response, attempts });
         return response;
       }

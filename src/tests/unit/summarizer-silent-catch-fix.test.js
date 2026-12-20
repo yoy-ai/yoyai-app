@@ -92,3 +92,63 @@ describe("summarizer loadCache corrupt-card handling (silent-catch fix)", () => 
     expect(warns.some((w) => /router exploded/.test(w))).toBe(true);
   });
 });
+
+// [w1221 2026-12-18] Fleet evidence: topic-card summarizer success rate was
+// 10–21% (David 7 ok / 26 fail; GraceRoy 4 ok / 35 fail). The failures are
+// empty LLM content (`sample:` blank) — the code returned null on first parse
+// miss with no retry. summarize() now retries once.
+describe("[w1221] summarize retries once on empty/invalid JSON", () => {
+  it("retries after an empty completion and succeeds on the second call", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "summarizer-retry-"));
+    const s = new SessionSummarizer({
+      dataDir: dir,
+      apiKey: "test-key",
+      model: "deepseek-flash",
+      baseUrl: "https://example.test/v1",
+    });
+    const origFetch = global.fetch;
+    let calls = 0;
+    global.fetch = async () => {
+      calls++;
+      const content =
+        calls === 1
+          ? ""
+          : JSON.stringify({ topic: "T", entities: ["e"], dates: [], summary: "s", relatedTopics: [], facts: [] });
+      return {
+        ok: true,
+        json: async () => ({ choices: [{ message: { content }, finish_reason: "stop" }] }),
+      };
+    };
+    try {
+      const turns = [{ user: "hi", assistant: "hello", date: "2026-12-18" }];
+      const card = await s.summarize("sess-1", turns);
+      expect(calls).toBe(2);
+      expect(card && card.topic).toBe("T");
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
+
+  it("gives up after the retry (no infinite loop)", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "summarizer-retry2-"));
+    const s = new SessionSummarizer({
+      dataDir: dir,
+      apiKey: "test-key",
+      model: "deepseek-flash",
+      baseUrl: "https://example.test/v1",
+    });
+    const origFetch = global.fetch;
+    let calls = 0;
+    global.fetch = async () => {
+      calls++;
+      return { ok: true, json: async () => ({ choices: [{ message: { content: "" }, finish_reason: "stop" }] }) };
+    };
+    try {
+      const card = await s.summarize("sess-2", [{ user: "hi", assistant: "hello", date: "2026-12-18" }]);
+      expect(calls).toBe(2);
+      expect(card).toBeNull();
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
+});

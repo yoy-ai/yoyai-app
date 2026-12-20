@@ -15,7 +15,7 @@ module.exports = function registerAiChatHelpers(ctx) {
   // errors or latency.
   function _fireNightShiftChatHook(message) {
     try {
-      require("../runtime/nightshift/runtime-wiring").nightShiftChatHook(message);
+      throw new Error("Pro module stripped from the free release tree");
     } catch (e) {
       /* non-fatal by contract */
     }

@@ -396,7 +396,7 @@ function _termMatchScore(text, terms, idfModel, damp, o) {
     if (isUbiq) w *= damp;
     score += w;
     hits += 1;
-    if (!isUbiq && rawIdf != null && rawIdf >= (o.rareThreshold ?? idfModel._rareThreshold ?? 0)) rare += 1;
+    if (!isUbiq && (rawIdf == null || rawIdf >= (o.rareThreshold ?? idfModel._rareThreshold ?? 0))) rare += 1;
   }
   return { score, hits, rare };
 }

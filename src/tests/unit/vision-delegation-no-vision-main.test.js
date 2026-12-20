@@ -132,3 +132,54 @@ describe("vision-delegation", () => {
     expect(calls).toBeGreaterThanOrEqual(3);
   });
 });
+
+// [w1224 2026-12-19] Boss design-intent audit: a provider that resolves but
+// FAILS the call must not end the attempt — try the next provider in the
+// apiKeys preference order (same order as routing).
+it("[w1224] a failing vision provider falls through to the next provider", async () => {
+  const detPath = path.join(SRC_DIR, "ai/vision-detector.js");
+  const vcPath = path.join(SRC_DIR, "tools/vision-client.js");
+  const modPath = path.join(SRC_DIR, "chatroom/vision-delegation.js");
+  for (const p of [detPath, vcPath, modPath]) delete require.cache[require.resolve(p)];
+  const det = require(detPath);
+  det.detect = () => false;
+  const vc = require(vcPath);
+  vc.detectVisionProvider = (apiKeys, current) => {
+    if (current === "deepseek")
+      return {
+        provider: "deepseek",
+        key: "k-ds",
+        model: "deepseek-v4.1-flash",
+        baseUrl: "https://api.deepseek.com/v1",
+      };
+    if (current === "openai")
+      return { provider: "openai", key: "k-oa", model: "gpt-6.2-sol", baseUrl: "https://api.openai.com/v1" };
+    return null;
+  };
+  class FakeVisionClient {
+    constructor(o) {
+      this.o = o;
+    }
+    isConfigured() {
+      return !!this.o.apiKey;
+    }
+    async describeImage() {
+      return this.o.provider === "deepseek"
+        ? { description: "", error: "boom" }
+        : { description: "A red square on white", error: null };
+    }
+  }
+  vc.VisionClient = FakeVisionClient;
+  const { delegateVisionDescription } = require(modPath);
+  const r = await delegateVisionDescription({
+    provider: "deepseek",
+    model: "deepseek-chat",
+    attachments: IMG,
+    apiKeys: [
+      { provider: "deepseek", key: "k-ds" },
+      { provider: "openai", key: "k-oa" },
+    ],
+  });
+  expect(r.ok).toBe(true);
+  expect(r.provider).toBe("openai");
+});

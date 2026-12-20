@@ -133,3 +133,21 @@ describe("buildIdfFromDocs", () => {
     expect(idf.get("unique")).toBeGreaterThan(idf.get("status"));
   });
 });
+
+// [w1223 2026-12-19] buildIdfFromDocs only reads the first 200 tokens per doc
+// (queryTerms(d, 200)). A unique term deeper in a document therefore had no
+// idf entry → rawIdf == null → `rare` stayed 0 → the coverage gate killed a
+// single-term query (measured on Brian's KB: query "firesafety" → 0 hits although
+// the PDF body matched). Absent-from-idf means RARE, not untrusted.
+describe("[w1223] single rare term absent from the idf vocabulary still matches", () => {
+  it("matches a term past the per-doc 200-token IDF window", () => {
+    const docs = [mk("target", "filler ".repeat(300) + "quuxzyme", "2026-09-25")];
+    for (let i = 0; i < 4; i++) docs.push(mk("f" + i, "other generic note " + i, "2026-06-01"));
+    const out = rankRecords(docs, "quuxzyme", {
+      getText: (r) => r.text,
+      getDate: (r) => r.date,
+      limit: 5,
+    });
+    expect(out.map((c) => c.record.id)).toEqual(["target"]);
+  });
+});

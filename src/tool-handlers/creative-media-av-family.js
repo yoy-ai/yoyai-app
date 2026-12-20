@@ -392,6 +392,28 @@ ToolExecutor.prototype._generateMusic = async function(args) {
         logger.debug(`[MusicGen] SR provider failed: ${result.error}`);
       }
 
+      // ── 2b. [w1224] Skills-tab keys from ANY media capability — a fal key
+      // saved for video (skills.videogen) is a valid music provider too
+      // (fal stable-audio). Design intent: one saved key serves every
+      // specialty its provider supports; the user shouldn't re-enter it.
+      const _skillKeyPool = [];
+      const _sc = config.skills || {};
+      for (const _capName of Object.keys(_sc)) {
+        const _s = _sc[_capName] || {};
+        const _k = _s.key || _s.apiKey;
+        if (_k && _s.provider) _skillKeyPool.push({ provider: _s.provider, key: _k });
+      }
+      if (_skillKeyPool.length) {
+        const _mr2 = await _musicTryMainKeys(
+          this,
+          { ...config, apiKeys: [..._skillKeyPool, ...(config.apiKeys || [])] },
+          prompt,
+          duration,
+          _mgKey,
+        );
+        if (_mr2) return _mr2;
+      }
+
       // ── 3. Legacy fallback: try main API keys for music-capable providers ──
       const _mainKeyMr = await _musicTryMainKeys(this, config, prompt, duration, _mgKey);
       if (_mainKeyMr) return _mainKeyMr;

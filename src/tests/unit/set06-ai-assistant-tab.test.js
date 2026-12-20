@@ -352,6 +352,7 @@ describe("W1109 AI Assistant tab — bounded failure trail", () => {
  */
 describe("SET-06b AI Assistant email CTA routes to the email connect flow", () => {
   const UTILS_SRC = readSrc("src/renderer/js/ui-utilities.js");
+  const AI_TAB_SRC = readSrc(TAB_REL);
   const panel = aiTabMarkup();
 
   it("no AI Assistant email CTA points at the Channels tab any more", () => {
@@ -371,15 +372,36 @@ describe("SET-06b AI Assistant email CTA routes to the email connect flow", () =
     }
   });
 
-  it("goToEmailConnect exists on the page and lands on the real Gmail row", () => {
+  it("goToEmailConnect exists on the page and opens the working email wizard", () => {
     expect(UTILS_SRC).toContain("function goToEmailConnect()");
     expect(UTILS_SRC).toContain("window.goToEmailConnect = goToEmailConnect;");
     const body = UTILS_SRC.slice(UTILS_SRC.indexOf("function goToEmailConnect()"));
     const fn = body.slice(0, body.indexOf("window.goToEmailConnect"));
-    // must switch to the Extensions tab, not Channels
-    expect(fn).toContain('showTab("extensions")');
     expectNoChannelsRoute(fn, "goToEmailConnect body");
-    // and must target the gmail native-app row
-    expect(fn).toContain('.ext-native-row[data-app="gmail"]');
+    // 2026-12-19: the old target — the Extensions "Gmail" row — runs a Google
+    // OAuth that only grants identity scopes and can never read mail, so it
+    // showed "connected" over an empty mailbox. The CTA must now open the email
+    // wizard (App Password → IMAP/SMTP), which works for every provider.
+    expect(fn).toContain("renderEmailWizardStep1");
+    expect(fn).not.toContain(".ext-native-row");
+    // and must never point users back at the identity-only OAuth button
+    expect(fn).not.toMatch(/startGoogleOAuthFlow|oauth\.connect/);
+  });
+
+  it("the last-loaded CTA and the AI-tab copy agree (no dead-end override)", () => {
+    // ui-utilities.js is the LAST script to define window.goToEmailConnect, so
+    // whatever it says is what the button does. Both copies must open the wizard.
+    const tab = AI_TAB_SRC.slice(AI_TAB_SRC.indexOf("window.goToEmailConnect"));
+    expect(tab).toContain("renderEmailWizardStep1");
+  });
+
+  it("email-connected is read from every truth source the wizard writes to", () => {
+    const body = AI_TAB_SRC.slice(0, AI_TAB_SRC.indexOf("function _applySettingsToUI"));
+    // wizard persists here (auto-detected + manual IMAP paths)
+    expect(body).toContain("cfg?.connectors?.email?.connected");
+    // legacy location kept for older configs
+    expect(body).toContain("cfg?.integrations?.email?.connected");
+    // what the proactive digest actually reads — UI and digest must agree
+    expect(body).toContain("emailAccountsList(");
   });
 });

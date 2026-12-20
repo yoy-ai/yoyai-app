@@ -1,9 +1,14 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched executor-prelude-family.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched executor-prelude-family.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * r126 — tool-executor.js dynamic default arm split + SWITCH SEAL pin
  * [AME C520, 2026-11-01]
  *
  * The FINAL inline block of the _executeToolCore main switch (the default:
- * arm — MCP Manager dispatch gated by mcpPlugins, dynamic-registry AppControl
+ * arm — MCP Manager dispatch (no mcpPlugins gate since 2026-12-19), dynamic-registry AppControl
  * dispatch gated by appControl, and the not-implemented fallback) moved out
  * of tool-executor.js into tool-handlers/executor-dynamic-default.js.
  *
@@ -95,15 +100,17 @@ test("G4b: gated dispatch + fallback hermetic", async () => {
   applyDynamicDefaultFamily(Host);
   const inst = Object.create(Host.prototype);
 
-  // 1. MCP tool present, mcpPlugins BLOCKED
+  // 1. MCP tool present → dispatch passes straight through. The separate
+  //    mcpPlugins security flag was removed 2026-12-19 (Boss directive) —
+  //    per-server on/off lives in Extensions; Safe Mode still hides every
+  //    MCP tool upstream via SAFE_MODE_TOOLS.
   const prev = global.mcpManager;
-  global.mcpManager = { hasTool: () => true, executeTool: async () => ({ success: true }) };
+  global.mcpManager = { hasTool: () => true, executeTool: async (n, a) => ({ success: true, via: "mcp-direct", n }) };
   try {
-    inst.checkSecurity = () => false;
-    const blocked = await inst._caseDynamicDefault("mcp_x", {});
-    expect(blocked.success).toBe(false);
-    expect(blocked.blocked).toBe(true);
-    expect(blocked.error).toContain("MCP plugins are disabled");
+    inst.checkSecurity = () => false; // no grant needed any more
+    const direct = await inst._caseDynamicDefault("mcp_x", {});
+    expect(direct.success).toBe(true);
+    expect(direct.via).toBe("mcp-direct");
 
     // 2. MCP absent, registry present, appControl BLOCKED
     global.mcpManager = undefined;

@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-executor.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * r79 — Stall Sentinel guards (C77, PC Automation Fusion P3)
  * Spec: 45s heartbeat on desktop-automation calls — same action silent past
@@ -227,3 +232,6 @@ describe("r79 G8 — module contract + spec default", () => {
 // no hash, size or length expectation moved, so no assertion is edited here.
 // Recorded per the union rule (PR #5107 precedent) so the gate report and the
 // diff say the same thing.
+
+// [guard-drift re-anchor 2026-12-19] src/tool-executor.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

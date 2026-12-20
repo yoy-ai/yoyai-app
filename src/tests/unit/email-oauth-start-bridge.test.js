@@ -86,7 +86,13 @@ describe("email-oauth-start — Google Sign-in bridge (wizard path, real GmailOA
   test("O1: with saved client credentials the consent flow is started through the REAL method (authorize), no TypeError", async () => {
     const { handlers, authorizeArgs } = mount({ emailMemory: { ...SAVED_CREDS }, connectors: { email: {} } });
     const out = await handlers["email-oauth-start"]({}, {});
-    expect(out).toEqual({ success: true, email: "boss@gmail.com" });
+    // The handler now also exposes the granted scope (the wizard needs it to
+    // tell a mailbox grant from an identity-only sign-in).
+    expect(out).toEqual({
+      success: true,
+      email: "boss@gmail.com",
+      scope: "https://mail.google.com/",
+    });
     expect(authorizeArgs.length).toBe(1);
   });
 
@@ -126,7 +132,11 @@ describe("email-oauth-start — Google Sign-in bridge (wizard path, real GmailOA
     const { handlers, authorizeArgs, real } = mount({ emailMemory: {}, connectors: { email: {} } });
     const out = await handlers["email-oauth-start"]({}, {});
     expect(authorizeArgs.length).toBe(1);
-    expect(out).toEqual({ success: true, email: "boss@gmail.com" });
+    expect(out).toEqual({
+      success: true,
+      email: "boss@gmail.com",
+      scope: "https://mail.google.com/",
+    });
     // no custom credentials were pushed onto the OAuth client
     expect(real._customClientId).toBeUndefined();
   });

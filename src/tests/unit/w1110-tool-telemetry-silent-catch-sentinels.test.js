@@ -43,7 +43,11 @@ test("A1: real auditor reports ZERO findings for src/tool-telemetry.js", { timeo
   assert.equal(hits.length, 0, `auditor still flags this file:\n${hits.join("\n")}`);
 });
 
-test("C0: uncommitted hunks touching tool-telemetry.js are comment-only", () => {
+// [2026-12-19 mac-noderunner-1219] The fallback below used to be `this.skip()` inside this ARROW function, where
+// `this` is never the test context: wherever git could not answer (a checkout whose .git does not resolve on the
+// current platform, measured under WSL), C0 did not skip - it threw "this.skip is not a function" and went red
+// over green code. The context is the argument node:test passes; `t.skip()` is the documented call.
+test("C0: uncommitted hunks touching tool-telemetry.js are comment-only", (t) => {
   let diff;
   try {
     diff = execFileSync("git", ["diff", "--", "src/tool-telemetry.js"], {
@@ -52,7 +56,7 @@ test("C0: uncommitted hunks touching tool-telemetry.js are comment-only", () => 
       encoding: "utf8",
     });
   } catch {
-    this.skip(); // git unavailable — committed lanes verify via A1 anyway
+    t.skip("git unavailable — committed lanes verify via A1 anyway");
     return;
   }
   // A changed line is allowed only if, after stripping the +/- prefix, it is

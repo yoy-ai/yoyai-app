@@ -58,6 +58,10 @@ function getDataDir() {
 const PATHS = {
   // [2026-11-30] user-consented third-party components live under the data dir
   components: (d) => path.join(d, "components"),
+  // [2026-12-19] YOY Bridge sidecar shared token. bridge-sidecar.js asked getPath("bridge-token.json")
+  // — not a PATHS key, and getPath is fail-closed (throws) — so the token was never written to disk,
+  // died with the process, and the extension could never be handed a stable token.
+  bridgeToken: (d) => path.join(d, "bridge-token.json"),
   dnaStats: (d) => path.join(d, "dna-stats.json"),
   // ══════════════════════════════════════════════════════
   //  ZONE A — system/   (machine-specific, NEVER export)
@@ -282,7 +286,9 @@ function getDciLearningDir(dataDir) {
   for (const hub of hubCandidates) {
     try {
       if (fs.existsSync(hub)) return hub;
-    } catch (_e) { if (global.YOY_DEBUG) console.warn("[paths] hub probe failed:", hub, _e?.message || _e); }
+    } catch (_e) {
+      if (global.YOY_DEBUG) console.warn("[paths] hub probe failed:", hub, _e?.message || _e);
+    }
   }
   const base = dataDir || getDataDir();
   return path.join(base, "profile", "memories", "dci", "learning");

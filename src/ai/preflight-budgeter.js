@@ -88,7 +88,7 @@ class PreflightBudgeter {
     // [C949 2026-11-12] Delegate to the single script-weights source of truth
     // (adds Hangul/Thai/Brahmic dense + Arabic/Hebrew/Cyrillic/Greek wide
     // coverage; Latin/CJK calibration byte-identical to the R09 pins above).
-    return require("../runtime/ame/script-weights").estimateTextTokens(text);
+    return require("../runtime/sdk/script-weights").estimateTextTokens(text);
   }
 
   estimateAttachmentBudget(attachments = [], options = {}) {

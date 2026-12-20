@@ -1,0 +1,16 @@
+{
+  "_comment": "[mac-noderunner-1219 2026-12-19, port of the Windows infra-1215 list] SCRIPT-STYLE tests: self-invoking node scripts (no describe/it, own pass/fail counters, process.exit or process.exitCode). They are excluded from vitest by the LITERAL entries in vitest.config.js (no suites -> 'No test suite found') and are NOT node:test-only, so before this list they ran under NO runner on this lineage. scripts/run-node-tests.js runs each with `node <file>` and judges its exit code + summary. A script cannot be found by a marker, so this list is the owner of that half: src/tests/unit/run-node-tests.test.js fails when it does not equal 'the literal excludes of vitest.config.js minus the node:test-only files'. To add one: the literal in vitest.config.js AND a line here, in the same commit.",
+  "files": [
+    "laneb-cap-seed-silent-catch.test.js",
+    "laneb-cdp-interact-2-silent-catch.test.js",
+    "laneb-cdp-nav-browser-silent-catch.test.js",
+    "laneb-failure-patterns-a11y-probe-silent-catch.test.js",
+    "laneb-launch-chain-silent-catch.test.js",
+    "laneb-memory-engines-empty-tail.test.js",
+    "laneb-session-bridge-silent-catch.test.js",
+    "laneb-wba-tools-silent-catch.test.js",
+    "r203-u268-semantic-backfill-split.test.js",
+    "r204-u268-semantic-core-split.test.js",
+    "w1123-ob-step2-registry-sync.test.js"
+  ]
+}

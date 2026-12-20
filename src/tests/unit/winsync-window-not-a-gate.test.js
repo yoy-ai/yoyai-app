@@ -66,3 +66,6 @@ describe("window health is still reported (win-sync w1147)", () => {
     expect(src).toMatch(/45000/);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/runtime/sdk/tools/tool-composition.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

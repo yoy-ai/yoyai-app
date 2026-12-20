@@ -56,7 +56,7 @@ const _registry = new Map();
 // threshold unfloflloaded → context flooding.
 // [C949 2026-11-12] Delegated to the single script-weights source of truth
 // (was a local CJK-only copy — drift risk; R09 parity pin OFF-4 enforced in tests).
-const { estimateTextTokens } = require("../ame/script-weights");
+const { estimateTextTokens } = require("./script-weights");
 function estimateTokens(str) {
   return estimateTextTokens(str);
 }

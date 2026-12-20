@@ -19,13 +19,14 @@ const FILE = path.resolve(__dirname, "../../../src/renderer/js/onboarding-wizard
 const src = fs.readFileSync(FILE, "utf8");
 
 function fnSource(name) {
-  const start = src.indexOf("function " + name);
-  if (start < 0) {
-    // async functions are declared as `async function name(`
-    const alt = src.indexOf("async function " + name);
-    assert.ok(alt > -1, `${name} must exist`);
-  }
-  const from = src.indexOf("{", src.indexOf(name));
+  // Anchor on the DECLARATION, never on the first mention of the name. The first `obwFinish` in the file is a
+  // COMMENT ("... 5 and 6 are the finished screens: obwFinish clears the progress ...", L213, since 29613b633
+  // 2026-12-12), so `src.indexOf(name)` started the brace walk 700 lines above the function and returned a
+  // slice of obwGo: E1-E4 red for seven days over product code that was green the whole time, and nobody saw
+  // it because no runner executed this file (found by scripts/run-node-tests.js on its first run, 2026-12-19).
+  const decl = src.search(new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`));
+  assert.ok(decl > -1, `${name} must exist`);
+  const from = src.indexOf("{", decl);
   let depth = 0;
   for (let i = from; i < src.length; i++) {
     if (src[i] === "{") depth++;

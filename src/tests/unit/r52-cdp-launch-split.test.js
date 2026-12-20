@@ -55,9 +55,11 @@ describe("R52 cdp-launch split (Cycle 50)", () => {
       "__laneBCounters",
       "__laneBProfileWarnOnceForTest",
       "__laneBResetForTests",
+      "classifyAttachedCmdline",
       "ensureChromeWithDebug",
       "isCDPPortOpen",
       "launchChromeWithDebug",
+      "probeAttachedInstance",
       "probeCDPIdentity",
     ]);
     expect(m.CDP_PORT).toBeGreaterThan(0);
@@ -174,6 +176,19 @@ describe("R52 cdp-launch split (Cycle 50)", () => {
     expect(part).toContain("_launchFailedAt && Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS");
   });
 
+  test("G9b: attached-instance classifier names clone vs user profile", () => {
+    const { classifyAttachedCmdline } = require(PART);
+    expect(
+      classifyAttachedCmdline("Google Chrome --user-data-dir=/x/chrome-user-clone --remote-debugging-port=9222")
+        .instance,
+    ).toBe("yoy-clone");
+    expect(classifyAttachedCmdline("Google Chrome --remote-debugging-port=9222").instance).toBe("user-default");
+    expect(
+      classifyAttachedCmdline("Google Chrome --user-data-dir=/Users/x/Library/Application Support/Google/Chrome")
+        .instance,
+    ).toBe("other-profile");
+  });
+
   test("G10: size drift detector — both files in expected band (re-base on next split)", () => {
     const headB = fs.statSync(HEAD).size;
     const partB = fs.statSync(PART).size;
@@ -194,8 +209,13 @@ describe("R52 cdp-launch split (Cycle 50)", () => {
     //   ensureChromeWithDebug() no longer answers alreadyRunning on a bare TCP listener;
     //   it probes /json/version and requires a Chromium Browser field (same guard
     //   firefox-remote.js already uses). +/-800B trip wires kept.
-    expect(partB).toBeGreaterThan(22695);
-    expect(partB).toBeLessThan(24295); // re-based 2026-12-13: fill-missing-only seeding keeps the agent browser's sign-in (band = size +/- 800)
+    // [2026-12-19 re-base] part 23,495B -> 25,023B: attached-instance probe —
+    //   probeAttachedInstance/classifyAttachedCmdline name WHICH Chrome holds the
+    //   CDP port (yoy-clone vs user-default vs other-profile); the dead
+    //   instanceProbeFailed ledger counter is now wired to its fail-open.
+    //   head unchanged. +/-800B trip wires kept.
+    expect(partB).toBeGreaterThan(24223);
+    expect(partB).toBeLessThan(25823); // re-based 2026-12-13: fill-missing-only seeding keeps the agent browser's sign-in (band = size +/- 800)
   });
 
   test("G11: head keeps its cooldown read + early-release behavior (isAvailable)", () => {

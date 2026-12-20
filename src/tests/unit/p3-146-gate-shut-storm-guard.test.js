@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js, executor-prelude-family.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-executor.js + executor-prelude-family.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * p3-146-gate-shut-storm-guard.test.js — [P3-146 2026-11-01]
  *
@@ -204,3 +209,6 @@ describe("P3-146 agent wiring", () => {
 // no hash, size or length expectation moved, so no assertion is edited here.
 // Recorded per the union rule (PR #5107 precedent) so the gate report and the
 // diff say the same thing.
+
+// [guard-drift re-anchor 2026-12-19] src/tool-executor.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

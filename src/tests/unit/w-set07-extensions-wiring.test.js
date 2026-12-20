@@ -163,8 +163,17 @@ describe("SET-07 Extensions tab control wiring (AME C582)", () => {
   });
 
   it("G-oauth: google ids use Google OAuth, MS ids use Microsoft OAuth, unknown ids use neither", async () => {
+    // Gmail is the exception: the Google OAuth YOY ships only grants identity
+    // scopes (gmail.readonly is RESTRICTED), so the card opens the email wizard
+    // (IMAP + App Password — the path that actually reads mail).
+    const g = loadTab();
+    await g.tab.connectNativeApp("gmail");
+    expect(names(g.calls)).toContain("openConnectWizard");
+    expect(names(g.calls)).not.toContain("startGoogleOAuthFlow");
+    expect(names(g.calls)).not.toContain("startMicrosoftOAuthFlow");
+
     const a = loadTab();
-    await a.tab.connectNativeApp("gmail");
+    await a.tab.connectNativeApp("google-drive");
     expect(names(a.calls)).toContain("startGoogleOAuthFlow");
     expect(names(a.calls)).not.toContain("startMicrosoftOAuthFlow");
 

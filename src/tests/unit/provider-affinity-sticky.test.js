@@ -206,7 +206,7 @@ describe("agent wiring — sticky is actually used (source guard)", () => {
     expect(helpersSrc).toContain("agent-helpers-provider-state");
   });
 
-  it("[re-anchor 2026-12-09 PR #5052] mirror noise gate reuses the lesson-admission marker (sticky wiring pin re-verified)", () => {
+  it("[re-anchor 2026-12-18 PR #5207] mirror noise gate reuses the lesson-admission marker (gate added the Task:-line lifecycle rule; marker pin re-verified)", () => {
     // agent-helpers.js changed in #5052: _mirrorLearningToHub's heartbeat marker was
     // widened to the gate's shape so "Task: [SCHEDULED TASK FIRED]" can no longer slip
     // past the mirror. The wiring pin above still holds (helpersSrc is read fresh).

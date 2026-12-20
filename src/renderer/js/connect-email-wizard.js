@@ -243,6 +243,26 @@
             // Ignoring it painted "connected" for a connection that was never persisted.
             assertIpcOk(await window.YOY.saveConfig(cfg), "save email connection");
             updateConnectSummary();
+            // Register the mailbox as a connected account: the proactive digest
+            // reads accountManager.listAccounts() and skips the run when it is
+            // empty — without this an IMAP connect never arms "proactive".
+            try {
+              let _imapHost = "";
+              try {
+                const det = await window.YOY.emailMemory.detectProvider(email);
+                _imapHost = det?.imap?.host || "";
+              } catch (e) { console.warn("[email-wizard] detectProvider best-effort:", e?.message || e); }
+              if (_imapHost) {
+                await window.YOY.invoke("email-accounts-add", {
+                  label: provider || "Email",
+                  email,
+                  imapHost: _imapHost,
+                  imapPort: 993,
+                  imapUser: email,
+                  imapPass: password,
+                });
+              }
+            } catch (e) { console.warn("[email-wizard] accounts-add non-fatal:", e?.message || e); }
             renderEmailConnected(email, provider);
           } else {
             showToast("Connection failed: " + (result?.error || result?.message || "Check credentials"), "error");
@@ -285,6 +305,19 @@
             if (!cfg.connectors) cfg.connectors = {};
             cfg.connectors.email = { provider: "imap", email, connected: true, imapHost, imapPort, smtpHost, smtpPort };
             assertIpcOk(await window.YOY.saveConfig(cfg), "save IMAP connection");
+            // Register the mailbox as a connected account (same reason as the
+            // auto-detected path): the proactive digest skips when listAccounts()
+            // is empty, so a manual IMAP connect must land an account too.
+            try {
+              await window.YOY.invoke("email-accounts-add", {
+                label: "IMAP (" + imapHost + ")",
+                email,
+                imapHost,
+                imapPort: imapPort || 993,
+                imapUser: email,
+                imapPass: password,
+              });
+            } catch (e) { console.warn("[email-wizard] accounts-add non-fatal:", e?.message || e); }
             updateConnectSummary();
             renderEmailConnected(email, "IMAP (" + imapHost + ")");
           } else {
@@ -366,6 +399,16 @@
         try {
           const result = await window.YOY.emailMemory.oauthStart();
           if (result?.success) {
+            // Google sign-in only proves identity: gmail.readonly is a Google
+            // RESTRICTED scope, so unless the extended opt-in is on, NO mailbox
+            // access was granted. Never paint "connected" in that case — send
+            // the user to the App Password path, which actually reads the inbox.
+            const _granted = String(result.scope || "");
+            if (!/gmail\.(readonly|metadata|modify)/.test(_granted)) {
+              showToast("Google 只批咗身份（冇 Gmail 讀取權限）— 請用 App Password 連你個信箱", "error");
+              renderEmailWizardStep2(result.email, { provider: "gmail", displayName: "Gmail", authMethod: "password" });
+              return;
+            }
             connectState.email = {
               provider: "gmail-oauth",
               email: result.email,

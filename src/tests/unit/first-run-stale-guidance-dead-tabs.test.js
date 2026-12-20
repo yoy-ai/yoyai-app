@@ -145,3 +145,6 @@ describe("first-run guidance points at real tabs", () => {
     expect(mgmt).toMatch(/managed by Local AI \(Settings \\u2192 Advanced\)/);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

@@ -1,3 +1,8 @@
+// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-tables-tier.js —
+// additive only (one new tool registration alongside web_agent_extract; no existing
+// behaviour changed). Pin re-verified green after the touch.
+// [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-tables-tier.js — additive only
+// (one new tool; no existing behaviour changed). Pins re-verified green.
 /**
  * Two truths the prompt was getting wrong:
  *  [w1138d]  block_run lists a whitelist and nothing else, so a model happily composes lazy-group tools into a

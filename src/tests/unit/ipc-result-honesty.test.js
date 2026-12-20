@@ -83,3 +83,6 @@ describe("call sites", () => {
     expect(helper).toBeLessThan(html.indexOf("js/channel-save-functions.js") || Infinity);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.
