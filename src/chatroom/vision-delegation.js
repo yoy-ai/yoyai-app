@@ -53,37 +53,63 @@ async function delegateVisionDescription({ provider, model, attachments, apiKeys
     return { ok: false, reason: "main-model-has-vision" };
   }
 
-  const found = _clientFor(apiKeys, provider);
-  if (!found) return { ok: false, reason: "no-vision-provider" };
+  // [w1224 2026-12-19] Vision fallback (Boss design-intent audit): a provider
+  // that resolves but FAILS the call must not end the attempt. Try the next
+  // provider in the apiKeys preference order (current provider first).
+  const candidates = [];
+  const seenProvider = new Set();
+  const addCandidate = (p) => {
+    const k = String(p || "")
+      .toLowerCase()
+      .trim();
+    if (!k || seenProvider.has(k)) return;
+    seenProvider.add(k);
+    candidates.push(p);
+  };
+  addCandidate(provider);
+  for (const e of apiKeys || []) addCandidate(e && e.provider);
 
-  const { client, info } = found;
-  const lines = [];
-  let okCount = 0;
-  for (const img of images) {
-    const src = _sourceOf(img);
-    if (!src) continue;
-    const name = img.name || img.filename || "image";
-    let res = null;
-    try {
-      res = await client.describeImage(src, context || "");
-    } catch (e) {
-      res = { description: "", error: e.message };
+  const seenClient = new Set();
+  let lastInfo = null;
+  for (const cand of candidates) {
+    const found = _clientFor(apiKeys, cand);
+    if (!found) continue;
+    const { client, info } = found;
+    const ck = String(info.provider || "") + "|" + String(info.model || "");
+    if (seenClient.has(ck)) continue;
+    seenClient.add(ck);
+
+    const lines = [];
+    let okCount = 0;
+    for (const img of images) {
+      const src = _sourceOf(img);
+      if (!src) continue;
+      const name = img.name || img.filename || "image";
+      let res = null;
+      try {
+        res = await client.describeImage(src, context || "");
+      } catch (e) {
+        res = { description: "", error: e.message };
+      }
+      if (res && res.description) {
+        okCount++;
+        lines.push(`- ${name}: ${res.description}`);
+      } else {
+        lines.push(`- ${name}: (vision model could not read this image: ${res?.error || "unknown error"})`);
+      }
     }
-    if (res && res.description) {
-      okCount++;
-      lines.push(`- ${name}: ${res.description}`);
-    } else {
-      lines.push(`- ${name}: (vision model could not read this image: ${res?.error || "unknown error"})`);
+    if (okCount) {
+      const text =
+        `[Vision delegation] The active chat model (${model || provider}) cannot see images, so YOY asked a ` +
+        `vision-capable model (${info.provider}/${info.model}) to read the attached image(s):\n` +
+        lines.join("\n");
+      return { ok: true, text, provider: info.provider, model: info.model, count: okCount };
     }
+    lastInfo = info;
   }
-  if (!okCount) return { ok: false, reason: "vision-call-failed", provider: info.provider, model: info.model };
 
-  const text =
-    `[Vision delegation] The active chat model (${model || provider}) cannot see images, so YOY asked a ` +
-    `vision-capable model (${info.provider}/${info.model}) to read the attached image(s):\n` +
-    lines.join("\n");
-
-  return { ok: true, text, provider: info.provider, model: info.model, count: okCount };
+  if (!lastInfo) return { ok: false, reason: "no-vision-provider" };
+  return { ok: false, reason: "vision-call-failed", provider: lastInfo.provider, model: lastInfo.model };
 }
 
 module.exports = { delegateVisionDescription };

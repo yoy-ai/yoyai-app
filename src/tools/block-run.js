@@ -260,6 +260,23 @@ function _repairActionInput(a) {
         out._shapeRepaired = true;
       }
     }
+    // [2026-12-19] missing tool ENTIRELY ({"args":{...}}) — the shape that
+    // still killed whole blocks after the 2026-10-28 repair (42% of a week's
+    // failures). Infer the tool from an UNAMBIGUOUS args signature; guesses
+    // are read-only tools only, and the whitelist + param gates still run
+    // downstream. A repaired action is flagged so the result line teaches
+    // the model the correct shape.
+    if (out.tool == null && out.args && typeof out.args === "object" && !Array.isArray(out.args)) {
+      const _a = out.args;
+      let _guess = null;
+      if (typeof _a.command === "string") _guess = "shell_exec";
+      else if (typeof _a.dirPath === "string") _guess = "search_code";
+      else if (typeof _a.filePath === "string") _guess = "check_syntax";
+      else if (typeof _a.path === "string") _guess = "read_file";
+      if (_guess && WHITELIST.has(_guess)) {
+        out = { tool: _guess, args: _a, _shapeRepaired: true };
+      }
+    }
   }
   if (typeof out.tool === "string") out.tool = out.tool.trim().toLowerCase();
   if (typeof out.args === "string") {

@@ -5,7 +5,9 @@
  *
  *  PART A (wire level): capture the real JSON body built by _callOpenAICompatible.
  *    - provider "openai"  → parallel_tool_calls:true + reasoning_effort on tool turns
- *    - provider "deepseek"/"zai-coding" → NEITHER param (compat endpoints may 400)
+ *      (gpt-5.6: "none" per P3-76, the o-series: "medium")
+ *    - provider "deepseek"/"zai-coding"/"qwen" → no parallel_tool_calls; reasoning_effort is whatever
+ *      the provider's registry entry pins (deepseek "low", zai-coding "high", qwen none)
  *
  *  PART B (loop level): drive the REAL agent loop (processMessage) with a fake
  *    transport that answers in prose twice, then calls a tool, then answers.
@@ -130,7 +132,9 @@ describe("u3 A/B — parallel_tool_calls + reasoning_effort reach the wire", () 
     assert.strictEqual(captured.prompt_cache_retention, "24h");
   });
 
-  it("openai reasoning model on a tool turn caps deliberation (reasoning_effort)", async () => {
+  // [un-dark 2026-12-18, port of window #1220] This suite was dark (a stale literal exclude in vitest.config.js)
+  // while two contracts moved under it; the pins below follow the product, they do not relax it.
+  it("openai reasoning model on a tool turn: gpt-5.6 sends effort none, the o-series keeps medium", async () => {
     const engine = makeEngine();
     await engine._callOpenAICompatible(
       "sk-test",
@@ -140,11 +144,27 @@ describe("u3 A/B — parallel_tool_calls + reasoning_effort reach the wire", () 
       tools,
       30000,
     );
-    assert.strictEqual(captured.reasoning_effort, "medium", "tool turns pin reasoning_effort=medium");
+    // [P3-76 2026-10-29] gpt-5.6 on chat/completions with tools 400s unless effort is
+    // 'none' (provider message: "To use function tools ... set reasoning_effort to
+    // 'none'"). applyReasoningEffortQuirks() scopes the quirk to gpt-5.6 only.
+    assert.strictEqual(captured.reasoning_effort, "none", "gpt-5.6 tool turns pin reasoning_effort=none (P3-76)");
+    const engine2 = makeEngine();
+    await engine2._callOpenAICompatible(
+      "sk-test",
+      "o3",
+      "openai",
+      [...systemMsg, { role: "user", content: "hi" }],
+      tools,
+      30000,
+    );
+    assert.strictEqual(captured.reasoning_effort, "medium", "o-series tool turns still pin reasoning_effort=medium");
   });
 
+  // [un-dark 2026-12-18, port of window #1220] The old title promised NEITHER param for all three. deepseek
+  // had already been re-pinned to effort "low" (W5a, see below) and zai-coding GLM tool turns pin effort
+  // "high" since W6 (provider-tuning-registry). What still holds for ALL of them: no parallel_tool_calls.
   for (const provider of ["deepseek", "zai-coding", "qwen"]) {
-    it(`${provider}: sends NEITHER parallel_tool_calls NOR reasoning_effort`, async () => {
+    it(`${provider}: no parallel_tool_calls; reasoning_effort is whatever its registry entry pins`, async () => {
       const engine = makeEngine();
       await engine._callOpenAICompatible(
         "sk-test",
@@ -163,6 +183,12 @@ describe("u3 A/B — parallel_tool_calls + reasoning_effort reach the wire", () 
       // parallel_tool_calls (openai-only field).
       if (provider === "deepseek") {
         assert.strictEqual(captured.reasoning_effort, "low", "deepseek tool turns pin reasoning_effort=low (W5a)");
+      } else if (provider === "zai-coding") {
+        assert.strictEqual(
+          captured.reasoning_effort,
+          "high",
+          "zai-coding GLM-5.3 tool turns pin reasoning_effort=high (W6, provider-tuning-registry zai-coding)",
+        );
       } else {
         assert.strictEqual(captured.reasoning_effort, undefined, `${provider} must not receive reasoning_effort`);
       }
@@ -191,7 +217,12 @@ describe("u3 loop — anti-stall nudge rescues a prose-only turn", () => {
       assistantProse("Sure, I will get started on that."),
       assistantProse("Here is my plan: first I will check the files."),
       assistantToolCall("shell_exec", { command: "echo hi" }),
-      assistantProse("All done."),
+      // The last reply DECLARES completion. Since #4924 (src/ai/engine-continue-decision.js) a reply
+      // shorter than 160 chars that follows a tool round and does not is treated as mid-task narration:
+      // the engine nudges and goes round again, and a stub that keeps answering "All done." never ends
+      // the loop (measured on the w5/w6 suites: it dies at the 50-round guard, with an error). This
+      // suite was dark then.
+      assistantProse("TASK COMPLETE — all done."),
     ];
     global.fetch = async (_url, init) => {
       bodies.push(JSON.parse(init.body));

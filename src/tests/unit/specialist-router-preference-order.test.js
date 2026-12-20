@@ -58,3 +58,27 @@ test("a provider without a saved key is never returned by the fallback", () => {
   assert.strictEqual(res.provider, "deepseek");
   assert.strictEqual(res.apiKey, "k-ds");
 });
+
+// [w1224 2026-12-19] implementation-aware filter — the registry lists models
+// the executor cannot call (zhipu cgview-4 image / cogvideox-3 video have no
+// method). Auto-routing must skip those providers, not dead-end on them.
+test("[w1224] image_generation never routes to an unimplemented provider (zhipu cogview)", () => {
+  const apiKeys = [
+    { provider: "zai-coding", key: "k-zai" },
+    { provider: "openai", key: "k-oa" },
+  ];
+  const res = R._resolveType3("image_generation", { currentProvider: "zai-coding", apiKeys });
+  assert.ok(res, "resolution must not be null");
+  assert.notStrictEqual(res.provider, "zhipu", "zhipu has no image implementation — must be skipped");
+  assert.strictEqual(res.provider, "openai");
+});
+
+test("[w1224] video_generation never routes to zhipu cogvideox", () => {
+  const apiKeys = [
+    { provider: "zai-coding", key: "k-zai" },
+    { provider: "openai", key: "k-oa" },
+  ];
+  const res = R._resolveType3("video_generation", { currentProvider: "zai-coding", apiKeys });
+  assert.ok(res);
+  assert.notStrictEqual(res.provider, "zhipu");
+});

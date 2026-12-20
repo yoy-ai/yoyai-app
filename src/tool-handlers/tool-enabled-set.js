@@ -151,6 +151,8 @@ function _addBrowserControlTools(sec, enabled) {
       // Wave 3: CAPTCHA + Profile + Checkpoints
       "web_agent_check_captcha",
       "web_agent_downloads",
+      "web_agent_extract",
+      "web_agent_batch",
       "web_agent_fill_profile",
       "web_agent_checkpoint",
       "web_agent_resume",
@@ -183,8 +185,8 @@ function _addExtendedTools(enabled) {
     "create_spreadsheet",
     "create_qrcode",
     "read_qrcode",
-        "todo_write", // [win-sync w1131a] task list (plan artifact)
-        "todo_read",
+    "todo_write", // [win-sync w1131a] task list (plan artifact)
+    "todo_read",
     "create_diagram",
     "edit_image",
     "edit_media",
@@ -200,14 +202,13 @@ function _addExtendedTools(enabled) {
   });
 }
 
-// SINGLE OWNER: MCP plugin tools pass through when mcpPlugins security is
-// enabled — consults the live advertised definitions for mcp_ prefixes.
-function _addMcpPluginTools(sec, enabled, getToolDefinitions) {
-  if (sec.mcpPlugins) {
-    for (const t of getToolDefinitions()) {
-      if (t.function?.name?.startsWith("mcp_")) {
-        enabled.add(t.function.name);
-      }
+// SINGLE OWNER: MCP plugin tools always pass through — the separate
+// Security-tab lock was removed 2026-12-19 (Boss directive). Per-server on/off
+// lives in Extensions; Safe Mode still blocks every MCP tool upstream.
+function _addMcpPluginTools(_sec, enabled, getToolDefinitions) {
+  for (const t of getToolDefinitions()) {
+    if (t.function?.name?.startsWith("mcp_")) {
+      enabled.add(t.function.name);
     }
   }
 }

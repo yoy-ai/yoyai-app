@@ -225,3 +225,8 @@ describe("p28-u006 production wiring", () => {
     expect(t).not.toMatch(/targetId:\s*"active tab"/);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] pinned source touched by the mcp toggle/enable fix;
+// no byte/geometry assertion in this file moved — verified by running the suite.
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

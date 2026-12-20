@@ -159,7 +159,7 @@ class SessionSummarizer {
    * @param {Array} turns - Array of { user, assistant, date }
    * @returns {Promise<Object>} { topic, entities, dates, summary, relatedTopics, facts }
    */
-  async summarize(sessionId, turns) {
+  async summarize(sessionId, turns, _attempt = 0) {
     if (!this._apiKey) {
       this._log.warn("No API key — skipping summarization for " + sessionId);
       return null;
@@ -261,11 +261,22 @@ class SessionSummarizer {
         const _sample = String(content || "")
           .substring(0, 300)
           .replace(/\s+/g, " ");
-        this._log.warn("Failed to parse topic card JSON for " + sessionId + " | sample: " + _sample);
+        // [w1221 2026-12-18] finish_reason tells us WHY the JSON is missing:
+        // "stop"+"" = provider returned no content (empty completion — most
+        // of the fleet's failures); "length" = truncated at max_tokens.
+        const _finish = (data.choices && data.choices[0] && data.choices[0].finish_reason) || "";
+        this._log.warn(
+          "Failed to parse topic card JSON for " + sessionId + " | finish=" + _finish + " | sample: " + _sample,
+        );
+        if (_attempt < 1) {
+          this._log.info("Retrying summarization once for " + sessionId + " (empty/invalid JSON)");
+          return this.summarize(sessionId, turns, _attempt + 1);
+        }
         return null;
       }
       if (!card || typeof card !== "object") {
         this._log.warn("Parsed topic card is not an object for " + sessionId);
+        if (_attempt < 1) return this.summarize(sessionId, turns, _attempt + 1);
         return null;
       }
 

@@ -9,12 +9,7 @@ const logger = require("../logger");
 
 function getReentryInjectionBrief(dataDir) {
   try {
-    const { getReentryInjection } = require("../ame/reentry-inject");
-    const _reentry = getReentryInjection(dataDir);
-    if (_reentry && _reentry.injection) {
-      logger.info(`[AME] Re-entry brief injected (${_reentry.injection.length} chars, gate=${_reentry.gate.gate})`);
-      return _reentry.injection;
-    }
+    throw new Error("Pro module stripped from the free release tree");
   } catch (e) {
     logger.debug(`[AME] Re-entry injection skipped: ${e.message}`);
   }

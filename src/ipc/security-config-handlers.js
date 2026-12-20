@@ -209,7 +209,6 @@ const _DEFAULT_SECURITY = {
   camera: false,
   voiceLanguage: "en-AU",
   imageGeneration: true,
-  mcpPlugins: false,
   powerMode: "standard",
 };
 

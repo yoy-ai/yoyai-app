@@ -34,12 +34,15 @@ describe("r209 - u273 routine-agent execution-history split lineage", () => {
     const hContent = hLines.length - (h.endsWith("\n") ? 1 : 0);
     const pContent = pLines.length - (p.endsWith("\n") ? 1 : 0);
 
+    // [2026-12-19 re-anchor, Brian] pro-strip: AME/NightShift requires removed and the
+    // unreachable post-strip code deleted -> host 787L -> 777L after the pre-commit formatter pass, sha re-measured.
+    // The execution-history split zone (G2/G3/G7) was not touched at all.
     // G1 — host hygiene
     // [2026-11-19 re-pin, debt/ra-idx88] init() CC38→0 surgery extracted 8 single-owner
     // helpers (feature wiring + re-init branches). Host shape-only change: sha/line
     // pins re-measured; zone (part) pins + G4–G7 lineage/behaviour all unchanged.
-    ck("G1.1 host sha1 pin", sha1(hBuf) === "ecd40bb32956003e76701eba216d4794a511e71f");
-    ck("G1.2 host 787L (<=800)", hContent === 787 && hContent <= 800);
+    ck("G1.1 host sha1 pin", sha1(hBuf) === "e3b83e694a1cba8f671f98146f39ae61cc111c9c");
+    ck("G1.2 host 777L (<=800)", hContent === 777 && hContent <= 800);
     ck("G1.3 host LF-only", !hBuf.toString("binary").includes("\r\n"));
     ck("G1.4 host no BOM", !(hBuf[0] === 0xef && hBuf[1] === 0xbb && hBuf[2] === 0xbf));
     ck("G1.5 host trailing NL", h.endsWith("\n"));

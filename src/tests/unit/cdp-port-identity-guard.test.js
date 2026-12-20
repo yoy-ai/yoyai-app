@@ -69,7 +69,10 @@ describe("CDP port identity guard", () => {
     // the blind alreadyRunning return must be gone
     expect(src).not.toContain("if (await isCDPPortOpen()) return { ok: true, port: CDP_PORT, alreadyRunning: true };");
     // and the guard must only claim the attached browser when the probe is OK
-    expect(src).toContain("if (id.ok) return { ok: true, port: CDP_PORT, alreadyRunning: true };");
+    // [re-anchor 2026-12-19, #5224] the claim now also records WHICH instance it
+    // attached to (attached: inst); the `if (id.ok)` gate is unchanged.
+    expect(src).toContain("if (id.ok) {");
+    expect(src).toContain("return { ok: true, port: CDP_PORT, alreadyRunning: true, attached: inst };");
   });
 
   it("port held by a real Chromium DevTools endpoint → ok:true", async () => {

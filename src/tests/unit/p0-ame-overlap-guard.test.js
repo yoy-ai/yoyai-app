@@ -181,3 +181,6 @@ describe("P0-MODELUX: clearAllProviderAffinity", () => {
     expect(apiKeyFn).not.toContain("relay.yar.updateConfig(");
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/ipc/security-config-handlers.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

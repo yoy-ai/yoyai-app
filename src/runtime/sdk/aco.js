@@ -186,7 +186,7 @@ function _weightedChars(str) {
   // ([dae97a39a] 5.0/0.9 ≈ 5.6 — real Han ≈1.4 tok/char; was 4.55, 23%
   // optimistic and the direct cause of Grace/Eric CJK overflows). Adds wide
   // (Arabic/Hebrew/Cyrillic/Greek) + Brahmic coverage the old regex lacked.
-  return require("../ame/script-weights").weightedChars(str);
+  return require("./script-weights").weightedChars(str);
 }
 
 function trimToFitBudget(messages, maxChars) {

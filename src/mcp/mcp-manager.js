@@ -418,9 +418,11 @@ class MCPManager extends EventEmitter {
         this.emit("server-error", { serverId, error: err.message });
       });
 
-      // Initialize handshake — short 12s timeout: a server that can't say
-      // "hello" in 12s is hung (cold npx + slow network) and would otherwise
-      // pin a 30s timeout per server at boot. Tool calls keep the 30s default.
+      // Initialize handshake — 30s budget. A cold `npx -y <pkg>` at boot can
+      // take >12s on a busy machine (2026-12-19: context7 timed out on every
+      // boot at 12000ms — measured ~1.6s standalone, so 12s was pure start-up
+      // contention with the parallel sibling npx servers). Boot is parallel, so
+      // a slow server only burns its own budget. Tool calls keep the 30s default.
       const initResult = await this._sendRequest(
         serverId,
         {
@@ -432,7 +434,7 @@ class MCPManager extends EventEmitter {
             clientInfo: { name: "yoy", version: "1.0.0" },
           },
         },
-        12000,
+        30000,
       );
 
       // Discover tools
@@ -443,7 +445,7 @@ class MCPManager extends EventEmitter {
           method: "tools/list",
           params: {},
         },
-        12000,
+        30000,
       );
 
       // [GapClose P0b G4 2026-12-01] capture server instructions (stdio transport)
@@ -451,6 +453,7 @@ class MCPManager extends EventEmitter {
 
       server.tools = toolsResult.tools || [];
       server.status = "connected";
+      server.error = null; // a later successful start clears the previous failure
 
       // Register tools (collision-aware: bare name + prefixed alias on clash)
       for (const tool of server.tools) {

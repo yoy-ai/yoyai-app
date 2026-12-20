@@ -109,11 +109,13 @@ function routedWebTools() {
   return [...names].sort();
 }
 
-test("P3-7: the routed set is the full 28-tool family (guard against silent shrinkage)", () => {
+test("P3-7: the routed set is the full 30-tool family (guard against silent shrinkage)", () => {
   const tools = routedWebTools();
   // [BU-gap U2 re-anchor 2026-11-29] 27 → 28: web_agent_downloads added
   // (G11 browser-use downloads() mirror, observation-only ledger).
-  expect(tools.length).toBe(28);
+  // [re-anchor 2026-12-18] 28 → 29: web_agent_extract added (cell-loop one-call extraction).
+  // [re-anchor 2026-12-19] 29 -> 30: web_agent_batch added (cell-loop Phase 2).
+  expect(tools.length).toBe(30);
   for (const t of OS_TOOLS) expect(tools).toContain(t);
   expect(tools).toContain("web_agent_start");
 });

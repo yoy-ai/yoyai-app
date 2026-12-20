@@ -184,13 +184,33 @@ function _registerMcpCatalogAndStatusHandlers(ipcMain, getMcpManager, _allTools)
     if (!mcpManager) return _noMcp();
     try {
       const status = mcpManager.getServerStatus(name);
-      if (status && status.status === "running") {
+      // Real manager statuses are lazy | starting | connected | stopped | error.
+      // The old check (=== "running") never matched, so a connected server was
+      // always sent to startServer() (a no-op) and could never be stopped.
+      // 2026-12-19 audit: mcp-toggle-server flips start/stop only — use
+      // mcp-set-enabled for the persisted on/off switch.
+      if (status && (status.status === "connected" || status.status === "running")) {
         await mcpManager.stopServer(name);
         return { success: true, status: "stopped" };
       } else {
         await mcpManager.startServer(name);
-        return { success: true, status: "running" };
+        return { success: true, status: "connected" };
       }
+    } catch (e) {
+      return _fail(e);
+    }
+  });
+
+  // Persisted on/off — writes config.enabled (survives restart) then starts/stops.
+  ipcMain.handle("mcp-set-enabled", async (event, name, enabled) => {
+    const mcpManager = getMcpManager();
+    if (!mcpManager) return _noMcp();
+    try {
+      if (typeof mcpManager.setServerEnabled !== "function") {
+        return { success: false, error: "MCP manager does not support setServerEnabled" };
+      }
+      const status = await mcpManager.setServerEnabled(name, enabled !== false);
+      return { success: true, enabled: enabled !== false, status };
     } catch (e) {
       return _fail(e);
     }

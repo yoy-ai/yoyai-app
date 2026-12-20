@@ -394,6 +394,49 @@ module.exports = [
   {
     type: "function",
     function: {
+      name: "web_agent_extract",
+      description:
+        "Extract a structured list from the browser agent page in ONE call — CSS selector of the repeating item (e.g. 'table tbody tr') plus optional {field: sub-selector}. Returns every row's text/href at once. Read-only; bounded (limit, default 20, max 100).",
+      parameters: {
+        type: "object",
+        properties: {
+          selector: { type: "string", description: "CSS selector of the repeating item" },
+          fields: { type: "object", description: "field name -> sub-selector; '@attr' = attribute" },
+          limit: { type: "number", description: "Max items (default 20, cap 100)" },
+        },
+        required: ["selector"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_agent_batch",
+      description:
+        "Run several browser-agent steps in ONE call (max 12) — e.g. navigate -> extract -> scroll -> extract, or fill a multi-field form. steps: [{tool, args}]. Batchable: navigate, screenshot, type, autofill, select, extract, scroll, downloads. web_agent_click is NOT batchable (may be irreversible: Buy/Book/Submit/Pay) — do web_agent_confirm then web_agent_click(force=true) yourself. Stops at the first failed step and returns the full trail.",
+      parameters: {
+        type: "object",
+        properties: {
+          steps: {
+            type: "array",
+            description: "Ordered steps [{ tool, args }]",
+            items: {
+              type: "object",
+              properties: {
+                tool: { type: "string", description: "Batchable web_agent_* tool name" },
+                args: { type: "object", description: "Arguments for that tool" },
+              },
+              required: ["tool"],
+            },
+          },
+        },
+        required: ["steps"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "web_agent_fill_profile",
       description: "Fill form from saved profile. Never touches passwords/cards.",
       parameters: {

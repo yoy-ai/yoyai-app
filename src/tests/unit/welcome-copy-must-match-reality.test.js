@@ -78,3 +78,6 @@ describe("welcome copy vs provider reality", () => {
     expect(missing).toEqual([]);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

@@ -134,7 +134,6 @@ const schema = {
   },
 };
 
-
 // ── T2-BC: linear "a**b" → "[Math]::Pow(a,b)" rewrite ──
 // The previous regex `(\d+(?:\.\d+)?)\*\*(\d+(?:\.\d+)?)` rescanned the tail of the
 // string from every digit start position: a 64KB literal with no "**" cost 1.55s
@@ -190,4 +189,9 @@ function _powToPowerShell(expr) {
   }
 }
 
-module.exports = {};
+// Wiring contract (index.js _buildHarnesses): the executor is the first
+// function-valued export key; the display name is the id capitalised
+// ("calculator" → "Calculator"). The 2026-08-25 dead-code sweep emptied this
+// to `{}` → `Object.keys(harness).find(fn)` returned undefined → the built-in
+// Calculator harness silently never registered. Keep the function exported.
+module.exports = { use_calculator: useCalculator, schema };

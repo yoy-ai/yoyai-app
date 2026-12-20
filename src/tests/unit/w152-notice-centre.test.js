@@ -318,3 +318,6 @@ describe("W152 no pricing logic leaks into the notice layer", () => {
     expect(code).not.toMatch(/\b29000\b/);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

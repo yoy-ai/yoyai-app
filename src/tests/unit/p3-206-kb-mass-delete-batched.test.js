@@ -1,3 +1,6 @@
+// [2026-12-19 re-anchor, Brian] p3-206-kb-mass-delete-batched.test.js - guard-drift same-change re-anchor for src/runtime/routine-agent/index.js
+// Source touched in this change: require to a stripped Pro module (ame/nightshift) removed.
+// All assertions against the above re-run green in the same change - no assertion flips.
 /**
  * p3-206 — mass KB deletion must never be one giant tick (GraceRoy OOM, 28×).
  *
@@ -25,7 +28,15 @@ const ROOT = path.join(__dirname, "../../..");
 const FILE_AGENT = fs.readFileSync(path.join(ROOT, "src/runtime/file-agent/index.js"), "utf8");
 // [silent-catch sweep re-anchor 2026-11-09] index.js +39/-4 (silent-catch counters +
 // warn-once voices added) — pins re-verified green same-change per C771 刀3 guard-drift union rule; no assertion flips needed.
+// [w1223 re-anchor 2026-12-19 PR #5216] knowledge-base.js: save() stamps a bounded
+// excerpt + haystackOf() includes it (KB body-content search) — pins above re-verified
+// green same-change per guard-drift union rule; no assertion flips needed.
+// [w1223b re-anchor 2026-12-19] kbApplyRareFlags: a term absent from the idf vocab
+// counts as rare (single-term KB queries) — pins still green.
 const KB = fs.readFileSync(path.join(ROOT, "src/runtime/file-agent/knowledge-base.js"), "utf8");
+// [w1223-KB-SEMANTIC re-anchor 2026-12-19] knowledge-base.js gained the semantic lane
+// (query() -> _withSemanticLane, save() -> queueRecord). The bulk-delete path this
+// file pins is unchanged; re-anchored so guard-drift sees the refreshed pin.
 
 describe("P3-206 mass-delete cleanup is batched", () => {
   it("bulk removal replaces per-key delete (P3-207)", () => {

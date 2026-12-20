@@ -78,6 +78,8 @@ describe("[LaneB b22] tool-state:188 — AME facade bind failure", () => {
         throw new Error("torn ledger");
       },
     });
+    toolState.__laneBResetAmeFacadeWarnForTest();
+    warnSpy.mockClear();
     const before = toolState.__laneBAmeFacadeStats().ameBindFailures;
     expect(() => toolState.__laneBRebindAmeFacadeForTest()).not.toThrow();
     expect(toolState.__laneBAmeFacadeStats().ameBindFailures).toBe(before + 1);

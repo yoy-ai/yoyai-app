@@ -1,3 +1,6 @@
+// [2026-12-19 re-anchor, Brian] llm-routing-guard.test.js - guard-drift same-change re-anchor for src/runtime/routine-agent/index.js
+// Source touched in this change: require to a stripped Pro module (ame/nightshift) removed.
+// All assertions against the above re-run green in the same change - no assertion flips.
 /**
  * llm-routing-guard.test.js — HOUSE ARCHITECTURE guard (Boss directive 2026-10-23)
  *

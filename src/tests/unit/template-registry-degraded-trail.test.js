@@ -89,6 +89,107 @@ describe("template-registry — source pins", () => {
     // a bootstrap failure is observable, not a silent empty catch
     expect(src).toContain("_hubBootstrapFailed = true");
   });
+
+  // Re-anchor 2026-12-19 (PR #5219 guard-drift): fetchTemplateList() gained a
+  // 30 s timeout budget and a negative cache. The previous 10 s budget sat
+  // BELOW the measured cold start of `cli-hub list --json` (11,557 ms), so the
+  // list call timed out on every probe → returned [] → lookupTemplate() null →
+  // the Tier-0 bridge reported "no template" while the hub was healthy. And
+  // with no negative cache, each of 15 init probes paid its own 10 s serially
+  // (≈3 min engine-init stall). Both rules must stay pinned here so a future
+  // edit cannot quietly shrink the budget back under the measured cost or
+  // drop the failure trail.
+  it("list-timeout budget clears the measured cold start, failure is cached + reported", () => {
+    // budget strictly above the measured 11,557 ms cold start (never back to 10 s)
+    const m = src.match(/const TEMPLATE_LIST_TIMEOUT_MS = (\d+);/);
+    expect(m).not.toBeNull();
+    expect(Number(m[1])).toBeGreaterThan(11557);
+    // negative cache: a timed-out list is not retried by the next probe
+    expect(src).toMatch(/const TEMPLATE_LIST_FAIL_COOLDOWN_MS = \d+;/);
+    expect(src).toContain("_templateListFailedAt");
+    // the failure is reported by name through the bounded degraded trail
+    expect(src).toMatch(/_tregTrail\("fetchTemplateList\/list", err\)/);
+    expect((src.match(/timeout: TEMPLATE_LIST_TIMEOUT_MS/g) || []).length).toBe(1);
+  });
+
+  // Re-anchor 2026-12-19 (PR #5222 guard-drift): autoInstallTemplate()'s
+  // `cli-hub install` exec now carries pip's PEP 668 override env. Measured:
+  // on Homebrew Python the pip that cli-hub shells out to refuses instantly
+  // ("error: externally-managed-environment") so EVERY on-demand auto-install
+  // died before downloading anything. The env must stay on that exec — losing
+  // it silently re-breaks the whole on-demand install path.
+  it("auto-install passes the PEP 668 pip override env", () => {
+    const install = src.slice(
+      src.indexOf("async function autoInstallTemplate"),
+      src.indexOf("async function probeApp"),
+    );
+    expect(install).toContain('PIP_BREAK_SYSTEM_PACKAGES: "1"');
+    expect(install).toContain('PIP_USER: "1"');
+    // the env must be spread from process.env — a bare env would drop PATH/HOME
+    expect(install).toMatch(/env:\s*\{\s*\.\.\.process\.env,/);
+  });
+
+  // Re-anchor 2026-12-19 (PR #5227 guard-drift): two measured defects fixed in
+  // one change. (A) searchTemplate() accepted ANY fuzzy hit from `cli-hub
+  // search` — MEASURED: search "Notes" → hit "notebooklm" (query only a mid-word
+  // substring) → probeApp probed and installed an unrelated CLI. The
+  // plausibility guard must stay: the hit name must correlate with the query
+  // (equal / prefix / contained). (B) probeApp() awaited autoInstallTemplate()
+  // — MEASURED 192 s (Notes) and 195 s (Chrome) stalls, still null, because a
+  // real install takes 2–6 min. The install must now fire in the background so
+  // a capability probe never blocks on pip; its timeout is the completion
+  // window (>= 10 min), not a probe stall.
+  it("fuzzy hits are plausibility-checked and a probe never blocks on pip install", () => {
+    // (A) the hit is rejected before any install when it does not correlate
+    expect(src).toMatch(
+      /const plausible = nn === nq \|\| nn\.startsWith\(nq\) \|\| nq\.startsWith\(nn\) \|\| nq\.includes\(nn\);/,
+    );
+    expect(src).toContain("if (!plausible) return null;");
+    // (B) probeApp fires the install without awaiting it — no 3-min stall path
+    expect(src).toMatch(/autoInstallTemplate\(template\.name\)\.catch\(\(\) => \{\}\);/);
+    expect(src).not.toMatch(/installed = await autoInstallTemplate\(/);
+    // the install budget is the background completion window, never back to 180 s
+    const install = src.slice(
+      src.indexOf("async function autoInstallTemplate"),
+      src.indexOf("async function probeApp"),
+    );
+    const tm = install.match(/timeout: (\d+),/);
+    expect(tm).not.toBeNull();
+    expect(Number(tm[1])).toBeGreaterThanOrEqual(600000);
+  });
+
+  // Re-anchor 2026-12-19 (PR #5232 follow-up guard-drift): after the hub-version
+  // memo, MEASURED engine.init() was still 14,047 ms — ~13 s of it spent in
+  // `degraded isCLITemplateInstalled/path-probe` + `degraded searchTemplate`,
+  // because isCLITemplateInstalled() exec'd a `command -v` + `cli-hub info`
+  // (917 ms) PAIR per probed app (68 apps at init). The installed entry points
+  // are just cli-anything-* binaries in a handful of dirs, so ONE scan must
+  // answer every template via a local Set lookup.
+  it("installed-harness lookup is one scan, covers pipx user-bin, and falls back on scan failure", () => {
+    // (A) one-shot scan: single exec of the entry-point glob, memoised per CACHE_TTL
+    const scan = src.slice(
+      src.indexOf("async function getInstalledHarnessSet"),
+      src.indexOf("async function isCLITemplateInstalled"),
+    );
+    expect(scan).toMatch(/ls -1 ~\/\.local\/bin\/cli-anything-\*/);
+    // (B) MEASURED: the 4 installed harnesses live in ~/Library/Python/<ver>/bin,
+    //     NOT on PATH — the old PATH probe reported them "not installed"
+    expect(scan).toMatch(/"\$HOME"\/Library\/Python\/\*\/bin\/cli-anything-\*/);
+    // the scan is bounded — never an unbounded shell hang
+    expect(scan).toMatch(/timeout: 5000/);
+    // (C) a failed scan returns null so the caller keeps the legacy probes —
+    //     it must never silently report every template as "not installed"
+    expect(scan).toMatch(/return null; \/\/ caller falls back to the legacy probes/);
+    // the set-hit path replaces the per-app exec pair and is memoised
+    const probe = src.slice(
+      src.indexOf("async function isCLITemplateInstalled"),
+      src.indexOf("async function autoInstallTemplate"),
+    );
+    expect(probe).toMatch(/const harnessSet = await getInstalledHarnessSet\(\);/);
+    expect(probe).toMatch(/const hit = harnessSet\.has\(safe\.toLowerCase\(\)\);/);
+    // the legacy probes remain reachable as the fallback (not deleted)
+    expect(probe).toContain("const entryPoint = `cli-anything-${safe}`;");
+  });
 });
 
 describe("template-registry — behaviour with a dead CLI hub", () => {
@@ -166,5 +267,27 @@ describe("template-registry — behaviour with a dead CLI hub", () => {
   it(`holds the hard cap at ${CAP} even under ${DISTINCT} distinct failures`, () => {
     expect(out.totalOurs).toBeLessThanOrEqual(CAP);
     expect(out.totalOurs).toBeGreaterThan(1); // and it did keep reporting
+  });
+});
+
+// Re-anchor 2026-12-19 (guard-drift): live E2E probe of engine.init() on the
+// build machine hung > 120 s with 68 discovered apps. Measured cost model:
+//   isHubAvailable() exec'd `cli-hub --version` (1,825 ms) per probed app → ~124 s
+//   lookupTemplate() exec'd `cli-hub search`  (1,070 ms) per probed app →  ~73 s
+// Both must stay bounded: hub-version memo + failure cooldown, a local
+// catalogue match for plausible hits, and a per-process cap on the exec search.
+describe("template-registry — Tier-0 probe cost is bounded (init stall fix)", () => {
+  it("memoises the hub-version probe and cools down a failed one", () => {
+    expect(src).toMatch(/const HUB_VERSION_FAIL_COOLDOWN_MS = \d+;/);
+    expect(src).toContain("_hubAvailableAt");
+    expect(src).toContain("_hubVersionFailedAt");
+  });
+
+  it("answers plausible hits locally and caps the exec search per process", () => {
+    expect(src).toMatch(/const SEARCH_EXEC_BUDGET = \d+;/);
+    expect(src).toMatch(/function _localTemplateMatch\(templates, nq\)/);
+    expect(src).toContain("_searchExecUsed++");
+    // the exec search must remain the bounded fallback (never removed)
+    expect(src).toMatch(/return await searchTemplate\(appName\)/);
   });
 });

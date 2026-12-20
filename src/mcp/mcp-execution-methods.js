@@ -275,6 +275,38 @@ class MCPExecutionMethods {
     return server ? { status: server.status, toolCount: server.tools.length, error: server.error } : null;
   }
 
+  /**
+   * Persist an MCP server's enabled flag and start/stop it to match.
+   *
+   * Why this exists (2026-12-19 audit): the Extensions toggle used to call
+   * mcp-toggle-server (start/stop only) and the renderer derived "✅ Active"
+   * from config.enabled — which nothing ever wrote. The switch therefore did
+   * nothing for a connected server and could never survive a restart.
+   * setServerEnabled is the single writer for the persisted flag:
+   *   enabled=false → save config.enabled=false + stopServer (boot skips it)
+   *   enabled=true  → save config.enabled=true  + startServer (idempotent)
+   * @param {string} serverId
+   * @param {boolean} enabled
+   * @returns {Promise<{status:string,toolCount:number,error:?string}>}
+   */
+  async setServerEnabled(serverId, enabled) {
+    const server = this.servers.get(serverId);
+    if (!server) throw new Error(`Server "${serverId}" not found`);
+    const flag = !!enabled;
+    const configs = this._loadServerConfigs();
+    if (configs[serverId]) {
+      configs[serverId] = { ...configs[serverId], enabled: flag };
+      this._saveServerConfigs(configs);
+    }
+    server.config = { ...(server.config || {}), enabled: flag };
+    if (flag) {
+      await this.startServer(serverId);
+    } else {
+      await this.stopServer(serverId);
+    }
+    return this.getServerStatus(serverId);
+  }
+
   async shutdown() {
     for (const [id] of this.servers) {
       await this.stopServer(id);

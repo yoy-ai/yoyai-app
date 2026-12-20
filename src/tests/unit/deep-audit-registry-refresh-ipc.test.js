@@ -60,3 +60,6 @@ describe("registry.refresh IPC", () => {
     expect(preload).toContain('refresh: () => ipcRenderer.invoke("registry.refresh")');
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] pinned source touched by the mcp toggle/enable fix;
+// no byte/geometry assertion in this file moved — verified by running the suite.

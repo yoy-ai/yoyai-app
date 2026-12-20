@@ -1,5 +1,7 @@
 /**
  * W1110-A107 pin: creative-media-av-family.js silent-catch sentinel fix (L10/31-32/411-412; re-pinned 2026-11-16 after download band moved into _avDownloadToLocal helper)
+ * [w1224 re-anchor 2026-12-19] creative-media-av-family.js: _generateMusic adds a skills-tab music
+ * key pool fallback — sentinel pins re-verified green same-change.
  * 3 findings (1 SILENT + 1 SILENT + 1 EMPTY) -> 0, comment-only, on-vocabulary sentinels.
  */
 import { describe, it, expect } from "vitest";
@@ -9,8 +11,8 @@ const SRC = readFileSync(new URL("../../../src/tool-handlers/creative-media-av-f
 const LINES = SRC.split("\n");
 
 describe("W1110-A107 creative-media-av-family sentinel pins", () => {
-  it("A107-0: file surface — 479-line split (478 newline-terminated), applyCreativeMediaAvFamily export intact", () => {
-    expect(LINES.length).toBe(478); // wc -l = 477, split('\n') = 478 with trailing newline
+  it("A107-0: file surface — 500-line split (499 newline-terminated), applyCreativeMediaAvFamily export intact", () => {
+    expect(LINES.length).toBe(500); // [w1224 re-pin 2026-12-19: +22 lines for the skills-key music pool]
     expect(SRC).toContain("module.exports = { applyCreativeMediaAvFamily }");
   });
 
@@ -28,9 +30,9 @@ describe("W1110-A107 creative-media-av-family sentinel pins", () => {
     expect(commentLine).toMatch(/localPath = null|optional/);
   });
 
-  it("A107-3: L411 markFailed catch has cleanup + non-fatal sentinel", () => {
-    const line = LINES[411]; // 0-based index for line 412 (re-pinned 2026-11-16: +1 after helper header)
-    expect(LINES[410]).toMatch(/markFailed\(_mgKey/); // line 411
+  it("A107-3: L433 markFailed catch has cleanup + non-fatal sentinel", () => {
+    const line = LINES[433]; // [w1224 re-pin 2026-12-19] line 434 (was 412)
+    expect(LINES[432]).toMatch(/markFailed\(_mgKey/); // line 433
     expect(line).toMatch(/catch \(_\) \{ \/\*/);
     expect(line).toMatch(/cleanup|non-fatal/);
   });

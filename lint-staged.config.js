@@ -232,6 +232,14 @@ const PINNED = new Set([
   // whole-file rewrite and bury the review. Pinned so the hook runs node --check only.
   "src/tests/unit/laneb-wba-session-silent-catch.test.js",
   "src/tests/unit/personality-security-save-immediate.test.js",
+  // mac-noderunner-1219 (2026-12-19) - same class as #5107, smaller drift: TWO unrelated hunks in each.
+  // Both carry biome drift that is already on main (verified: `biome format <file>` reflows two statements in
+  // each - r204 the iTxt declaration and the one-line `if` in the init zone loop; obw-empty-save-feedback the
+  // E1 and E4 assert.match lines - none of them a line this change touches). r204 gets one pin re-anchored and
+  // obw a fixed extractor; staging them must not reflow code nobody edited. Pinned so the hook runs
+  // node --check only. Format them deliberately, with their guards green, in a change of their own.
+  "src/tests/unit/r204-u268-semantic-core-split.test.js",
+  "src/tests/unit/obw-empty-save-feedback.test.js",
   // ── browser launch single owner (2026-12-12, fix/browser-launch-fallback-and-useapp-aliases) ──
   // Same class as the hang-fix-D note above, hit live on this branch: this split
   // part is NOT biome-formatted on main (biome wants 24368 -> 25241 bytes), so

@@ -86,3 +86,6 @@ describe("Personality/Security save — immediate-apply wiring (2026-09-17 UX au
     expect(ie).toContain("responseLangMode");
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/ipc/security-config-handlers.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

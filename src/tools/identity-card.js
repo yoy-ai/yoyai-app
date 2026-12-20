@@ -92,6 +92,23 @@ function buildPageProbe(origin) {
       const m = document.querySelector('meta[name="user-login"]');
       if (m && m.getAttribute("content")) { account = m.getAttribute("content"); seen.push("meta[user-login]"); }
     } catch (e) { note("meta:user-login"); }
+    // [HEADER-ACCOUNT 2026-12-19] Per-site SITE_MARKERS only cover a few hosts.
+    // Google Search Console, Bing Webmaster and WordPress wp-admin expose the
+    // signed-in account in a header chip instead. Scan a bounded node set for an
+    // aria-label / title / text carrying an e-mail, so the card can still answer
+    // "which account is this tab" on origins with no marker registered.
+    try {
+      const HDR = 'a[aria-label],button[aria-label],div[aria-label],[data-ogsr-up],header a,header span,#mectrl_currentAccount_secondary,#other_accounts a';
+      const nodes = document.querySelectorAll(HDR);
+      const limit = Math.min(nodes.length, 60);
+      for (let i = 0; i < limit && !account; i++) {
+        const n = nodes[i];
+        const raw = String(n.getAttribute('aria-label') || n.getAttribute('title') || n.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 120);
+        if (!raw) continue;
+        const em = raw.match(/[^@\\s]+@[^@\\s]+\\.[^@\\s]+/);
+        if (em) { account = em[0]; seen.push('header-email'); }
+      }
+    } catch (e) { note('header-scan'); }
     // login-wall heuristic: password field visible & no account marker
     let loginOk = !!account;
     try {

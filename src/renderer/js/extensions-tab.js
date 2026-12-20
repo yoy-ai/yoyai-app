@@ -186,6 +186,22 @@ async function connectNativeApp(appId, provider) {
     return;
   }
 
+  // Gmail — the Google OAuth YOY can ship only grants identity scopes
+  // (openid + userinfo.*): gmail.readonly is a Google RESTRICTED scope, so the
+  // OAuth connector can never read mail. The email wizard is the working path
+  // (IMAP + App Password primary; Google sign-in stays available inside it).
+  if (appId === "gmail") {
+    if (typeof openConnectWizard === "function") {
+      openConnectWizard("gmail");
+    }
+    if (btn) {
+      btn.textContent = "Connect";
+      btn.disabled = false;
+      btn.style.opacity = "1";
+    }
+    return;
+  }
+
   // Google/Microsoft OAuth — check if window.YOY.oauth exists
   if (!window.YOY?.oauth?.connect) {
     showToast("OAuth not available in this build", "error");

@@ -294,6 +294,8 @@ function applyPreludeFamily(ToolExecutor) {
           web_agent_stop: "browserControl",
           web_agent_check_captcha: "browserControl",
           web_agent_downloads: "browserControl",
+          web_agent_extract: "browserControl",
+          web_agent_batch: "browserControl",
           web_agent_fill_profile: "browserControl",
           web_agent_checkpoint: "browserControl",
           web_agent_resume: "browserControl",

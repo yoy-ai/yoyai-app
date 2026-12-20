@@ -132,3 +132,6 @@ describe("a2 team-invite-path — behaviour (jsdom)", () => {
     expect(root.textContent.length).toBeGreaterThan(0);
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

@@ -416,7 +416,10 @@ function registerOAuthCredsHandlers(ipcMain, ctx) {
       c.emailMemory.oauthExpiry = result.expiryDate;
       c.emailMemory.oauthEmail = result.email;
       saveConfig(c);
-      return { success: true, email: result.email };
+      // Expose the granted scope so the wizard can tell a real mailbox grant
+      // (gmail.readonly — only requested with YOY_GOOGLE_EXTENDED_SCOPES=1)
+      // from the default identity-only sign-in, which cannot read mail.
+      return { success: true, email: result.email, scope: result.scope || "" };
     } catch (e) {
       return _fail(e);
     }

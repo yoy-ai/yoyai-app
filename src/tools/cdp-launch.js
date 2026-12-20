@@ -299,7 +299,10 @@ function _buildLaunchArgs(binary, userDataDir) {
     `--user-data-dir=${userDataDir}`,
     "--no-first-run",
     "--no-default-browser-check",
-    "--disable-extensions",
+    // [2026-12-19] --disable-extensions REMOVED: it blocked every extension,
+    // so chrome://extensions → Load unpacked silently did nothing and the
+    // YOY Bridge extension (per-site consent + cross-origin iframe control)
+    // could never install. Chrome launched by YOY must allow extensions.
     "--window-size=1280,900",
   ];
 
@@ -466,12 +469,40 @@ async function probeCDPIdentity(baseUrl = `http://${CDP_HOST}:${CDP_PORT}`) {
   }
 }
 
+// ── Attached-instance identity — WHICH Chrome am I actually driving? ────────────
+// [2026-12-19] Finding: the user's real Chrome could NOT bind the CDP port because
+// the YOY clone (chrome-user-clone) already held it, and ensureChromeWithDebug()
+// only ever answered { alreadyRunning: true } — nothing said WHICH instance was
+// attached, so a logged-in user tab list and a stale clone looked identical.
+function classifyAttachedCmdline(cmdline) {
+  const m = /--user-data-dir=(\S+)/.exec(String(cmdline || ""));
+  const dir = m ? m[1] : "";
+  if (!dir) return { instance: "user-default", userDataDir: null };
+  return { instance: /chrome-user-clone/.test(dir) ? "yoy-clone" : "other-profile", userDataDir: dir };
+}
+
+async function probeAttachedInstance() {
+  try {
+    const { execSync } = require("child_process");
+    const pid = String(execSync(`lsof -nP -iTCP:${CDP_PORT} -sTCP:LISTEN -t`, { encoding: "utf8" })).trim().split(/\s+/)[0];
+    if (!pid) return { ok: false, error: "no listener pid" };
+    const cmd = execSync(`ps -o command= -p ${pid}`, { encoding: "utf8" });
+    return { ok: true, pid: Number(pid), ...classifyAttachedCmdline(cmd) };
+  } catch (e) {
+    return { ok: false, error: (e && e.message) || "probe failed" };
+  }
+}
+
 async function ensureChromeWithDebug() {
   const _launchFailedAt = cdpState.get("_launchFailedAt");
   const _launchPromise = cdpState.get("_launchPromise");
   if (await isCDPPortOpen()) {
     const id = await probeCDPIdentity();
-    if (id.ok) return { ok: true, port: CDP_PORT, alreadyRunning: true };
+    if (id.ok) {
+      const inst = await probeAttachedInstance();
+      if (!inst.ok) noteIssue("instanceProbeFailed", inst.error);
+      return { ok: true, port: CDP_PORT, alreadyRunning: true, attached: inst };
+    }
     return {
       ok: false,
       port: CDP_PORT,
@@ -513,5 +544,7 @@ module.exports = {
   launchChromeWithDebug,
   ensureChromeWithDebug,
   probeCDPIdentity,
+  probeAttachedInstance,
+  classifyAttachedCmdline,
   LAUNCH_FAIL_COOLDOWN_MS,
 };

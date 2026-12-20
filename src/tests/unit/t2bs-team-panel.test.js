@@ -228,3 +228,6 @@ describe("t2bs team-panel behaviour (jsdom)", () => {
     expect(w.__intervals()).toBe(1); // no double-arm; clearInterval path exercised
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

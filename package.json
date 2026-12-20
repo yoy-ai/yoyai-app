@@ -23,6 +23,7 @@
     "lint": "biome check src/",
     "lint:fix": "biome check --write src/",
     "test": "vitest run",
+    "test:node": "node scripts/run-node-tests.js",
     "prepare": "husky && git config core.hooksPath .husky",
     "lint:deep": "eslint src/ --max-warnings 0",
     "lint:deep:fix": "eslint src/ --fix",

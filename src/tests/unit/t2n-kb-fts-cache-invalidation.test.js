@@ -75,3 +75,40 @@ describe("T2-N: _ftsSearch cache invalidation", () => {
     expect((await kb2.query("obsidian tiger")).results.length).toBe(1);
   });
 });
+
+// [w1223 2026-12-19] Content-search fix: the index record never carried
+// rawText (0/138,744 on Brian) → the FTS haystack matched only filename /
+// what_about / tags. A unique body token scored 0 hits. save() now stores a
+// bounded excerpt in the index record and haystackOf() includes it.
+describe("[w1223] KB body-content search via index excerpt", () => {
+  // filler docs so a body-only term is rare (with N=1 every term is ubiquitous → 0 hits by design)
+  async function withFillers(kb, srcDir) {
+    await seed(kb, srcDir, "f1.md", "orchard harvest notes", "orchard harvest notes one two three");
+    await seed(kb, srcDir, "f2.md", "harbour ferry timetable", "harbour ferry timetable four five");
+    await seed(kb, srcDir, "f3.md", "mountain trail map", "mountain trail map six seven");
+  }
+
+  it("save() writes a bounded excerpt and the query finds a body-only token", async () => {
+    const { kb, srcDir } = freshKb();
+    await withFillers(kb, srcDir);
+    const body = "quantum xylophone 9182 unique body token " + "padding ".repeat(150);
+    await seed(kb, srcDir, "body.md", "alpha notes about nothing relevant", body);
+    const rec = Object.values(kb._index).find((r) => r.filename === "body.md");
+    expect(typeof rec.excerpt).toBe("string");
+    expect(rec.excerpt.length).toBeLessThanOrEqual(600);
+    const r = await kb.query("xylophone");
+    expect(r.total).toBeGreaterThanOrEqual(1);
+    expect(r.results.some((x) => x.filename === "body.md")).toBe(true);
+  });
+
+  it("a token beyond the excerpt cap is not falsely claimed", async () => {
+    const { kb, srcDir } = freshKb();
+    await withFillers(kb, srcDir);
+    const body = "start " + "x".repeat(700) + " tailtoken zzz";
+    await seed(kb, srcDir, "late.md", "alpha notes", body);
+    const r1 = await kb.query("start");
+    expect(r1.results.some((x) => x.filename === "late.md")).toBe(true);
+    // the tail is past MAX_KB_EXCERPT_CHARS (600) so it is NOT in the index
+    expect((await kb.query("tailtoken")).total).toBe(0);
+  });
+});

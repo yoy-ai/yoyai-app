@@ -150,3 +150,6 @@ describe("C. syntax", () => {
     execFileSync(process.execPath, ["--check", join(ROOT, "deploy/chat-web/chat.js")], { timeout: 120000 });
   });
 });
+
+// [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.

@@ -207,7 +207,7 @@ describe("terminal-quota circuit breaker — agent wiring (source guard)", () =>
     expect(helpersSrc).toContain("function applyCircuitBreaker");
   });
 
-  it("[re-anchor 2026-12-09 PR #5052] mirror noise gate reuses the lesson-admission marker (circuit-breaker pin re-verified)", () => {
+  it("[re-anchor 2026-12-18 PR #5207] mirror noise gate reuses the lesson-admission marker (gate added the Task:-line lifecycle rule; marker pin re-verified)", () => {
     const helpersSrc2 = fs.readFileSync(path.join(__dirname, "../../runtime/sdk/agent-helpers.js"), "utf8");
     const gateSrc = fs.readFileSync(path.join(__dirname, "../../runtime/sdk/memory/lesson-admission-gate.js"), "utf8");
     const alt = "SCHEDULED TASK FIRED|SCHEDULED|AME AUTO-FIRE|LATENCY PROBE";

@@ -661,10 +661,7 @@ describe("Cross-Layer Integration", () => {
     // [AME C554] Layer 1 lives in the prelude mixin now. Pin EXECUTION order:
     // the orchestrator must invoke the self-protection band before the __pass
     // handoff that leads to the host's switch, and that band must own Layer 1.
-    const preludeSrc = fs.readFileSync(
-      path.join(SRC, "tool-handlers", "executor-prelude-family.js"),
-      "utf8",
-    );
+    const preludeSrc = fs.readFileSync(path.join(SRC, "tool-handlers", "executor-prelude-family.js"), "utf8");
     const orchestrator = methodBody(preludeSrc, "_executeToolPrelude");
     const band = methodBody(preludeSrc, "_preludeSelfProtection");
     const callPos = orchestrator.indexOf("this._preludeSelfProtection(");
@@ -678,10 +675,7 @@ describe("Cross-Layer Integration", () => {
   it("Self-window detection (Layer 6) runs before tool logic", () => {
     // [AME C554] Layer 6 lives in the prelude mixin now — same convention as the
     // Layer 1 pin above: order is pinned where it is actually executed.
-    const preludeSrc = fs.readFileSync(
-      path.join(SRC, "tool-handlers", "executor-prelude-family.js"),
-      "utf8",
-    );
+    const preludeSrc = fs.readFileSync(path.join(SRC, "tool-handlers", "executor-prelude-family.js"), "utf8");
     const orchestrator = methodBody(preludeSrc, "_executeToolPrelude");
     const band = methodBody(preludeSrc, "_preludeSelfProtection");
     const callPos = orchestrator.indexOf("this._preludeSelfProtection(");
@@ -714,8 +708,11 @@ describe("AppControl Dynamic Registry", () => {
     expect(src.includes("appControl") && src.includes("_dynamicRegistry")).toBe(true);
   });
 
-  it("MCP plugins require mcpPlugins permission", () => {
-    expect(src.includes("mcpPlugins")).toBe(true);
+  it("MCP plugins are not gated by a separate mcpPlugins permission (switch removed 2026-12-19)", () => {
+    // The Security-tab MCP Plugins switch + its gate were removed by Boss
+    // directive; per-server on/off lives in Extensions and Safe Mode still
+    // hides every MCP tool via SAFE_MODE_TOOLS.
+    expect(src.includes("mcpPlugins")).toBe(false);
   });
 });
 

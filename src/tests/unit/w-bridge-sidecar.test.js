@@ -4,6 +4,8 @@
  * Starts the sidecar, connects ws clients (bad token + good token), exercises
  * the exact contract the MV3 extension speaks.
  */
+// [2026-12-19] hermetic port — never collide with the live sidecar owning 8771 on the user machine
+process.env.YOY_BRIDGE_PORT = String(18000 + Math.floor(Math.random() * 2000));
 const path = require("path");
 const sidecar = require(path.resolve(__dirname, "../../tools/bridge-sidecar.js"));
 const WebSocket = require(path.resolve(__dirname, "../../../node_modules/ws"));
@@ -11,7 +13,7 @@ const WebSocket = require(path.resolve(__dirname, "../../../node_modules/ws"));
 // single owner of the bridge address: client URLs and the BS1 assertions both
 // derive from these, so a host/port change fails in one place instead of seven.
 const HOST = "127.0.0.1";
-const PORT = 8771;
+const PORT = Number(process.env.YOY_BRIDGE_PORT);
 const bridgeUrl = (token) => `ws://${HOST}:${PORT}/bridge?token=${encodeURIComponent(token)}`;
 
 test("BS1: ensureSidecar binds loopback and mints a token", async () => {

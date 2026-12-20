@@ -49,7 +49,9 @@ const SK_AUTO_PRIORITY = {
   musicgen: ["google", "fal", "elevenlabs"],
   tts: ["openai", "google", "xai", "together", "elevenlabs", "edge", "webspeech"],
   vision: ["openai", "google", "anthropic", "zai", "qwen", "deepseek"],
-  imageedit: ["openai", "google", "stability"],
+  // [w1224 2026-12-19] only openai + stability have an ai_edit implementation
+  // (creative-image-operations EDIT_CAPABLE); google was listed but never wired.
+  imageedit: ["openai", "stability"],
   stt: ["openai", "groq", "google", "together", "elevenlabs", "deepgram", "edge", "webspeech"],
 };
 

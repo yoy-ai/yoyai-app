@@ -20,8 +20,8 @@ const { getPath, PATHS } = require("../../runtime/paths.js");
 const D = "/mock/datadir";
 const rel = (key) =>
   getPath(key, D)
-    .replace(/\\/g, '/') // Windows backslash -> POSIX
-    .replace(D + '/', ''); // strip mock datadir prefix
+    .replace(/\\/g, "/") // Windows backslash -> POSIX
+    .replace(D + "/", ""); // strip mock datadir prefix
 
 // [T-013] Local month stamp. paths.js _monthStamp() builds the bucket from
 // getFullYear()/getMonth() (LOCAL time). Expecting an ISOString() (UTC) month
@@ -29,7 +29,7 @@ const rel = (key) =>
 // month on UTC+11 (Sydney) - same time-bomb class as [RUNTIM-06] / CALEND-01.
 const _localMonth = () => {
   const d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 };
 
 describe("Zone A — system/ (machine-specific, never export)", () => {
@@ -173,6 +173,9 @@ describe("getPath() contract", () => {
     // getPath("feedbackRouter") but the key was never declared, and getPath throws on an
     // unknown key, so the failure-consent flow was skipped at every boot. Reader and key
     // table now agree. Append-only: nothing renamed or removed.
-    expect(Object.keys(PATHS).length).toBe(106); // was 105 (2026-12-02: +1 feedbackRouter — the reader existed, the key did not)
+    // [2026-12-19] +1: bridgeToken — YOY Bridge sidecar shared token (#5231): the
+    // bridge asked getPath("bridge-token.json") — not a PATHS key, fail-closed — so the
+    // token was never persisted. Key declared; this guard bumps to the real count.
+    expect(Object.keys(PATHS).length).toBe(107); // was 106 (2026-12-19: +1 bridgeToken #5231)
   });
 });
