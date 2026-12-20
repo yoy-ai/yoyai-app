@@ -1,0 +1,54 @@
+name: ✨ Feature request
+description: Suggest something that would make YOY AI better
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Start with the **problem** — solutions are easier to design when we understand what's in the way.
+
+        Loose ideas and votes also live in [Discussions → Ideas](https://github.com/yoy-ai/yoyai-app/discussions/categories/ideas).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What are you doing today, and where does it get painful?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like YOY to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead?
+      description: Other tools, workarounds, or a different YOY feature.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of YOY does this touch?
+      options:
+        - Desktop automation (mouse / keyboard)
+        - Browser automation (your own logins)
+        - Files & documents
+        - App control (Excel, VS Code, Figma, …)
+        - AI model / answers
+        - UI, language or settings
+        - Install, update or licence
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: willing
+    attributes:
+      label: Would you like to help build it?
+      options:
+        - label: I can test a build and report back
+        - label: I can contribute code (see CONTRIBUTING.md)
+        - label: I can help with translations

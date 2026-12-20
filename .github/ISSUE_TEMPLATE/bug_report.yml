@@ -1,0 +1,91 @@
+name: 🐛 Bug report
+description: Something in YOY AI isn't working the way it should
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug — it makes YOY better for everyone.
+
+        ⚠️ **Never paste API keys, passwords, or personal data.** Redact before posting.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you submit
+      options:
+        - label: I'm on the latest version of YOY AI (Help → Check for updates)
+          required: true
+        - label: I searched existing issues and this hasn't been reported yet
+          required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open YOY AI
+        2. Ask: "..."
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: YOY AI version
+      description: Shown in Settings → About.
+      placeholder: "e.g. 1.7.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS — Apple silicon (M1/M2/M3/M4)
+        - macOS — Intel
+        - Windows 11
+        - Windows 10
+        - Other (say which above)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of YOY is affected?
+      options:
+        - Desktop automation (mouse / keyboard)
+        - Browser automation (your own logins)
+        - Files & documents
+        - App control (Excel, VS Code, Figma, …)
+        - AI model / answers
+        - UI, language or settings
+        - Install, update or licence
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or logs
+      description: Drag screenshots here. Remove keys and personal data first.
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+    validations:
+      required: false
