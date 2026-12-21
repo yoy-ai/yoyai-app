@@ -7,7 +7,7 @@ Your own AI. Remembers you. Runs your computer. Speaks your language.
 Most AI agents live in the cloud. YOY lives on **your** computer — it sees your
 screen, moves your mouse, and works the sites you're **already logged into**,
 without you ever handing over a password. It remembers you across every
-conversation, and **you** choose the AI brain inside.
+conversation, and **you** choose the AI bavrain inside.
 
 [⬇ Get YOY for Mac — Free](https://github.com/yoy-ai/yoyai-app/releases/latest)
 ·
@@ -15,7 +15,7 @@ conversation, and **you** choose the AI brain inside.
 ·
 [Discussions](https://github.com/yoy-ai/yoyai-app/discussions)
 
----
+---avfWebsite in your languageac
 
 ## Why YOY is different
 
