@@ -7,7 +7,7 @@ Your own AI. Remembers you. Runs your computer. Speaks your language.
 Most AI agents live in the cloud. YOY lives on **your** computer — it sees your
 screen, moves your mouse, and works the sites you're **already logged into**,
 without you ever handing over a password. It remembers you across every
-conversation, and **you** choose the AI bavrain inside.
+conversation, and **you** choose the AI brain inside.
 
 [⬇ Get YOY for Mac — Free](https://github.com/yoy-ai/yoyai-app/releases/latest)
 ·
@@ -15,7 +15,7 @@ conversation, and **you** choose the AI bavrain inside.
 ·
 [Discussions](https://github.com/yoy-ai/yoyai-app/discussions)
 
----avfWebsite in your languageac
+---
 
 ## Why YOY is different
 
@@ -111,6 +111,34 @@ revocable at any time in **System Settings → Privacy & Security**.
 YOY updates itself. It checks the release feed for this repository, verifies the
 signature, and installs in the background. You can also check manually in
 **Settings → About → Check for updates**.
+
+---
+
+## 🌐 Website in your language
+
+**23 languages built in** — interface, memory, documents and agent output:
+
+> English · 繁體中文(香港) · 繁體中文(台灣) · 简体中文 · 日本語 · 한국어 · 혜나이 · العربية · Español · Français · Deutsch · Italiano · Nederlands · Polski · Português · Русский · Українська · Türkçe · ไทย · Tiếng Việt · Bahasa Indonesia · Bahasa Melayu · Filipino
+
+The yoyai.io website is localised into the same 23 languages — each page
+speaks that market's language (product name, pricing, download instructions and FAQ):
+
+| | |
+|---|---|
+| [English](https://yoyai.io/) | [繁體中文（香港）](https://yoyai.io/zh-hant/) |
+| [繁體中文（台灣）](https://yoyai.io/zh-tw/) | [简体中文](https://yoyai.io/zh-hans/) |
+| [日本語](https://yoyai.io/ja/) | [한국어](https://yoyai.io/ko/) |
+| [혜나이](https://yoyai.io/hi/) | [العربية](https://yoyai.io/ar/) |
+| [Español](https://yoyai.io/es/) | [Français](https://yoyai.io/fr/) |
+| [Deutsch](https://yoyai.io/de/) | [Italiano](https://yoyai.io/it/) |
+| [Português (Brasil)](https://yoyai.io/pt/) | [Русский](https://yoyai.io/ru/) |
+| [Українська](https://yoyai.io/uk/) | [Türkçe](https://yoyai.io/tr/) |
+| [ไทย](https://yoyai.io/th/) | [Tiếng Việt](https://yoyai.io/vi/) |
+| [Bahasa Indonesia](https://yoyai.io/id/) | [Bahasa Melayu](https://yoyai.io/ms/) |
+| [Polski](https://yoyai.io/pl/) | [Nederlands](https://yoyai.io/nl/) |
+| [Filipino](https://yoyai.io/fil/) |  |
+
+A good AI agent should not require you to speak English to use it.
 
 ---
 
