@@ -118,7 +118,7 @@ signature, and installs in the background. You can also check manually in
 
 **23 languages built in** — interface, memory, documents and agent output:
 
-> English · 繁體中文(香港) · 繁體中文(台灣) · 简体中文 · 日本語 · 한국어 · 혜나이 · العربية · Español · Français · Deutsch · Italiano · Nederlands · Polski · Português · Русский · Українська · Türkçe · ไทย · Tiếng Việt · Bahasa Indonesia · Bahasa Melayu · Filipino
+> English · 繁體中文(香港) · 繁體中文(台灣) · 简体中文 · 日本語 · 한국어 · हिन्दी · العربية · Español · Français · Deutsch · Italiano · Nederlands · Polski · Português · Русский · Українська · Türkçe · ไทย · Tiếng Việt · Bahasa Indonesia · Bahasa Melayu · Filipino
 
 The yoyai.io website is localised into the same 23 languages — each page
 speaks that market's language (product name, pricing, download instructions and FAQ):
@@ -128,7 +128,7 @@ speaks that market's language (product name, pricing, download instructions and 
 | [English](https://yoyai.io/) | [繁體中文（香港）](https://yoyai.io/zh-hant/) |
 | [繁體中文（台灣）](https://yoyai.io/zh-tw/) | [简体中文](https://yoyai.io/zh-hans/) |
 | [日本語](https://yoyai.io/ja/) | [한국어](https://yoyai.io/ko/) |
-| [혜나이](https://yoyai.io/hi/) | [العربية](https://yoyai.io/ar/) |
+| [हिन्दी](https://yoyai.io/hi/) | [العربية](https://yoyai.io/ar/) |
 | [Español](https://yoyai.io/es/) | [Français](https://yoyai.io/fr/) |
 | [Deutsch](https://yoyai.io/de/) | [Italiano](https://yoyai.io/it/) |
 | [Português (Brasil)](https://yoyai.io/pt/) | [Русский](https://yoyai.io/ru/) |
