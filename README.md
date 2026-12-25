@@ -132,28 +132,27 @@ building. Platform build notes live in `docs/`.
 
 ## Contributing
 
-YOY is large and fast-moving, and it will never be finished. Bug reports and pull
-requests are genuinely welcome — see **[CONTRIBUTING.md](CONTRIBUTING.md)** for the
-development setup, the PR checklist, and what we will and will not merge.
+YOY is **source-available, not open source**. The source is published so you can read
+it and audit exactly what runs on your machine — but we do **not** accept pull
+requests.
 
 - Found a bug? [Open an issue](https://github.com/yoy-ai/yoyai-app/issues)
 - Have a question or an idea? [Discussions](https://github.com/yoy-ai/yoyai-app/discussions)
 - Found a **security** problem? **Do not open a public issue** — email
-  **security@yoyai.io** (see [SECURITY.md](SECURITY.md))
-
-A one-time [Contributor License Agreement](CLA.md) is required before your first pull
-request is merged.
+  **security@yoyai.io**
 
 ---
 
 ## Licence
 
-The source code in this repository is licensed under the **Apache License 2.0** — see
-[LICENSE](LICENSE). You may use, modify and redistribute it, including commercially,
-provided you keep the notices intact.
+The source code in this repository is **source-available** under the **PolyForm Shield
+License 1.0.0** — see [LICENSE](LICENSE).
 
-**The YOY name and logo are not covered by the code licence.** See
-[TRADEMARK.md](TRADEMARK.md).
+You may use it for any **non-competing** purpose — personal use and internal business
+use, at no cost. You may **not** use it to build a product or service that competes
+with YOY. For commercial licensing, contact **info@yoyai.io**.
+
+**The YOY name and logo are not covered by the code licence.**
 
 `Copyright 2026 YOY AI Limited.`
 
@@ -163,13 +162,8 @@ provided you keep the notices intact.
 
 | Path | What it is |
 |---|---|
-| `src/` | Application source |
-| `docs/` | Documentation and platform build notes |
-| `CLA.md` | Contributor License Agreement |
-| `TRADEMARK.md` | Trademark policy |
-| `SECURITY.md` | Vulnerability disclosure policy |
-| `CONTRIBUTING.md` | How to contribute |
-| `NOTICE` | Attribution notice (Apache-2.0 §4d) |
+| `README.md` | This file |
+| `LICENSE` | PolyForm Shield License 1.0.0 |
 
 ---
 
