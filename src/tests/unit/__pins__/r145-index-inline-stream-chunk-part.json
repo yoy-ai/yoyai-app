@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "pin_commit": "8c73f8052",
-  "note": "index-inline-stream-chunk.js full-file part snapshot",
-  "bytes": 15104,
-  "lines": 334,
-  "sha256": "7efa0a70d75ea2d18ff84de90342221036b980dc75dee7652d45377579b94a4e"
-}

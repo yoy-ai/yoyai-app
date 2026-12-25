@@ -1,7 +1,0 @@
-[
-"/* cleanup: best-effort — already trailed via log() above */",
-"/* cleanup: expected — bubble may already be detached by abort path */",
-"/* cleanup: expected — bubble may already be detached by stop-button path */",
-"/* diagnostic: optional — swap already applied; a log-formatting failure must not undo it */",
-"/* telemetry: best-effort — qa analytics must never block the send path */"
-]

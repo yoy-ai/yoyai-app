@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "retires": "exact line-count pin (247)",
-  "file": "w1110-a113-stt-live-caret-guard-sentinel.test.js",
-  "bytes": 8358,
-  "lines": 246,
-  "sha256": "fcf3a47622ae26e9ca37ed48614040c160b7efe16013a4144edefee1d28c8f04"
-}

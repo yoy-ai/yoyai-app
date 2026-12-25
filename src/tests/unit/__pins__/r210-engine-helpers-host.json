@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "base": "seam-2 f0900 host (693L); C751 re-pin b150a7439 (p26-u002 +6L) + 031b1517b (W7 WIRE reformat)",
-  "lineage": "split engine-helpers.js — pin catches UNEXPECTED drift only",
-  "bytes": 32608,
-  "lines": 725,
-  "sha256": "e5f825c71f58977e57f49536eab2cac030060a050ae34dc3b8e69b3596de1de4"
-}

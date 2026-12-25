@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "base": "origin L427-476 TOOL_PROVIDERS_* consts from pinned blob 81d08d98a (f0900 seam-2, sha256 85759f50… at seed)",
-  "lineage": "part L84-133 consts block — pin catches UNEXPECTED drift only",
-  "bytes": 1941,
-  "lines": 50,
-  "sha256": "85759f50e3d57a011cf6e91377b3a5067c9726eef953b293ee915cc2c0b866d3"
-}

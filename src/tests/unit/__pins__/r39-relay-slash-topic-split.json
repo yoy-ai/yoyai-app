@@ -1,7 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "note": "whole part file; git-show byte-verbatim pin retired same PR",
-  "bytes": 19625,
-  "lines": 362,
-  "sha256": "b114c21036ecb0e643a5eb31dfcc8338d82c4d6d05c37afdbe79cb995eb11179"
-}

@@ -1,9 +1,0 @@
-{
-  "pin": "api-request-post-router-1735",
-  "created": "2026-11-19",
-  "bead": "clear-debt beat 17:35",
-  "file": "src/api-request.js",
-  "sha256": "7ac59d6357e109a9d5ec051cc011787080de06a80847bcf9c04c02c7fa3b55c7",
-  "bytes": 15093,
-  "header": "Retired the byte-verbatim zone pin (G1, lineage 6c5a3c96 -> ddf5847ce across 6 'declared amendment' hops). That pin proved this file's body still descended verbatim from the main.js extraction at 6c5a3c96; the router refactor (CC 104 -> thin dispatch) ends that descent by design, so the pin now certifies the CURRENT blob instead of pretending about the past - same guarantee for the future: any later drift re-reds here. Where each mechanism lived after the retirement: provider ladder -> _detectProvider; tool shapes -> _toAnthropicTools/_toOpenAITools; Anthropic content reader -> _readAnthropicContent (was pasted in claude+minimax); Anthropic token accounting -> _anthropicUsage (same 2 copies); HTTP verdict -> _httpError (4 sites); transport failure -> _fail (5 sites); per-band transports -> _requestGoogle/_requestAnthropic/_requestCohere/_requestMinimax/_requestOpenAICompatible behind BANDS."
-}

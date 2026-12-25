@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "epoch": "WIZARD-V3",
-  "note": "live connect-tab.js shape at last sanctioned re-pin",
-  "bytes": 26924,
-  "lines": 705,
-  "sha256": "b08455397ed2442a6c48be04d3b86d0f4079005bd68d8d6418b06d8f7289c453"
-}

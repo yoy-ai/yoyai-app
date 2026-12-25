@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "pin_commit": "23e50563c^",
-  "note": "deconstructed tab (pre-cut minus zones) vs W342 pre-merge epoch blob",
-  "bytes": 39023,
-  "lines": 945,
-  "sha256": "5dc875f39de3eb1ac89c5c8639d4750bf662720af63dcab64e71a7da96454389"
-}

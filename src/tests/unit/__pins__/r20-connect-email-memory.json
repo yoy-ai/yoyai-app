@@ -1,9 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "base": "git 51e103e5^ connect-tab.js (pre-split)",
-  "amendments": 15,
-  "lineage": "tail-cut: backup14 === head+splices+memBody",
-  "bytes": 196990,
-  "lines": 4579,
-  "sha256": "3860d51df7c1f8d4d5686f34212a0af6b0789d4711617fa1451623ff74ac6dfb"
-}

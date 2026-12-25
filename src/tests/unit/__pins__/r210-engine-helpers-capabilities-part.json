@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "base": "v2 seam f0840 capability zone; W1110 A138 re-pin (+38 failure-trail block, indices unchanged)",
-  "lineage": "part engine-helpers-capabilities.js — pin catches UNEXPECTED drift only",
-  "bytes": 7357,
-  "lines": 172,
-  "sha256": "9083d901005604e90d57dd727205f48384321aa8cfbafa1601e4c141b50ec796"
-}

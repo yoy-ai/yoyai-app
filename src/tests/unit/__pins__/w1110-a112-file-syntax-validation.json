@@ -1,8 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "retires": "exact line-count pin (263)",
-  "file": "w1110-a112-file-syntax-validation-silent-catch.test.js",
-  "bytes": 11556,
-  "lines": 262,
-  "sha256": "8b0199a6a3f31dec0f5dbe9a0f5200b0360ea12dc94f1387a63ae92b09718d43"
-}

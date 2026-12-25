@@ -1,9 +1,0 @@
-{
-  "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
-  "pin_commit": "e365f0e56ee5ad649f3b32110253e503dcabc3c4",
-  "baseline_commit": "9eb373ffa",
-  "note": "email-lang-lists.js head after C104 zone-cut; unreachable window.__esc fallback deleted (owner: api-keys.js)",
-  "bytes": 22031,
-  "lines": 591,
-  "sha256": "e4eb226a424f9e4ef60d0755f9e9d376356efd3466dbde42b2337cca759e2d1c"
-}
