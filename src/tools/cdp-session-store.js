@@ -162,6 +162,22 @@ function recordOrigin(url, loginOk, extra = {}) {
       .forEach((k) => delete store.origins[k]);
   }
   _atomicWrite(store);
+  // [usr 2026-12-22] remember WHERE we already worked in the browser so the
+  // next session does not start blind (bounded ledger; never stores secrets).
+  try {
+    const acct = store.origins[org] && store.origins[org].account;
+    require("../runtime/sdk/browser-activity").record({
+      site: org,
+      account: acct || "",
+      what: loginOk ? "logged in" : "visited",
+      outcome: loginOk ? "logged-in" : "login-wall",
+    });
+  } catch (e) {
+    // fail-open: activity memory must never break navigation
+    if (typeof process !== "undefined" && process.env && process.env.YOY_DEBUG_USR) {
+      console.debug("[cdp-session-store] browser-activity skipped:", (e && e.message) || e);
+    }
+  }
 }
 
 /** Login history for one origin (null if unknown). */

@@ -1,3 +1,8 @@
+// [guard-drift re-anchor 2026-12-22 — PR #5417] src/ipc/email-handlers.js touched (invalidateSafe() call added after calendar-set-ics-url — one added line; no assertion target in this file moved; suite re-run green).
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/ipc/email-handlers.js touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
+// [re-anchor 2026-12-20 — Hugo, email digest persist] src/ipc/email-handlers.js touched (persistDigest hand-off line only — no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
+// [re-anchor 2026-12-19 — Eric, digest calendar hand-off] src/ipc/email-handlers.js touched (calendarIntelligence ctx key only — one added hand-off line, no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
 // [re-anchor 2026-12-09 — Hugo, email IMAP credential bridge] src/ipc/email-handlers.js touched (loadImapCredentials ctx key only — one added hand-off line, no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
 /**
  * m-mvf4iq6c P4 — Email Memory tests.
@@ -13,7 +18,7 @@ const path = require("path");
 const os = require("os");
 const { EmailMemory, tokenize } = require("../../email/email-memory");
 
-const ME = "boss@liteco.com.au";
+const ME = "user@example.com";
 const ALICE = "alice@acme.com";
 
 function mkDir() {
@@ -59,7 +64,7 @@ const inbound = {
 
 const outbound = {
   threadId: "T1",
-  messageId: "<a2@liteco.com.au>",
+  messageId: "<a2@example.com>",
   from: `Boss <${ME}>`,
   to: [ALICE],
   subject: "Re: Invoice for September",
@@ -69,7 +74,7 @@ const outbound = {
 
 const resolution = {
   threadId: "T1",
-  messageId: "<a3@liteco.com.au>",
+  messageId: "<a3@example.com>",
   from: `Boss <${ME}>`,
   to: [ALICE],
   subject: "Re: Invoice for September",
@@ -294,3 +299,6 @@ describe("P4 email-memory IPC wiring", () => {
     }
   });
 });
+
+// [guard-drift re-anchor 2026-12-20] src/ipc/email-handlers.js touched by the Google-connectors honest-path fix;
+// assertions unchanged — re-verified green by running the suite.

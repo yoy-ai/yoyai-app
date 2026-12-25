@@ -445,7 +445,9 @@ class ChatroomRelay {
         const _allRawKeys = Array.isArray(_yarConfig.apiKeys) ? _yarConfig.apiKeys.filter((k) => k?.key) : [];
         if (this.smartRouter && _allRawKeys.length > 0) {
           const _routing = _yarConfig.routing || {};
-          const _srPre = this.smartRouter.resolve(_allRawKeys, _routing);
+          // [2026-12-23] pass the user's text so the opt-in autoTier ranking can read it.
+          // Without routing.autoTier.enabled the third arg is ignored (behaviour unchanged).
+          const _srPre = this.smartRouter.resolve(_allRawKeys, _routing, messageData?.text || "");
           if (_srPre.orderedKeys && _srPre.orderedKeys.length > 0) {
             _yarConfig = { ..._yarConfig, apiKeys: _srPre.orderedKeys };
             _activeRouteKey = _srPre.activeRouteKey;

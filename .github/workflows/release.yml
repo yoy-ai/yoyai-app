@@ -47,7 +47,7 @@ jobs:
   # should cost seconds, not twenty minutes.
   preflight:
     name: Preflight — credentials + feed sanity
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 5
     steps:
       - name: Checkout
@@ -96,7 +96,7 @@ jobs:
   release-macos:
     name: macOS — build, sign, notarize, staple, verify
     needs: preflight
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 90
 
     steps:

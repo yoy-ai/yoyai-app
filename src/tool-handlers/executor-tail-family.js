@@ -499,7 +499,6 @@ function applyExecutorTailFamily(ToolExecutor, deps = {}) {
       case "email_submit_draft":
       case "email_approve_draft":
       case "email_reject_draft":
-      case "email_cancel_auto_send":
       case "email_get_queued":
       case "email_get_draft": {
         const mod = this._getAIAssistantModule("approvalGateway");
@@ -512,7 +511,6 @@ function applyExecutorTailFamily(ToolExecutor, deps = {}) {
           email_submit_draft: "submitDraft",
           email_approve_draft: "approveDraft",
           email_reject_draft: "rejectDraft",
-          email_cancel_auto_send: "cancelAutoSend",
           email_get_queued: "getQueuedDrafts",
           email_get_draft: "getDraftById",
         }[toolName];

@@ -15,18 +15,9 @@ const http = require("http");
 const logger = require("../runtime/logger.js");
 const { ChildLifecycle, STATES } = require("../runtime/child-lifecycle.js");
 
-// Single source of truth for the version reported by /health.
-// Hardcoding it silently drifts from package.json (it was pinned at 1.5.129
-// while the app shipped 1.6.1), so read it at load time and degrade safely.
-let APP_VERSION = "unknown";
-try {
-  APP_VERSION = require("../../package.json").version || "unknown";
-} catch (e) {
-  // [W1109 §5] fail-open unchanged — but ops rely on /health "version" to spot
-  // version drift, so a silent "unknown" would hide the real problem.
-  console.warn('[Webhook] package.json unavailable — /health will report version "unknown":', e?.message || e);
-  APP_VERSION = "unknown";
-}
+// [2026-12-25 netsec] APP_VERSION removed together with the app-name/version
+// fields of /health: an unauthenticated endpoint reachable through the tunnel
+// must not fingerprint the app (CVE-class info leak, zero upside for users).
 
 class WebhookServer {
   constructor(options = {}) {
@@ -112,10 +103,15 @@ class WebhookServer {
     };
 
     return http.createServer(async (req, res) => {
-      // CORS headers
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      // CORS: echo ONLY localhost origins. A wildcard here let any website the
+      // user happens to visit read 127.0.0.1:<port> responses from their browser.
+      const _corsOrigin = req.headers.origin;
+      if (_corsOrigin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(_corsOrigin)) {
+        res.setHeader("Access-Control-Allow-Origin", _corsOrigin);
+        res.setHeader("Vary", "Origin");
+        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+      }
 
       if (req.method === "OPTIONS") {
         safeEnd(res, "", 200);
@@ -124,12 +120,7 @@ class WebhookServer {
 
       // Health check
       if (req.url === "/" || req.url === "/health") {
-        safeEnd(
-          res,
-          JSON.stringify({ status: "ok", app: "YOY AI Agent", version: APP_VERSION }),
-          200,
-          "application/json",
-        );
+        safeEnd(res, JSON.stringify({ status: "ok" }), 200, "application/json");
         return;
       }
 
@@ -140,7 +131,8 @@ class WebhookServer {
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge");
 
-        if (mode === "subscribe" && token === "yoy_webhook_verify") {
+        const _verify = process.env.YOY_WHATSAPP_VERIFY_TOKEN || "yoy_webhook_verify";
+        if (mode === "subscribe" && token === _verify) {
           logger.debug("[Webhook] WhatsApp verification successful");
           safeEnd(res, challenge, 200, "text/plain");
           return;

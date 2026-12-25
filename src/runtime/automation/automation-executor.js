@@ -20,6 +20,7 @@
 "use strict";
 
 const { createWiredOrchestrator } = require("./orchestrator-adapters.js");
+const { createLlmJudge } = require("./completion-judge-adapter.js");
 const { createRecipeReadback } = require("./recipe-readback.js");
 const fs = require("fs");
 const path = require("path");
@@ -68,9 +69,7 @@ const _wrapLogger = (executor) => ({
       (executor && executor._logger && executor._logger.debug ? executor._logger : console).debug(...a);
     } catch (err) {
       if (_aeFirst("logger_debug")) {
-        console.warn(
-          "[automation-executor] debug logger threw — ladder diagnostics degraded (" + _aeTag(err) + ")",
-        );
+        console.warn("[automation-executor] debug logger threw — ladder diagnostics degraded (" + _aeTag(err) + ")");
       }
     }
   },
@@ -108,8 +107,7 @@ function _recipeAdapters(storeFile) {
             /* persistence is best-effort — recipes are an optimisation */
             if (_aeFirst("recipe_persist")) {
               console.warn(
-                "[automation-executor] recipe store write failed — learned rungs are memory-only ("
-                  + _aeTag(err) + ")",
+                "[automation-executor] recipe store write failed — learned rungs are memory-only (" + _aeTag(err) + ")",
               );
             }
           }
@@ -126,8 +124,7 @@ function _recipeRecorder(recipes) {
     } catch (err) {
       if (_aeFirst("recipe_record")) {
         console.warn(
-          "[automation-executor] recipe record failed — proven rungs will not persist ("
-            + _aeTag(err) + ")",
+          "[automation-executor] recipe record failed — proven rungs will not persist (" + _aeTag(err) + ")",
         );
       }
     }
@@ -141,8 +138,9 @@ function _loadFailurePatterns() {
   } catch (err) {
     if (_aeFirst("failure_patterns_load")) {
       console.warn(
-        "[automation-executor] failure-pattern ingest unavailable — ladder failures will not be learned ("
-          + _aeTag(err) + ")",
+        "[automation-executor] failure-pattern ingest unavailable — ladder failures will not be learned (" +
+          _aeTag(err) +
+          ")",
       );
     }
     return null;
@@ -212,8 +210,9 @@ function _makeExecute({ orchestrator, recipes }) {
       /* no suggestion → walk from the bottom */
       if (_aeFirst("recipe_suggest")) {
         console.warn(
-          "[automation-executor] recipe suggest failed — ladder starts from the bottom every time ("
-            + _aeTag(err) + ")",
+          "[automation-executor] recipe suggest failed — ladder starts from the bottom every time (" +
+            _aeTag(err) +
+            ")",
         );
       }
     }
@@ -255,10 +254,12 @@ function createAutomationExecutor(executor) {
 
   const { orchestrator, wrap } = createWiredOrchestrator({
     actionVerifier: executor._actionVerifier || null,
+    // W1222 goal-level completion gate — now actually wired (2026-12-20).
+    // Only fires when a caller supplies request.goal (see a11y_click/use_app
+    // `goal` param); no goal = zero extra LLM calls.
+    judge: createLlmJudge({ getConfig: () => executor.config || null, logger }),
     ingest: failurePatterns ? (packet) => failurePatterns.ingestPacket(packet) : undefined,
-    markRecovered: failurePatterns
-      ? (toolName, args) => failurePatterns.markRecovered(toolName, args)
-      : undefined,
+    markRecovered: failurePatterns ? (toolName, args) => failurePatterns.markRecovered(toolName, args) : undefined,
     onSuccess: _recipeRecorder(recipes),
     logger,
   });

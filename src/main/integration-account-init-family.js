@@ -56,6 +56,16 @@ function createIntegrationAccountInitFamily(ctx) {
       integrationManager.loadConfigured();
       global.integrationManager = integrationManager;
       setIntegrationManager(integrationManager);
+      // Periodic background mirror refresh for Calendar/Drive — an LLM-free
+      // timer (no model turn, no token cost). Non-fatal: a failure here must
+      // never stop integration init.
+      try {
+        require("../calendar/calendar-sync-background").startCalendarSyncBackground({
+          manager: integrationManager,
+        });
+      } catch (e) {
+        console.debug("[MAIN] calendar bg sync init skipped:", e && e.message);
+      }
       return integrationManager;
     } catch (e) {
       console.error("[MAIN] Integration manager init error:", e.message);

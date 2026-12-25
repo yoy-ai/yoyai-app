@@ -18,6 +18,8 @@ const path = require("path");
 // ── Isolation first — must happen before require() ──────────────────────────
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "yoy-consent-test-"));
 process.env.YOY_CONSENT_GRANTS_PATH = path.join(TMP, "grants.json");
+// Card labels read config.personality.langPrimary — keep that sandboxed too.
+process.env.YOY_DATA_DIR = path.join(TMP, "data");
 
 const consent = require("../chatroom/telegram-consent");
 

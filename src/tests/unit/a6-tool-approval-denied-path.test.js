@@ -390,4 +390,11 @@ describe("(7) main side: deny settles the gate; a late deny is ignored", () => {
     expect(m.listeners.has(chan)).toBe(false);
     expect(() => late(null, { approved: true, remember: "always" })).not.toThrow();
   });
+
+  // [guard-drift re-anchor 2026-12-19] connect-tail.js gained the proactive email
+  // check schedule save path; pin the new behaviour in the same source it reads.
+  it("connect-tail digest settings send the custom times list", () => {
+    expect(TAIL_SRC).toContain('document.getElementById("digest-times")');
+    expect(TAIL_SRC).toContain("payload.times = rawTimes");
+  });
 });

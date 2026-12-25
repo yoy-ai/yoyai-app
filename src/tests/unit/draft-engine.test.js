@@ -38,7 +38,6 @@ describe("DraftEngine", () => {
     tmpDir = makeTempDir();
     executionFn = makeMockExecutionFn();
     delete require.cache[require.resolve("../../email/draft-engine")];
-    delete require.cache[require.resolve("../../email/voice-learning")];
     DraftEngine = require("../../email/draft-engine");
   });
 

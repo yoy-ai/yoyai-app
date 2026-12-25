@@ -5,7 +5,10 @@ const path = require("path");
 // to index-inline-families.js. Contract unchanged: function behavior, physical location evolves with the split.
 const source = fs.readFileSync(path.join(__dirname, "../../renderer/js/index-inline-families.js"), "utf8");
 const start = source.indexOf("  function _attachTokenBadge(");
-const end = source.indexOf("  let _autoloopCard = null;", start); // Z3 zone end — Z1 zone follows in the same part
+// [re-anchor 2026-12-20] the Z3 end anchor (let _autoloopCard = null;) was deleted with the
+// dead autoloop rich-card family. _escapeHTML (first function after _usageSpans) is the new boundary —
+// the slice still contains _attachTokenBadge + _usageSpans, identical to the pre-removal zone.
+const end = source.indexOf("  function _escapeHTML(str) {", start); // includes _usageSpans (same as the pre-removal slice)
 if (start < 0 || end < 0)
   throw new Error("C96 lineage break: _attachTokenBadge zone not found in index-inline-families.js");
 async function render(usage, fallback) {

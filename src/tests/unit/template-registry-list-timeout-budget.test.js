@@ -101,10 +101,24 @@ describe("template-registry — behaviour: a dead list call is paid ONCE per coo
     });
   `;
 
+  // HERMETIC (2026-12-19): the harness must never read the operator's real
+  // template cache (~/.yoy/cache/cli-hub-templates.json). After #5243/#5248 a
+  // warm cache answers fetchTemplateList()/isHubAvailable() straight from disk,
+  // so the stub `list --json` exec is never reached and the negative-cache
+  // count is 0 → this test failed on any machine that had probed a real app
+  // (CI stayed green only because its cache file is absent). Point the cache at
+  // a per-run temp path so the exec path is always exercised.
+  const cachePath = path.join(require("os").tmpdir(), `yoy-treg-negcache-${process.pid}-${Date.now()}.json`);
+  try {
+    fs.rmSync(cachePath, { force: true });
+  } catch {
+    /* best effort */
+  }
   const r = spawnSync(process.execPath, ["-e", harness], {
     encoding: "utf8",
     timeout: 30000,
     cwd: SRC,
+    env: { ...process.env, YOY_TEMPLATE_CACHE_PATH: cachePath },
   });
   const line = String(r.stdout || "").split("###JSON###")[1];
   const out = line ? JSON.parse(line.trim()) : null;

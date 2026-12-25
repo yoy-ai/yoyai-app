@@ -218,7 +218,7 @@ async function _dropBlackOrEmpty(list, { isBlack, logger: log, isCandidate = () 
 // ── Single owner: per-file failure record for document extraction ──
 // ROOT CAUSE: three call sites hand-built { failed: { name, error } }, so the
 // envelope shape could drift between the read/parse/throw branches.
-const _failRecord = (name, error) => ({ failed: { name, error } });
+const _failRecord = (name, error, localPath) => ({ failed: localPath ? { name, error, localPath } : { name, error } });
 
 // ── Context guard: an attachment must never be able to flood the prompt ───
 // Boss report 2026-11-25: "連個 file 都處理唔到，點樣幫 user 做嘢". Text extraction
@@ -310,7 +310,7 @@ async function _extractOneDoc(att) {
   }
   const _prefix = await _readAttachmentPrefix(att, DOC_PREFIX_MAX_BYTES);
   if (!_prefix) {
-    return _failRecord(attName, "Could not read file bytes");
+    return _failRecord(attName, "Could not read file bytes", _attPath);
   }
   const buf = _prefix.buffer;
   const result = await _extractDocument(buf, attName, { extractImages: true });
@@ -321,7 +321,7 @@ async function _extractOneDoc(att) {
       truncated: _capped.truncated || _prefix.truncated,
     };
   }
-  return _failRecord(att.name || att.url || "file", "No text extracted");
+  return _failRecord(att.name || att.url || "file", "No text extracted", _attPath);
 }
 
 // ── Bounded-parallel document extraction (2026-09-14) ────────────────
@@ -344,7 +344,11 @@ async function _extractDocText(docAttachments, failedFiles) {
         _docResults[idx] = await _extractOneDoc(att);
       } catch (_docErr) {
         logger.debug(`[Attachment] Extraction failed for ${att.name}: ${_docErr.message}`);
-        _docResults[idx] = _failRecord(att.name || att.url || "file", _docErr.message);
+        _docResults[idx] = _failRecord(
+          att.name || att.url || "file",
+          _docErr.message,
+          att.localPath || att.path || null,
+        );
       }
     }
   };
@@ -456,18 +460,26 @@ function _buildDocSuccessEnvelope(messageData, extractedParts, filteredImages, f
 function _buildDocFailureEnvelope(messageData, failedFiles) {
   // Never silently drop a document attachment. If bytes or parsing failed,
   // preserve the attachment metadata and tell the model/user not to infer its contents.
-  const failedSummary = failedFiles.map((item) => `${item.name}: ${item.error}`).join("; ");
+  const failedSummary = failedFiles
+    .map((item) => `${item.name}: ${item.error}${item.localPath ? ` | path: ${item.localPath}` : ""}`)
+    .join("; ");
+  const pathHint = failedFiles.some((item) => item.localPath)
+    ? "\n[The absolute path(s) above are the actual files on disk — pass them straight to web_upload / read_file. Do NOT search the disk for them.]"
+    : "";
   return {
     ...messageData,
-    text: `[ATTACHMENT_PROCESSING_FAILED — DO NOT GUESS OR COMPLETE THE TASK FROM THE FILE]: ${failedSummary}\n\n[User asks]: ${messageData.text || ""}`,
+    text: `[ATTACHMENT_PROCESSING_FAILED — DO NOT GUESS OR COMPLETE THE TASK FROM THE FILE]: ${failedSummary}${pathHint}\n\n[User asks]: ${messageData.text || ""}`,
     attachmentProcessing: { status: "failed", failed: failedFiles, requiresReupload: true },
   };
 }
 
-function _buildDocParserErrorEnvelope(messageData) {
+function _buildDocParserErrorEnvelope(messageData, docAttachments = []) {
+  const listed = docAttachments
+    .map((a) => `${a.name || a.fileName || "file"}${a.localPath || a.path ? ` | path: ${a.localPath || a.path}` : ""}`)
+    .join("; ");
   return {
     ...messageData,
-    text: `[ATTACHMENT_PROCESSING_FAILED — DO NOT GUESS OR COMPLETE THE TASK FROM THE FILE]: parser_error\n\n[User asks]: ${messageData.text || ""}`,
+    text: `[ATTACHMENT_PROCESSING_FAILED — DO NOT GUESS OR COMPLETE THE TASK FROM THE FILE]: parser_error${listed ? ` (${listed})` : ""}\n\n[User asks]: ${messageData.text || ""}`,
     attachmentProcessing: { status: "failed", requiresReupload: true },
   };
 }
@@ -494,7 +506,7 @@ async function _processDocumentAttachments(messageData, failedFiles) {
     return null; // nothing extracted, nothing failed → fall through to next phase
   } catch (_srErr) {
     logger.debug("[Attachment] Document extraction error (non-fatal):", _srErr.message);
-    return _buildDocParserErrorEnvelope(messageData);
+    return _buildDocParserErrorEnvelope(messageData, docAttachments);
   }
 }
 

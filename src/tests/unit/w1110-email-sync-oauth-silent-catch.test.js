@@ -48,7 +48,14 @@ function makeZone(overrides = {}) {
     path: require2("path"),
     fs: require2("fs"),
     fileAgent: null,
-    gmailSync: { syncViaAPI: () => {}, sync: async () => ({}), cancel: () => {}, getStatus: () => ({}) },
+    gmailSync: {
+      syncViaAPI: () => {},
+      sync: async () => ({}),
+      configure: () => {},
+      setAccessToken: () => {},
+      cancel: () => {},
+      getStatus: () => ({}),
+    },
     gmailOAuth: { loadTokens: () => false, getValidToken: async () => null },
     detectProvider: () => null,
     listProviders: () => [],
@@ -62,7 +69,6 @@ function makeZone(overrides = {}) {
       setEnabled: () => ({ success: true }),
     },
     emailIntelligence: {},
-    voiceLearning: {},
     draftEngine: {},
     approvalGateway: {},
     calendarIntelligence: {},
@@ -104,6 +110,8 @@ describe("C: runtime degrade contracts (unchanged by this fix)", () => {
         syncViaAPI: () => {
           throw new Error("boom");
         },
+        configure: () => {},
+        setAccessToken: () => {},
         sync: async () => ({}),
         cancel: () => {},
         getStatus: () => ({}),
@@ -125,13 +133,17 @@ describe("C: runtime degrade contracts (unchanged by this fix)", () => {
         getValidToken: async () => ({ accessToken: "at" }),
       },
       gmailSync: {
-        syncViaAPI: () => {},
-        cancel: () => {},
-        getStatus: () => ({}),
-        sync: async (opts) => {
+        // [email-sync-wiring] OAuth mode = setAccessToken() + syncViaAPI(); the progress
+        // callback is invoked from the API path, so C2 drives it there.
+        setAccessToken: () => {},
+        configure: () => {},
+        syncViaAPI: async (opts) => {
           opts.onProgress({ pct: 1 }); // window gone → webContents.send would throw only if a window existed; here none
           return { processed: 0 };
         },
+        cancel: () => {},
+        getStatus: () => ({}),
+        sync: async () => ({ processed: 0 }),
       },
     });
     const res = await handlers["email-sync-start"](null, {});

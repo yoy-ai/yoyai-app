@@ -52,7 +52,7 @@ describe("IdentityCard (Login identity card — Wave 2)", () => {
   test("cookie-detected account → method cookie, medium+ confidence", () => {
     const c = card.recordCard("https://shop.example.com/", {
       loginOk: true,
-      account: "boss@liteco.com.au",
+      account: "user@example.com",
       markers: ["cookie:email"],
     });
     expect(c.method).toBe("cookie");

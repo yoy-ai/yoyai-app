@@ -245,7 +245,14 @@ function buildSearchProviderKeys(config) {
 // app-password login, 3ms "failures" with zero progress).
 // Unsupported tools now FALL THROUGH to the Playwright / YOY-browser lane that
 // already implements them (tools/web-browser facade = AGENT_TOOLS + TOOLS).
-const OS_BROWSER_TOOLS = new Set(["web_navigate", "web_get_text", "web_screenshot", "web_click", "web_type"]);
+const OS_BROWSER_TOOLS = new Set([
+  "web_navigate",
+  "web_get_text",
+  "web_screenshot",
+  "web_click",
+  "web_type",
+  "web_select",
+]);
 
 // [P3-164 2026-11-01] A REFUSED fetch is not a transport failure — and it must
 // fall through to the reader instead of dead-ending on four words.
@@ -311,8 +318,31 @@ function _htmlToPlainText(html) {
 }
 
 function applyWebMixin(ToolExecutor) {
+  // [2026-12-24 LANE-PIN] Set by the browser meta-tools (automate_browser /
+  // control_user_browser) so the injected web_* family actually runs in the lane
+  // the agent declared. Without it the DUAL-TRACK exposure was cosmetic: every
+  // web_* call still routed off security.browserMode, so in "user" mode a research
+  // look-up grabbed the window the user was working in.
+  ToolExecutor.prototype.setBrowserLanePin = function (lane) {
+    this._browserLanePin = lane === "yoy" || lane === "user" ? lane : null;
+    return this._browserLanePin;
+  };
+  // [2026-12-24 LANE-WORKFLOW] session tools that attach to the USER's live Chrome — same
+  // lane rule as the governance family: refused while the turn is pinned to the backend.
+  const _USER_LANE_SESSION_TOOLS = new Set(["web_attach_live", "web_open_logged_in"]);
   ToolExecutor.prototype._webBrowser = async function (toolName, args) {
     try {
+      if (this._browserLanePin === "yoy" && _USER_LANE_SESSION_TOOLS.has(toolName)) {
+        return {
+          success: false,
+          ok: false,
+          code: "lane-mismatch",
+          error:
+            `${toolName} attaches to the user's real Chrome, but this turn is pinned to the YOY backend ` +
+            `lane (Playwright). Use web_navigate / web_get_text in this lane, or call control_user_browser ` +
+            `first if the user's own browser is genuinely needed.`,
+        };
+      }
       // PR #88 — route to OS browser controller when user has picked "Your Browser" tier
       const sec = (this.loadConfig ? this.loadConfig() : {})?.security || {};
       // Browser routing — auto-cascade for best experience
@@ -327,7 +357,17 @@ function applyWebMixin(ToolExecutor) {
       // the Security UI displayed "YOY Browser". Every other consumer
       // (cdp-launch, security UI) already defaults to "isolated"; this is the
       // one that decides routing, so it is the one that had to match.
-      const browserMode = sec.browserMode || "isolated";
+      // [2026-12-24 LANE-PIN] the declared lane wins over the saved setting.
+      // [2026-12-24 LANE-WORKFLOW] Pin wins: automate_browser pins "yoy" (research
+      // never grabs the user's window), control_user_browser pins "user".
+      // [2026-12-24 LANE-FIX] With NO pin the SAVED setting decides — it must not
+      // collapse to "isolated". The Security tab lets the user pick "My Browser";
+      // the UI (security-safety.js), tool-composition.js and file-ops-url-media.js
+      // all still read security.browserMode, so ignoring it here made the agent
+      // believe it drove the user's real Chrome while a fresh backend browser
+      // answered: 0 user tabs, no logins, "完全做唔到嘢" (Boss 2026-12-24 18:03).
+      const _pin = this._browserLanePin === "yoy" ? "isolated" : this._browserLanePin === "user" ? "user" : null;
+      const browserMode = _pin || sec.browserMode || "isolated";
       // [2026-11-02 L3-u003] PLATFORM GUARD — "Your Browser" (OS Control) is
       // AppleScript = macOS only. On Windows/Linux a stored browserMode:"user"
       // made EVERY web_* call return a dead-end error ("only available on
@@ -397,6 +437,49 @@ function applyWebMixin(ToolExecutor) {
       // [win#984 port] a requested file must actually exist before this is reported as done.
       if (toolName === "web_screenshot") result = materializeScreenshot(result, args || {});
 
+      // [2026-12-24 LIVE-CARD] Chatroom mirror of the backend (headless) browser.
+      // One frame per backend action so the user SEES what YOY's own browser is
+      // doing, instead of a browser silently appearing on their screen.
+      // Fail-open: a card failure must never fail the browser action itself.
+      try {
+        if (typeof this.browserAgentLiveCardCallback === "function") {
+          const browserLiveCard = require("../runtime/sdk/browser-live-card");
+          let host = "";
+          try {
+            if (args && args.url) host = new URL(String(args.url)).hostname.toLowerCase();
+          } catch (e) {
+            host = ""; // unparseable target — the card simply omits the site
+            logger.debug("[web-tools] live card: unparseable url target", (e && e.name) || "parse");
+          }
+          this._browserLiveStep = (this._browserLiveStep || 0) + 1;
+          browserLiveCard.emitLiveCard(this.browserAgentLiveCardCallback, {
+            site: host,
+            what: String(toolName || ""),
+            outcome:
+              !result || typeof result !== "object"
+                ? "failed"
+                : result.ok || result.success
+                  ? result.loginWall === true
+                    ? "login"
+                    : "ok"
+                  : "failed",
+            step: this._browserLiveStep,
+          });
+          // Login wall reached — ask the user once. The ask card is secret-free by
+          // construction: whatever the user types is never carried in the payload.
+          if (result && result.loginWall === true) {
+            browserLiveCard.emitLoginAskCard(this.browserAgentLiveCardCallback, {
+              site: host,
+              account: String((args && (args.account || args.username || args.email)) || ""),
+              toolName: String(toolName || ""),
+              reason: "login wall reached — the backend browser cannot continue without you",
+            });
+          }
+        }
+      } catch (e) {
+        logger.debug("[web-tools] live card skipped:", (e && e.message) || e);
+      }
+
       // ── Browser Agent Confirmation Gate ─────────────────────────────────
       // web_agent_confirm returns confirmationRequired:true — pause and ask the user
       if (result.confirmationRequired === true) {
@@ -462,6 +545,12 @@ function applyWebMixin(ToolExecutor) {
           return await bc.click(args.selector);
         case "web_type":
           return await bc.typeText(args.selector, args.text);
+        case "web_select":
+          return await bc.selectOption(args.selector, {
+            value: args.value,
+            label: args.label,
+            index: args.index,
+          });
         default:
           // Defensive only: _webBrowser now routes non-OS tools to YOY Browser
           // before reaching here (P3-7). Keep the branch actionable in case a
@@ -648,6 +737,51 @@ function applyWebMixin(ToolExecutor) {
           await new Promise((r) => setTimeout(r, 500));
         }
         return { ok: false, error: `Timed out waiting for "${a.selector}"` };
+      }
+      // [2026-12-24 WEB-UPLOAD] file input upload — the browser engine could
+      // already do it (cdp-browser.uploadFileToInput) but no tool exposed it,
+      // so every "attach a file" step dead-ended on the OS file dialog.
+      case "web_upload": {
+        const files = Array.isArray(a.filePaths) ? a.filePaths : Array.isArray(a.files) ? a.files : null;
+        // [2026-12-25 GAP-B] selector is OPTIONAL: omit it and the engine discovers
+        // the page's <input type=file> (document, open shadow roots, same-origin
+        // iframes). Passing an empty/whitespace string is still a malformed arg.
+        if (a.selector !== undefined && a.selector !== null && typeof a.selector !== "string") {
+          return { ok: false, code: "BAD_ARGS", error: "selector must be a CSS string when provided" };
+        }
+        if (typeof a.selector === "string" && a.selector.trim().length === 0) {
+          return { ok: false, code: "BAD_ARGS", error: "selector must not be empty (omit it to auto-discover)" };
+        }
+        if (!files || files.length === 0) {
+          return {
+            ok: false,
+            code: "BAD_ARGS",
+            error: "filePaths must be a non-empty array of absolute local paths",
+          };
+        }
+        return await cdp.upload(a.selector, files);
+      }
+      // [2026-12-24 WEB-DRAGDROP] trusted drag & drop between two viewport
+      // points. The engine (cdp-browser.dragDropTo -> drag-drop.js) already
+      // existed with a JS-synthesis fallback; nothing exposed it to the model.
+      case "web_drag_drop": {
+        for (const [k, v] of Object.entries({ fromX: a.fromX, fromY: a.fromY, toX: a.toX, toY: a.toY })) {
+          if (!Number.isFinite(v)) {
+            return { ok: false, code: "BAD_ARGS", error: `${k} must be a finite number (viewport CSS px)` };
+          }
+        }
+        // [2026-12-25 GAP-C] filePaths rides through to CDP dragData.files so a
+        // real file can actually be dropped on a file drop zone.
+        return await cdp.dragDrop({
+          fromX: a.fromX,
+          fromY: a.fromY,
+          toX: a.toX,
+          toY: a.toY,
+          step: a.step,
+          dwell: a.dwell,
+          data: a.data,
+          filePaths: a.filePaths,
+        });
       }
       default:
         return { success: false, error: `Unknown web tool: ${toolName}` };

@@ -117,7 +117,7 @@ describe("ladder-bridge", () => {
     it("app-control consults the bridge before the direct executor", () => {
       const src = fs.readFileSync(path.join(REPO, "src/app-control/index.js"), "utf8");
       assert.ok(src.includes("routeThroughLadder"), "app-control must call routeThroughLadder");
-      const bridgeCall = src.indexOf('routeThroughLadder({ action: "click"');
+      const bridgeCall = src.indexOf("routeThroughLadder(req)");
       const directCall = src.indexOf("const result = await executor({ action: actionNorm, ...params });");
       assert.ok(bridgeCall > -1, "ladder-first click routing must exist");
       assert.ok(directCall > -1, "direct executor call must still exist (fallback)");
@@ -126,7 +126,7 @@ describe("ladder-bridge", () => {
 
     it("the ladder-first block is wrapped in try/catch (advisory only)", () => {
       const src = fs.readFileSync(path.join(REPO, "src/app-control/index.js"), "utf8");
-      const idx = src.indexOf('routeThroughLadder({ action: "click"');
+      const idx = src.indexOf("routeThroughLadder(req)");
       assert.ok(idx > -1);
       const before = src.slice(Math.max(0, idx - 600), idx);
       assert.ok(before.includes("try {"), "ladder call must sit inside a try block");

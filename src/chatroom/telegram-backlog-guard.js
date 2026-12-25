@@ -19,7 +19,7 @@ const BOOT_BATCH_MAX = 15; // a normal burst is far smaller
 /**
  * Partition a getUpdates batch into "handle now" and "skip as history".
  * @param {Array} updates raw `data.result` from getUpdates
- * @param {{bootPoll?: boolean, nowSec?: number}} [opts]
+ * @param {{bootPoll?: boolean, nowSec?: number, lastPollOkSec?: number}} [opts]
  * @returns {{handle: Set<number>, skippedCount: number, oldestSkippedAgeSec: number, bootBacklog: boolean}}
  */
 function planBacklogSweep(updates, opts = {}) {
@@ -27,6 +27,15 @@ function planBacklogSweep(updates, opts = {}) {
   const bootPoll = opts.bootPoll === true;
   const nowSec = Number.isFinite(opts.nowSec) ? opts.nowSec : Math.floor(Date.now() / 1000);
   const bootBacklog = bootPoll && list.length > BOOT_BATCH_MAX;
+  // [2026-12-25 ROOT FIX — Boss msg skipped on Brian] The stale rule fired on a
+  // LIVE message whose delivery was delayed by OUR OWN poll outage (Telegram poll
+  // errors for minutes): 16-min-old owner message → skipped as "history".
+  // Stale = backlog only when the poll loop itself was also down
+  // (lastPollOkSec older than STALE_MAX_AGE_SEC). When polling was healthy, the
+  // message is delayed live traffic → handle it. Omitted lastPollOkSec (old
+  // callers/tests) → Infinity → original behaviour.
+  const _prevOk = Number.isFinite(opts.lastPollOkSec) ? opts.lastPollOkSec : 0;
+  const _pollGapSec = _prevOk > 0 ? Math.max(0, nowSec - _prevOk) : Infinity;
   const handle = new Set();
   let skippedCount = 0;
   let oldestSkippedAgeSec = 0;
@@ -35,7 +44,7 @@ function planBacklogSweep(updates, opts = {}) {
     const msg = u.message || u.edited_message || u.channel_post || null;
     const date = msg && msg.date ? msg.date : 0;
     const ageSec = date ? nowSec - date : 0;
-    const stale = date > 0 && ageSec > STALE_MAX_AGE_SEC;
+    const stale = date > 0 && ageSec > STALE_MAX_AGE_SEC && _pollGapSec > STALE_MAX_AGE_SEC;
     if (bootBacklog || stale) {
       skippedCount++;
       if (ageSec > oldestSkippedAgeSec) oldestSkippedAgeSec = ageSec;

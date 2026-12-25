@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-22] src/tool-executor.js + src/tool-handlers/executor-prelude-family.js + src/tool-handlers/tool-enabled-set.js touched by situation_record tool (user-situation registry write side) — this guard re-run green in the same change.
 // [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js —
 // additive only (one new tool registration alongside web_agent_extract; no existing
 // behaviour changed). Pin re-verified green after the touch.
@@ -133,3 +134,9 @@ describe("wiring: declared, routed, and split as a dynamic heading", () => {
 
 // [guard-drift re-anchor 2026-12-19] src/tool-executor.js touched by the Security-tab MCP switch removal;
 // assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-21] pinned source touched by the cache-split unify
+// (_cutAtPerTurnTail now delegates to the shared DYNAMIC_HEADINGS scanner in
+// src/ai/prompt-cache-split.js, so the internal static-prefix cut and the provider
+// cache split agree on where the byte-stable head ends).
+// No byte/geometry assertion in this file moved — verified green by running the suite.

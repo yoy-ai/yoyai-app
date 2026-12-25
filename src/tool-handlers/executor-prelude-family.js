@@ -204,8 +204,14 @@ function applyPreludeFamily(ToolExecutor) {
       // Core agent tools that are always available (no security risk — read-only / no PC access)
       const coreTools = new Set([
         "web_search",
+        "get_weather",
+        "get_news",
         "web_fetch",
         "manage_schedule",
+        "situation_record", // 2026-12-22 usr write-back — always safe (local ledger write)
+        "request_secure_login", // 2026-12-23 secure input card — local form, no PC access
+        "request_secure_code", // 2026-12-24 OTP / 2FA code card — same local form
+        "request_secure_details", // 2026-12-24 secure details card — same local form
         // v1.6.4: Video/Music self-gate via API key check
         "generate_video",
         "edit_video",
@@ -251,6 +257,8 @@ function applyPreludeFamily(ToolExecutor) {
           mouse_click: "inputControl",
           mouse_scroll: "inputControl",
           press_key: "inputControl",
+          file_dialog: "desktopAutomation",
+          find_local_file: "desktopAutomation",
           focus_window: "inputControl",
           get_windows: "inputControl",
           fill_field: "inputControl",
@@ -263,6 +271,8 @@ function applyPreludeFamily(ToolExecutor) {
           a11y_find: "desktopAutomation",
           a11y_click: "desktopAutomation",
           desktop_agent: "desktopAutomation",
+          // 2026-12-25 [desktop-lane wire] read-only desktop verification (window geometry + pixel diff / OCR)
+          desktop_verify: "desktopAutomation",
           // [Wave 5 Cleanup] speak, list_voices, set_volume, get_volume removed — dead tools
           generate_image: "imageGeneration",
           // [Wave 5 Cleanup] set_volume, get_volume removed — dead tools (volume/brightness handled by system tools)
@@ -275,6 +285,9 @@ function applyPreludeFamily(ToolExecutor) {
           web_get_html: "browserControl",
           web_click: "browserControl",
           web_type: "browserControl",
+          web_select: "browserControl", // [re-anchor 2026-12-24] dropdown primitive — Your Browser (OS) lane
+          web_upload: "browserControl", // [2026-12-24 WEB-UPLOAD] file input attach
+          web_drag_drop: "browserControl", // [2026-12-24 WEB-DRAGDROP] trusted drag & drop
           web_search_google: "browserControl",
           web_extract_links: "browserControl",
           web_wait_for: "browserControl",
@@ -377,7 +390,6 @@ function applyPreludeFamily(ToolExecutor) {
           "email_submit_draft",
           "email_approve_draft",
           "email_reject_draft",
-          "email_cancel_auto_send",
           "email_get_queued",
           "email_get_draft",
           "calendar_today",

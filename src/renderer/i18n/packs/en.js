@@ -4,6 +4,14 @@
   var G = typeof window !== "undefined" ? window : globalThis;
   var T = (G.TRANSLATIONS = G.TRANSLATIONS || {});
   T["en"] = {
+    any_intro_title: "Chat with YOY inside your messaging app",
+    any_intro_body:
+      "Connect YOY to a messaging app you already use. Your assistant travels with you — same brain, same memories, same settings. Ask questions, send files, or run tasks right from that app.",
+    any_intro_recommended: "⭐ Recommended: Telegram — easiest to set up, about 5 minutes",
+    any_intro_recommended_why:
+      "No business account, no server, no verification. Pick Telegram below and follow three short steps.",
+    any_intro_pc_note: "Keep your computer on — YOY runs on your computer and replies from there.",
+    any_recommended: "⭐ Recommended",
     acc_try_again: "Try Again",
     acc_contact_support: "Contact Support",
     acc_custom_timezone_system_detected: "Custom timezone. System detected: {tz}.",
@@ -125,6 +133,9 @@
     acc_complete_now: "Complete now →",
     acc_verified_continue: "I've verified — Continue →",
     acc_continue_google: "Continue with Google",
+    acc_continue_apple: "Continue with Apple",
+    acc_continue_microsoft: "Continue with Microsoft",
+    acc_continue_facebook: "Continue with Facebook",
     acc_edit_profile: "Edit Profile",
     acc_edit_profile_l: "Edit Profile →",
     acc_have_account: "Already have an account?",
@@ -732,9 +743,9 @@
     adv_communication: "📧 Communication",
     adv_context_profile: "Context Profile",
     adv_control_how_deeply_yoy_thinks_before_r:
-      "Control how deeply YOY thinks before responding. Set this anytime using the mode selector (⚡/🧠) in the chat toolbar.",
+      "Control how deeply YOY thinks before responding. Pick a level below — it stays in sync with the ☰ menu quick-toggle.",
     adv_controls_how_much_of_the_conversation_:
-      "Controls how much of the conversation YOY keeps in memory as the chat grows. Set this anytime using the scales icon (⚖️) in the chat toolbar.",
+      "Controls how much of the conversation YOY keeps in memory as the chat grows. Pick a level below — it stays in sync with the ☰ menu quick-toggle.",
     adv_copy_recent_activity: "Copy Recent Activity",
     adv_data_sharing: "📤 Data Sharing",
     adv_deep: "🔥 Deep",
@@ -1187,8 +1198,6 @@
       "Chat · Reasoning · Coding · Handles very long documents · Nearly as smart as the best",
     api_cheapest_capable_model_upgrades_only_w: "Cheapest capable model. Upgrades only when truly necessary.",
     api_check_all_now: "Check All Now",
-    asst_learning: "Learning…",
-    asst_relearn: "Re-learn",
     api_health_unavailable: "Health monitor unavailable",
     ext_failed_to_load: "Failed to load",
     sec_consent_required: "CONSENT REQUIRED",
@@ -1326,56 +1335,43 @@
     asst_ai_assistant: "AI Assistant",
     asst_ai_drawing_photo_editing_logos_illustr: "AI drawing, photo editing, logos, illustrations",
     asst_always_on: "Always On",
-    asst_autosend_for_trusted_contacts_only: "Auto-send for trusted contacts only",
     asst_calendar: "Calendar",
     asst_calendar_intelligence: "Calendar Intelligence",
     asst_connect_required: "Connect Required",
     asst_connect_your_email: "Connect your email →",
     asst_connect_your_email_to_unlock_intellige: "Connect your email to unlock intelligent email management.",
-    asst_currently: "Currently:",
     asst_desktop_browser_control: "Desktop + Browser Control",
     asst_document_generation: "Document Generation",
-    asst_draft_only: "Draft Only",
-    asst_draft_suggest: "Draft + Suggest",
     asst_email: "Email",
     asst_email_intelligence: "Email Intelligence",
     asst_enabled_zero_setup: "Enabled · Zero Setup",
     asst_every_email_yoy_drafts_requires_your_r: "Every email YOY drafts requires your review",
-    asst_full_auto: "Full Auto",
     asst_get_started_with_ai_assistant: "Get Started with AI Assistant",
-    asst_highest_trust_autosend_all_emails: "Highest trust — auto-send all emails",
     asst_image_generation_editing: "Image Generation + Editing",
-    asst_learn_my_style: "Learn My Style",
     asst_live_search_deep_research_web_reading_: "Live search, deep research, web reading with cited sources",
-    asst_my_writing_style: "My Writing Style",
     asst_new_task: "+ New Task",
     asst_no_activity_yet: "No activity yet",
-    asst_no_trusted_senders_added_yet: "No trusted senders added yet.",
-    asst_not_learned_yet: "Not learned yet",
     asst_once_your_calendar_is_connected_yoy_ca:
       "Once your calendar is connected, YOY can check your schedule, find free slots, detect conflicts, and remind you before meetings. Just ask YOY in the conversation.",
     asst_once_your_email_is_connected_yoy_can_s:
       "Once your email is connected, YOY can search, summarise, classify and draft replies for your inbox — always with your approval before anything is sent.",
     asst_opens_apps_fills_forms_automates_repet: "Opens apps, fills forms, automates repetitive work",
-    asst_ph_emailexamplecom: "email@example.com",
-    asst_proactive_suggestions_still_needs_appr: "Proactive suggestions, still needs approval",
     asst_remembers_your_preferences_people_and_:
       "Remembers your preferences, people, and projects across conversations",
     asst_remove_all_credentials_and_stop_ai_act: "Remove all credentials and stop AI actions",
-    asst_safest_you_approve_every_email: "Safest — you approve every email",
     asst_safety_privacy: "Safety & Privacy",
     asst_scheduled_tasks: "Scheduled Tasks",
+    asst_morning_briefing: "Morning Briefing",
+    asst_morning_briefing_desc: "A daily summary of your inbox, calendar and news, ready when you start the day.",
+    asst_morning_briefing_time: "Time",
     asst_scheduled_tasks_proactive_reminders: "Scheduled Tasks + Proactive Reminders",
     asst_send_approval_required: "Send Approval Required",
     asst_smart_chat_longterm_memory: "Smart Chat + Long-Term Memory",
     asst_timed_checks_reminders_and_monitoring_: "Timed checks, reminders, and monitoring on autopilot",
-    asst_trust_level: "Trust Level",
-    asst_trusted_senders: "Trusted Senders",
     asst_view_activity: "View Activity",
     asst_web_research_knowledge_base: "Web Research + Knowledge Base",
     asst_word_pdf_excel_ppt_charts_one_click_aw: "Word / PDF / Excel / PPT / charts, one click away",
     asst_yoy_core_capabilities: "YOY Core Capabilities",
-    asst_yoy_drafts_emails_but_never_sends_with: "— YOY drafts emails but never sends without your approval.",
     asst_yoy_is_already_your_ai_assistant_heres:
       "YOY is already your AI assistant — here's what it can do for you right now",
     asst_yoy_itself_is_already_an_ai_assistant_:
@@ -1409,11 +1405,12 @@
     ext_email_calendar_and_onedrive_connect_wi: "Email, calendar, and OneDrive. Connect with your Microsoft account.",
     ext_email_calendar_cloud_drive: "Email, Calendar & Cloud Drive",
     ext_email_calendar_via_icloud_requires_app:
-      "Email + Calendar via iCloud. Requires app-specific password from appleid.apple.com.",
-    ext_email_calendar_via_zoho_imapcaldav: "Email + Calendar via Zoho IMAP/CalDAV.",
+      "Email via iCloud (IMAP). Requires an app-specific password from appleid.apple.com. For calendar, use the Apple iCloud Calendar card.",
+    ext_email_calendar_via_zoho_imapcaldav: "Email via Zoho IMAP. Calendar is not supported for Zoho yet.",
     ext_email_via_yahoo_imap_requires_app_pass:
       "Email via Yahoo IMAP. Requires app password from Yahoo Account Security settings.",
-    ext_encrypted_email_calendar_via_proton_br: "Encrypted email + calendar via Proton Bridge (IMAP/CalDAV).",
+    ext_encrypted_email_calendar_via_proton_br:
+      "Encrypted email via Proton Bridge (IMAP). Calendar is not supported for Proton yet.",
     ext_everything_installed_on_this_device_mc:
       "Everything installed on this device — MCP skills and tool connections in one place. Toggle to activate or pause, or remove anything you don't need.",
     ext_extensions: "Extensions",
@@ -1968,7 +1965,6 @@
     sec_ai_agent_mode_active_all_capabilities_:
       "⚠️ AI Agent Mode active — all capabilities below are locked by default.",
     sec_ai_agent_mode_locked_by_default: "AI Agent Mode — Locked by default",
-    sec_allow_mcp_plugins: "Allow MCP Plugins",
     sec_allow_shell_commands: "Allow Shell Commands",
     sec_allow_yoy_to_open_a_browser_window_on_:
       "Allow YOY to open a browser window on your desktop so you can view and interact with websites together.",
@@ -2029,8 +2025,6 @@
     sec_emergency_stop_shortcut: "⌨️ Emergency Stop Shortcut",
     sec_enable_access_my_files_first: 'Enable "Access My Files" first',
     sec_enable_browser_control: "Enable Browser Control",
-    sec_enable_thirdparty_plugins_to_add_new_a:
-      "Enable third-party plugins to add new abilities to YOY. Manage individual plugins in the Skills tab.",
     sec_enable_this_if_you_want_yoy_to_open_a_:
       "Enable this if you want YOY to open a visible browser window on your desktop — so you can read, interact, or complete tasks online together. YOY only opens a browser when you explicitly ask it to, and the window is always visible on your screen.",
     sec_enable_yoy_to_run_terminal_commands_in:
@@ -2053,7 +2047,6 @@
       "Logged-in tasks · Gmail · Google Docs · Any site you are already signed into",
     sec_mac_or: "(Mac) or",
     sec_mac_permission_required: "Mac Permission Required",
-    sec_mcp_plugins: "MCP Plugins",
     sec_microphone: "🎤 Microphone",
     sec_more_control: "More Control",
     sec_mouse_conflict_protection: "Mouse Conflict Protection",
@@ -2105,8 +2098,6 @@
     sec_system_settings_privacy_security_acces: "System Settings → Privacy & Security → Accessibility",
     sec_thats_healthy_and_the_default_is_alrea:
       "That's healthy — and the default is already safe. With everything locked, YOY still chats, searches the web, and creates documents. The locks below only unlock",
-    sec_thirdparty_plugins_can_access_your_ent:
-      "Third-party plugins can access your entire PC. Only enable plugins you trust. When OFF, all MCP tools are disabled regardless of Skills tab settings.",
     sec_to_be_on: "to be ON.",
     sec_tools_youve_marked_always_allow_will_n: 'Tools you\'ve marked "Always Allow" will never prompt again.',
     sec_two_separate_locks_enable_each_indepen:
@@ -2295,5 +2286,13 @@
     team_ago: "ago",
     team_started: "Started",
     team_leases: "Leased",
+    ext_email_calendar_cloud_drive_desc:
+      "Email connects with an app password (IMAP). Google Calendar connects with a read-only secret iCal link. Google Drive needs Google OAuth verification and is not available yet.",
+    ext_gmail_desc:
+      "Use a 16-character App Password over IMAP. Google sign-in (OAuth) can only see your name and email — it cannot read your mail.",
+    ext_gcal_desc:
+      'Read-only via your secret iCal link (Google Calendar → Settings → Secret address in iCal format). Google sign-in cannot read calendar events. If the Secret address is missing, a Google Workspace admin must set Admin console → Apps → Google Workspace → Calendar → Sharing settings → "External sharing options for primary calendars" → "Share all information, but outsiders cannot change calendars".',
+    ext_gdrive_desc: "Not available yet — Google Drive needs Google OAuth verification.",
+    ext_not_available: "Not available",
   };
 })();

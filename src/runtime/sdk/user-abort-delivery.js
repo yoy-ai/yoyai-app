@@ -67,8 +67,14 @@ function classifyUserAbort(ctx) {
       },
     };
   }
+  // [2026-12-24 ROOT FIX — Hugo "That reply didn't come back"] `terminated` is
+  // undici's generic "stream/socket destroyed" TypeError (provider connection
+  // dropped mid-stream) — NOT a user gesture. Treating it as a user abort delivered
+  // 2 tools / 0 chars silently → empty reply → "That reply didn't come back…".
+  // Only genuine user/runtime aborts (AbortError, smart-merge, user-stop/user-abort)
+  // belong here; a terminated stream must flow into the normal retry/cascade path.
   const _isAbortError =
-    e.name === "AbortError" || /abort|smart-merge|user-stop|terminated|signal/i.test(e.message || String(e));
+    e.name === "AbortError" || /abort|smart-merge|user-stop|user-abort|signal/i.test(e.message || String(e));
   const _s3_hasWork = toolsUsed.length > 0 || (fullText && fullText.length > 200 && !fullTextIsError);
   if (_isAbortError && _s3_hasWork) {
     // User steered/interrupted — deliver partial work silently (no error suffix)

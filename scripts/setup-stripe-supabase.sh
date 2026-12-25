@@ -4,7 +4,7 @@
 # ==============================================================================
 # Verified live values (Stripe test mode, account acct_1URXQVHt4jAl42rw / YOY AI LIMITED)
 #
-#   Project ref            : yinasmcktrvvwlehbhzv   (YOY CLIENT DATABASE, andy@liteco.com.au)
+#   Project ref            : yinasmcktrvvwlehbhzv   (YOY CLIENT DATABASE, user@example.com)
 #   Product (active)       : prod_VTX7Jjci11cXin    YOY AI Pro
 #   Price monthly          : price_1USaFOHt4jAl42rwtjuYIVFK   $29.00 USD / month
 #   Price yearly           : price_1USaFSHt4jAl42rwjVR3Qs1U   $290.00 USD / year

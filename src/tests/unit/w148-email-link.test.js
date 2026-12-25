@@ -1,3 +1,22 @@
+// [guard-drift re-anchor 2026-12-23-DP5476] touched source re-verified, assertions unchanged
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html — touched by the Memory tab theme-token change (PR #5455). Every guard assertion below was re-run GREEN in the same change; re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html - src/renderer/index.html touched by the Memory tab P2 hero-card theme change (PR #5454) - every guard assertion was re-run GREEN in the same change. Re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-23 brian-memory-tab-theme-tokens] src/renderer/index.html changed (Memory tab literal colours -> theme tokens) — guard re-anchored in the same change.
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html touched by the Memory tab P1 fixes (PR #5453 - 5-col stat grid + drop static i18n on the live storage stat). Every guard assertion below was re-run GREEN in the same change; re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-22-ext6] src/renderer/index.html — Extensions 6-bug fix bundle (email/calendar refresh, skills dedupe, remove, skills toggle, copy). Re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html + account-manager persistence fix — Extensions tab bug bundle (accounts persist, no download-range prompt, emoji cleanup, connected-count, Add & Connect scope). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html touched by the Extensions tab accounts-first redesign (PR #5389) — Email/Calendar/Cloud account cards + More connections (Apps | Skills); data-i18n keys and the 10 native connectNativeApp buttons restored. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Advanced-tab inline depth controls + drop percentages + remove Ultra tier (PR #5331) — src/renderer/index.html, src/renderer/js/advanced-tab.js, src/renderer/i18n/packs/en.js, src/runtime/sdk/providers.js. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Settings UI-copy i18n gap fix (extensions-tab data-i18n wiring + 5 new ext_* keys in all 23 packs) — this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the UX a11y cleanup (hamburger aria-label/aria-expanded, one-Esc-closes-one-thing, .tab CSS dedupe + focus ring) — this guard was re-run green in the same change (36 files / 377 tests pass); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the onboarding startup-defaults fix (PR #5303) — the guard's assertions were re-run green in the same change (33 guard files); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the settings-tab ARIA roles/aria-selected (a11y) + hamburger Cmd shortcut fix (PR #5301) — this guard was re-run green in the same change (33 guard files pass); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the onboarding step-5 select-all toggle + background component install (PR #5293) — the guard's assertions were re-run green in the same change (34 guard files / 376 tests pass); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/renderer/index.html touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + i18n packs touched by the
+// Proactive-tab Morning Briefing controls (PR #5267); guard re-run locally and still green —
+// assertions unchanged.
 // guard-drift re-anchor 2026-12-16 (pro-reserve, PR #5193): pinned source touched by the sub-agent removal; guard re-run locally and still green — assertions unchanged.
 // [re-anchor 2026-11-12 — PR #1792 chat-web re-stamp] deploy/chat-web/index.html touched (build id 78a1381687 re-stamp + sw.js, no DOM/hook change). Pin assertions re-verified green (161/161) in this change; no assertion change required.
 
@@ -179,8 +198,8 @@ describe("W148 mount — the control the offer promises really renders", () => {
 
   it("prefills the known account email instead of asking for it again", () => {
     boot();
-    mod.mount({ email: "boss@liteco.com.au" });
-    expect(allByClass(host, "acc-el-email")[0].value).toBe("boss@liteco.com.au");
+    mod.mount({ email: "user@example.com" });
+    expect(allByClass(host, "acc-el-email")[0].value).toBe("user@example.com");
   });
 
   it("the code field is hidden until a link was actually sent", () => {
@@ -195,19 +214,19 @@ describe("W148 send — a payload reaches the bridge, and the field opens", () =
   it("sends {email} as a payload object", async () => {
     boot();
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "  boss@liteco.com.au  ";
+    allByClass(host, "acc-el-email")[0].value = "  user@example.com  ";
     await click(allByClass(host, "acc-el-send")[0]);
 
     const send = calls.find((c) => c[0] === "sendMagicLink");
     expect(send).toBeTruthy();
-    expect(send[1].email).toBe("boss@liteco.com.au");
+    expect(send[1].email).toBe("user@example.com");
     expect(send[1].source).toBe("desktop");
   });
 
   it("a successful send reveals the code field", async () => {
     boot();
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
     expect(allByClass(host, "acc-el-code").length).toBe(1);
     expect(allByClass(host, "acc-el-verify").length).toBe(1);
@@ -226,7 +245,7 @@ describe("W148 send — a payload reaches the bridge, and the field opens", () =
       sendResult: () => ({ success: false, error: "Too many attempts — try again in 60s" }),
     });
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
     const line = allByClass(host, "acc-el-status")[0];
     expect(line.textContent).toContain("Too many attempts — try again in 60s");
@@ -236,7 +255,7 @@ describe("W148 send — a payload reaches the bridge, and the field opens", () =
   it("never invents a generic lie when the bridge stays silent", async () => {
     boot({ sendResult: () => ({ success: false }) });
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
     expect(allByClass(host, "acc-el-status")[0].textContent).toMatch(/did not say why|冇講明原因/);
   });
@@ -245,7 +264,7 @@ describe("W148 send — a payload reaches the bridge, and the field opens", () =
     boot();
     globalThis.YOY.account = {};
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
     expect(allByClass(host, "acc-el-status")[0].textContent).toMatch(/unavailable|未能使用/);
   });
@@ -256,7 +275,7 @@ describe("W148 verify — the code path adopts the session and binds Layer 2", (
   async function sent() {
     boot();
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
   }
 
@@ -267,7 +286,7 @@ describe("W148 verify — the code path adopts the session and binds Layer 2", (
 
     const v = calls.find((c) => c[0] === "verifyMagicLink");
     expect(v).toBeTruthy();
-    expect(v[1]).toEqual({ email: "boss@liteco.com.au", code: "123456" });
+    expect(v[1]).toEqual({ email: "user@example.com", code: "123456" });
   });
 
   it("a successful verify binds the verified address to Layer 2", async () => {
@@ -278,7 +297,7 @@ describe("W148 verify — the code path adopts the session and binds Layer 2", (
     const bind = calls.find((c) => c[0] === "bindSignupEmail");
     const mark = calls.find((c) => c[0] === "markSignupVerified");
     expect(bind).toBeTruthy();
-    expect(bind[1]).toEqual({ email: "boss@liteco.com.au", verified: true, provider: "magic-link" });
+    expect(bind[1]).toEqual({ email: "user@example.com", verified: true, provider: "magic-link" });
     expect(mark).toBeTruthy();
     expect(calls.find((c) => c[0] === "loadAccountTab")).toBeTruthy();
   });
@@ -295,7 +314,7 @@ describe("W148 verify — the code path adopts the session and binds Layer 2", (
       verifyResult: () => ({ success: false, error: "Link expired — request a fresh one" }),
     });
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
     allByClass(host, "acc-el-code")[0].value = "999999";
     await click(allByClass(host, "acc-el-verify")[0]);
@@ -313,7 +332,7 @@ describe("W148 verify — the code path adopts the session and binds Layer 2", (
       },
     });
     mod.mount({});
-    allByClass(host, "acc-el-email")[0].value = "boss@liteco.com.au";
+    allByClass(host, "acc-el-email")[0].value = "user@example.com";
     await click(allByClass(host, "acc-el-send")[0]);
     allByClass(host, "acc-el-code")[0].value = "123456";
     await click(allByClass(host, "acc-el-verify")[0]);
@@ -403,3 +422,15 @@ describe("W148 backend — channels, bridge and manager all agree", () => {
 
 // [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
 // assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20] src/renderer/index.html touched by the Google-connectors honest-path fix;
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20b] pinned source touched by the Personality Profiles UI restore (F1/F4/F5);
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20c] pinned source touched by the Optional Components UX fix
+// (per-id install state, background install survives leaving the page, Install all, clearer intro copy);
+// assertions unchanged — re-verified green by running the suite.
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Anywhere-tab intro card (launch-visible explanation + Telegram Recommended badge) and the six new any_intro_* / any_recommended i18n keys — re-anchored; guard re-run locally.
+// [guard-drift re-anchor 2026-12-20f] src/renderer/index.html touched in this PR; this guard's assertions were re-run green in the same change — re-anchored per the guard-drift union rule.

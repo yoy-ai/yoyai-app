@@ -1252,7 +1252,6 @@
         font-weight: 600;
         color: var(--gray);
         border-bottom: 3px solid transparent;
-        font-family: inherit;
         transition: color 0.2s ease, border-bottom-color 0.2s ease;
       }
       .tab:hover {
@@ -2447,36 +2446,6 @@
         overflow-x: hidden;
         flex: 1;
         min-width: 0;
-      }
-      .tabs {
-        display: flex;
-        gap: 4px;
-        border-bottom: 1px solid var(--border);
-        flex-wrap: wrap;
-        flex-shrink: 0;
-        background: var(--white);
-        z-index: 10;
-        padding: 8px 20px 4px 20px;
-      }
-      .tab {
-        font-family: "Inter", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-        padding: 14px 20px;
-        border: none;
-        background: transparent;
-        cursor: pointer;
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--gray);
-        border-bottom: 3px solid transparent;
-        font-family: inherit;
-        transition: color 0.2s ease, border-bottom-color 0.2s ease;
-      }
-      .tab:hover {
-        color: var(--dark);
-      }
-      .tab.active {
-        color: var(--primary);
-        border-bottom-color: var(--primary);
       }
       .tab-content {
         display: none;
@@ -3822,4 +3791,11 @@
   font-weight: 700;
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+
+/* a11y: visible keyboard focus ring for interactive controls (UX audit 2026-12-21) */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }

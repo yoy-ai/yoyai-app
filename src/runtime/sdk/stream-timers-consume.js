@@ -135,7 +135,10 @@ async function consumeStreamWithTimers(ctx) {
   };
 
   try {
-    const STREAM_IDLE_TIMEOUT_MS = 300000; // 300s — thinking models (Gemini 2.5/o-series/Claude) stream reasoning for minutes
+    // [2026-12-24] 300s → 900s: a silent provider stream for 5-15 min is normal for
+    // long thinking/large uploads; firing at 5 min cut productive runs (Boss: never
+    // self-stop a working run). Env-overridable for tuning.
+    const STREAM_IDLE_TIMEOUT_MS = Number(process.env.YOY_STREAM_IDLE_TIMEOUT_MS) || 900000; // 15 min
     // [beat2218] SINGLE OWNER for the idle-timeout abort. The identical
     // warn+abort pair used to be inlined TWICE (once arming, once re-arming), so
     // the abort reason had two copies that could drift. Now one handler owns the

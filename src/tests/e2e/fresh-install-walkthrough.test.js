@@ -121,12 +121,21 @@ function bootRenderer(dataRoot) {
     w.eval(`${src}${epilogue}\n//# sourceURL=${rel}`);
   };
 
-  evalFile("src/renderer/js/onboarding-wizard.js", "renderDone: obwRenderDone, doneCopy: obwDoneCopy");
+  evalFile(
+    "src/renderer/js/onboarding-wizard.js",
+    "renderDone: obwRenderDone, doneCopy: obwDoneCopy, stepIds: _OBW_STEP_IDS",
+  );
+  // The wizard owns the step list; the test reads it instead of hardcoding a count.
+  STEP_IDS = w.__obwTestHooks.stepIds;
+  assert.ok(Array.isArray(STEP_IDS) && STEP_IDS.length > 0, "wizard must expose its step-id list");
 
   return { dom, w, doc, dataRoot, keysFile, diskWrites, consoleErrors, unhandled };
 }
 
-/** Step text the wizard currently shows ("Step N of 5"). */
+/** Step-id list of the wizard under test (set by bootRenderer from _OBW_STEP_IDS). */
+let STEP_IDS = [];
+
+/** Step text the wizard currently shows ("Step N of <total>"). */
 function stepText(doc) {
   const el = doc.getElementById("obw-ptext");
   assert.ok(el, "progress label #obw-ptext must exist");
@@ -134,9 +143,9 @@ function stepText(doc) {
 }
 
 function activeStep(doc) {
-  for (let i = 1; i <= 5; i++) {
-    const el = doc.getElementById(`obw-s${i}`);
-    if (el && el.classList.contains("active")) return i;
+  for (let i = 0; i < STEP_IDS.length; i++) {
+    const el = doc.getElementById(STEP_IDS[i]);
+    if (el && el.classList.contains("active")) return i + 1;
   }
   return 0;
 }
@@ -217,13 +226,17 @@ async function fullWalkthrough(pass) {
       `pass ${pass}: no legacy welcome card in the document`,
     );
 
-    // The wizard's first screen is step 1 of 5, not a half-open overlay.
+    // The wizard's first screen is step 1, not a half-open overlay.
     assert.equal(activeStep(doc), 1, `pass ${pass}: wizard must open on step 1`);
 
     // (b) THE STEP COUNT ADVANCES TO THE FINAL STEP.
     const trail = await driveWizard(env, { key: BOGUS_KEY });
     assert.deepEqual(trail, [1, 2, 3, 4], `pass ${pass}: step trail must walk 1→4, got ${trail}`);
-    assert.equal(stepText(doc), "Step 4 of 5", `pass ${pass}: progress label must read step 4`);
+    assert.equal(
+      stepText(doc),
+      `Step 4 of ${STEP_IDS.length}`,
+      `pass ${pass}: progress label must read step 4 of ${STEP_IDS.length}`,
+    );
 
     // (c) A FAILED TEST MUST NOT LEAVE A DEAD PRIMARY ACTION.
     const finishBtn = doc.getElementById("obw-finish-btn");
@@ -245,11 +258,38 @@ async function fullWalkthrough(pass) {
     );
 
     // Finish through the real save path.
+    // obwFinish() saves the key and lands on the optional-components consent step
+    // (inserted 2026-11-30); the done screen is one real click away via obwCompSkip().
     await w.obwFinish();
     await flush();
 
-    assert.equal(activeStep(doc), 5, `pass ${pass}: finish must land on the final step`);
-    assert.equal(stepText(doc), "Step 5 of 5", `pass ${pass}: progress label must read the final step`);
+    const compStep = STEP_IDS.indexOf("obw-comp-step") + 1;
+    assert.ok(compStep > 0, "wizard step list must contain the obw-comp-step consent card");
+    assert.equal(
+      activeStep(doc),
+      compStep,
+      `pass ${pass}: finish must land on the optional-components step (${compStep})`,
+    );
+    assert.equal(
+      stepText(doc),
+      `Step ${compStep} of ${STEP_IDS.length}`,
+      `pass ${pass}: progress label must read the consent step (${compStep} of ${STEP_IDS.length})`,
+    );
+
+    // One real click on "Skip for now" (the wizard\u2019s own exit, no download depends on it).
+    w.obwCompSkip();
+    await flush();
+
+    assert.equal(
+      activeStep(doc),
+      STEP_IDS.length,
+      `pass ${pass}: skipping components must land on the done step (${STEP_IDS.length})`,
+    );
+    assert.equal(
+      stepText(doc),
+      `Step ${STEP_IDS.length} of ${STEP_IDS.length}`,
+      `pass ${pass}: progress label must read the final step`,
+    );
 
     // (d) NOT-VERIFIED, NOT "READY".
     const title = doc.getElementById("obw-done-title").textContent;
@@ -257,8 +297,8 @@ async function fullWalkthrough(pass) {
     const prov = doc.getElementById("obw-done-provider").textContent;
     const blob = ` ${title} ${sub} ${prov} `;
 
-    assert.match(title, /not verified/i, `pass ${pass}: step 5 must say the key is unverified`);
-    assert.match(prov, /Google Gemini/i, `pass ${pass}: step 5 must name the provider the user chose`);
+    assert.match(title, /not verified/i, `pass ${pass}: the done screen must say the key is unverified`);
+    assert.match(prov, /Google Gemini/i, `pass ${pass}: the done screen must name the provider the user chose`);
     assert.doesNotMatch(blob, /is now powering/i, `pass ${pass}: unverified save claimed a working provider`);
     assert.doesNotMatch(blob, /your ai is ready/i, `pass ${pass}: unverified save claimed readiness`);
     assert.doesNotMatch(blob, /you're all set/i, `pass ${pass}: unverified save claimed success`);
@@ -274,7 +314,7 @@ async function fullWalkthrough(pass) {
     assert.equal(
       w.localStorage.getItem("YOY-onboarding-dismissed"),
       "1",
-      `pass ${pass}: completion must record dismissal so step 5 is not re-shown as fresh`,
+      `pass ${pass}: completion must record dismissal so the wizard is not re-shown as fresh`,
     );
 
     assertClean(env, `pass ${pass}`);

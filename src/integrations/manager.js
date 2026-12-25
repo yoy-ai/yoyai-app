@@ -161,6 +161,7 @@ class IntegrationManager {
     this.configLoader = typeof options.loadConfig === "function" ? options.loadConfig : null;
     this._loadedConnectorIds = new Set();
     this._allRegistered = false;
+    this._calendarSync = null;
   }
 
   /** Register a connector */
@@ -171,6 +172,7 @@ class IntegrationManager {
     }
     this.connectors.set(connector.id, connector);
     this._loadedConnectorIds.add(connector.id);
+    this._wireCalendarSync(connector);
     connector.loadCredentials(); // Auto-load saved state
     logger.debug(
       `[Integrations] Registered: ${connector.name} (${connector.connected ? "✅ connected" : "⚙️ not configured"})`,
@@ -209,7 +211,10 @@ class IntegrationManager {
 
     // Connector modules come from CONNECTOR_REGISTRY (an internal constant list), but loading one can still fail —
     // the owner returns the error so this log keeps naming the connector.
-    const _loaded = tryRequireResult(descriptor.modulePath);
+    // descriptor.modulePath is written relative to THIS file ("./connectors/…"). tryRequireResult() calls require()
+    // from inside runtime/util/optional-module.js, so a bare relative specifier resolves against that directory
+    // (src/runtime/util/connectors/…) and misses every time. Resolve against manager.js's own dir first.
+    const _loaded = tryRequireResult(path.resolve(__dirname, descriptor.modulePath));
     if (!_loaded.ok) {
       console.error(`[Integrations] Failed to load ${descriptor.name}:`, _loaded.error && _loaded.error.message);
       return null;
@@ -227,16 +232,39 @@ class IntegrationManager {
     const configuredIds = this.getConfiguredIntegrationIds();
     if (!configuredIds.length) {
       logger.debug("[Integrations] No configured integrations found - skipping eager connector load");
-      return;
+    } else {
+      for (const id of configuredIds) {
+        this.loadConnector(id);
+      }
+
+      logger.debug(
+        `[Integrations] ${this.connectors.size} configured integrations loaded, ${this.getConnectedCount()} connected`,
+      );
     }
 
-    for (const id of configuredIds) {
-      this.loadConnector(id);
-    }
+    this._loadConnectedFromDisk();
+  }
 
-    logger.debug(
-      `[Integrations] ${this.connectors.size} configured integrations loaded, ${this.getConnectedCount()} connected`,
-    );
+  /**
+   * 2026-12-21 — G4: a connector connected via Settings keeps a credential file
+   * (integrations/<id>.json, connected:true) but nothing writes the id into
+   * config.integrations. loadConfigured() only loads ids listed in config, so
+   * after a restart those connectors never load — and getSDKTools() (which
+   * iterates this.connectors) never surfaces their tools to the LLM.
+   * Load any connector that has a saved credential file on disk.
+   */
+  _loadConnectedFromDisk() {
+    try {
+      const { getPath } = require("../runtime/paths");
+      const dir = getPath("integrations", this.dataDir);
+      for (const name of fs.readdirSync(dir)) {
+        if (!name.endsWith(".json")) continue;
+        const id = name.slice(0, -5);
+        if (!this.connectors.has(id)) this.loadConnector(id);
+      }
+    } catch (e) {
+      logger.debug("[Integrations] connected-from-disk scan skipped:", e.message);
+    }
   }
 
   /** Load all built-in connectors */
@@ -303,6 +331,40 @@ class IntegrationManager {
   /** Get a single loaded connector by id (lazy-loads if not yet loaded) */
   getConnector(id) {
     return this.connectors.get(id) || this.loadConnector(id);
+  }
+
+  /**
+   * Hand a Calendar/Drive connector the lazy provider that returns the shared
+   * incremental sync engine (used for cache-first reads).
+   */
+  _wireCalendarSync(connector) {
+    const id = String((connector && connector.id) || "");
+    if (id !== "gcalendar" && id !== "google-calendar" && id !== "google-drive") return;
+    if (typeof connector.calendarSyncProvider === "function") return;
+    connector.calendarSyncProvider = () => this.getCalendarSync();
+  }
+
+  /**
+   * Lazily build the shared Calendar/Drive incremental sync engine.
+   * Refs come from already-registered instances (never force-loads a connector).
+   * @returns {object|null} CalendarDriveSync instance, or null when unavailable
+   */
+  getCalendarSync() {
+    try {
+      const { CalendarDriveSync } = require("../calendar/calendar-drive-sync");
+      const calendar = this.connectors.get("gcalendar") || this.connectors.get("google-calendar") || null;
+      const drive = this.connectors.get("google-drive") || null;
+      if (!this._calendarSync) {
+        this._calendarSync = new CalendarDriveSync({ dataDir: this.dataDir, calendar, drive });
+      } else {
+        if (calendar) this._calendarSync.calendar = calendar;
+        if (drive) this._calendarSync.drive = drive;
+      }
+      return this._calendarSync;
+    } catch (e) {
+      logger.debug("[Integrations] calendar sync engine unavailable:", e.message);
+      return null;
+    }
   }
 
   /** Get combined system prompt for all connected integrations */

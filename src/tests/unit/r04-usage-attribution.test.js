@@ -68,6 +68,8 @@ describe("R04: usage attribution — no silent swallowing", () => {
   });
 
   test("SOURCE GUARD: no silent-swallow pattern in recordUsage", () => {
+    // [2026-12-21 re-anchor] token-budget-manager.js touched (null-tier defer fix in
+    // getBudgetByTier); the recordUsage source-guard invariants below are unchanged.
     const src = fs.readFileSync(path.join(__dirname, "../../billing/token-budget-manager.js"), "utf8");
     expect(src).not.toMatch(/byRequestType\[requestType\]\s*!==\s*undefined/);
     expect(src).toMatch(/Auto-create the key instead/);

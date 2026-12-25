@@ -313,8 +313,13 @@ function applyShellRunMixin(ToolExecutor) {
     if (_portMatch && parseInt(_portMatch[1], 10) !== _myPort) return null;
     return _refuseRun(
       "🛡️ SELF-KILL BLOCKED: Commands that kill Electron processes are not allowed — " +
-        "YOY runs inside Electron and this would terminate the app. " +
-        "To restart, ask the user to restart YOY manually.",
+        "YOY runs inside Electron and this would terminate the session you are working in " +
+        "(and a hard kill mid-write can abort the LanceDB flush). " +
+        "To RESTART the right way, use the LaunchAgent — it stops the job, re-syncs " +
+        "deploy-main to origin/main and boots a clean instance: " +
+        "`launchctl kickstart -k gui/$(id -u)/com.yoy.<instance>` " +
+        "(instance = david | brian | eric | …). " +
+        "You do not need to kill anything — kickstart -k does the stop for you.",
     );
   }
 
@@ -604,6 +609,18 @@ function applyShellRunMixin(ToolExecutor) {
       const _hsBlock = require("../runtime/loop-engine/shell-preflight/homescan-gate").homeScanGate(command);
       if (_hsBlock) {
         return resolve(_hsBlock);
+      }
+      // [ROOT-CAUSE 2026-12-23] P3: 181 of 400 failures in 3 days (45%) were
+      // `&&`-chains that died on a GUESSED git ref — the rest of the chain then
+      // never ran. Resolve the ref BEFORE the spawn and hand back the refs that
+      // do exist, so the next line is correct the first time (no "list refs"
+      // round-trip either). Conservative: bare-ref tokens only, creation flags
+      // (-b/-B/-c/-C) stand it down, non-repo stands it down.
+      const _refBlock = require("../runtime/loop-engine/shell-preflight/ref-gate").refGate(command, {
+        cwd: process.cwd(),
+      });
+      if (_refBlock) {
+        return resolve(_refBlock);
       }
       // Per-command timeout (2026-10-23): caller may pass seconds, clamped 5-600; default 120s.
       // NOTE: read _reqTimeout BEFORE `const opts` below — that const shadows the opts

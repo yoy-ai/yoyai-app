@@ -190,6 +190,11 @@ function _wireImapNormalize(GmailSync) {
         contentType: a.contentType,
         size: a.size,
       })),
+      // [THREAD 2026-12-22 Hugo] RFC 5322 threading headers. simpleParser already
+      // decodes both, they were simply never copied into the archive record — so
+      // EmailMemory._threadKey() could only guess a thread by subject.
+      inReplyTo: parsed.inReplyTo || "",
+      references: Array.isArray(parsed.references) ? parsed.references : parsed.references ? [parsed.references] : [],
       flags: this._toArray(imapMsg.flags),
       labels: this._toArray(imapMsg.labels),
       syncedAt: new Date().toISOString(),

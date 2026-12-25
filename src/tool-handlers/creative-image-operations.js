@@ -78,43 +78,67 @@ function applyImageOperations(ToolExecutor, io) {
     let _editDone = false;
     let _editResp = null;
     let _editLastError = null;
+    // input_fidelity is NOT supported by every model — gpt-image-2 answers
+    // 400 "The model 'gpt-image-2' does not support the 'input_fidelity'
+    // parameter" (Boss E2E 2026-12-23). Self-heal instead of hardcoding a
+    // capability table: send the param once, and if the model rejects it,
+    // retry the SAME model without it (one extra attempt, zero cost).
+    let _stopChain = false;
     for (const _editModel of EDIT_MODELS) {
-      const form = new globalThis.FormData();
-      form.append("model", _editModel);
-      form.append("prompt", edit_prompt);
-      form.append("image", new Blob([imgBuf], { type: mimeType }), `image.${ext}`);
-      form.append("n", "1");
-      // input_fidelity=high preserves the input subject (default
-      // "low" redraws the subject — caused official-character drift).
-      form.append("input_fidelity", input_fidelity || "high");
-      if (size) form.append("size", size);
+      let _sendFidelity = true;
+      for (let _attempt = 0; _attempt < 2 && !_stopChain; _attempt++) {
+        const form = new globalThis.FormData();
+        form.append("model", _editModel);
+        form.append("prompt", edit_prompt);
+        form.append("image", new Blob([imgBuf], { type: mimeType }), `image.${ext}`);
+        form.append("n", "1");
+        // input_fidelity=high preserves the input subject (default
+        // "low" redraws the subject — caused official-character drift).
+        if (_sendFidelity) form.append("input_fidelity", input_fidelity || "high");
+        if (size) form.append("size", size);
 
-      const resp = await fetch("https://api.openai.com/v1/images/edits", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${entry.key}` },
-        body: form,
-        // image edits take 45-180s (Boss E2E: 47.5s OK). No
-        // timeout previously — could hang forever on stalls.
-        signal: AbortSignal.timeout(600000),
-      });
+        const resp = await fetch("https://api.openai.com/v1/images/edits", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${entry.key}` },
+          body: form,
+          // image edits take 45-180s (Boss E2E: 47.5s OK). No
+          // timeout previously — could hang forever on stalls.
+          signal: AbortSignal.timeout(600000),
+        });
 
-      if (resp.ok) {
-        _editResp = resp;
-        _editDone = true;
-        break;
+        if (resp.ok) {
+          _editResp = resp;
+          _editDone = true;
+          break;
+        }
+        // Model-retired -> try next model in chain;
+        // auth/quota/rate-limit -> break to next KEY in keyChain.
+        const _errText = await resp.text().catch(() => "");
+        try {
+          _editLastError = JSON.parse(_errText).error?.message || _errText;
+        } catch (_e) {
+          _editLastError =
+            _errText; /* expected: non-JSON error body — raw-text fallback, surfaced in logger.warn below */
+        }
+        logger.warn(`[ImgEdit] ${_editModel} failed (${resp.status}): ${String(_editLastError).slice(0, 200)}`);
+        // Unsupported-parameter error is NOT fatal: drop the param and retry
+        // the same model once.
+        const _fidelityUnsupported =
+          _sendFidelity &&
+          /input_fidelity/i.test(_editLastError || "") &&
+          /not support|unsupported/i.test(_editLastError || "");
+        if (_fidelityUnsupported) {
+          _sendFidelity = false;
+          continue;
+        }
+        const _isModelGone = /does not exist|invalid model|model_not_found|decommissioned/i.test(_editLastError || "");
+        if (!_isModelGone) {
+          _stopChain = true;
+          break;
+        }
+        break; // model gone -> break inner loop, try next model in chain
       }
-      // Model-retired -> try next model in chain;
-      // auth/quota/rate-limit -> break to next KEY in keyChain.
-      const _errText = await resp.text().catch(() => "");
-      try {
-        _editLastError = JSON.parse(_errText).error?.message || _errText;
-      } catch (_e) {
-        _editLastError =
-          _errText; /* expected: non-JSON error body — raw-text fallback, surfaced in logger.warn below */
-      }
-      const _isModelGone = /does not exist|invalid model|model_not_found|decommissioned/i.test(_editLastError || "");
-      logger.warn(`[ImgEdit] ${_editModel} failed (${resp.status}): ${String(_editLastError).slice(0, 200)}`);
-      if (!_isModelGone) break;
+      if (_editDone || _stopChain) break;
     }
     return { done: _editDone, resp: _editResp, lastError: _editLastError };
   };

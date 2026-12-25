@@ -213,7 +213,7 @@ async function _conditionAudio(ffmpeg, inputPath, wavPath) {
     "-i",
     inputPath,
     "-af",
-    "highpass=f=80,afftdn=nf=-25",
+    "highpass=f=80,afftdn=nf=-25,loudnorm=I=-16:TP=-1.5:LRA=11",
     "-ar",
     "16000",
     "-ac",

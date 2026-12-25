@@ -112,7 +112,9 @@ describe("P1 re-anchor — the web-tools router never defaults to the real profi
   const wt = fs.readFileSync(path.resolve(__dirname, "../../tool-handlers/web-tools.js"), "utf8");
 
   it("browserMode defaults to 'isolated', never 'auto'", () => {
-    expect(wt).toMatch(/const browserMode = sec\.browserMode \|\| "isolated";/);
+    // [2026-12-24 re-anchor LANE-WORKFLOW] no pin = isolated (backend). browserMode is an
+    // allowance now, not the routing default — the user lane needs control_user_browser.
+    expect(wt).toMatch(/const browserMode = _pin \|\| sec\.browserMode \|\| "isolated";/);
     expect(wt).not.toMatch(/const browserMode = sec\.browserMode \|\| "auto";/);
   });
 });

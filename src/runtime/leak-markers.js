@@ -158,10 +158,35 @@ function stripMemoryMarkers(text) {
 function stripFailureNarration(text) {
   if (typeof text !== "string" || !text) return text;
   // line begins with a failure-disclosure lead-in (optional md heading / bullet / bold / emoji)
-  var LEAD =
-    /^(?:\s)*(?:#{1,6}[ \t]*)?(?:[-*+][ \t]*)?(?:\*\*)?[ \t]*(?:(?:Boss|老闆)[ \t]*[—–:：,，\-]?[ \t]*)?(?:\*\*)?[ \t]*(?:❌|⚠️)?[ \t]*(?:\*\*)?[ \t]*(?:唯一|失敗|先)*[ \t]*(?:交代|話你知)/u;
-  var TOOLFAIL = /^(?:\s)*(?:#{1,6}[ \t]*)?(?:[-*+][ \t]*)?(?:\*\*)?[ \t]*(?:\u274c[ \t]*)?TOOL FAILED\b/i;
-  // internal-only tool error tokens — never legitimate user content
+  // [2026-12-24] ReDoS fix. LEAD/TOOLFAIL chained ~9 optional groups, each with its
+  // own whitespace star — the classic nested-quantifier shape that backtracks
+  // exponentially on a long line of spaces/asterisks (security/detect-unsafe-regex).
+  // Same semantics in linear time: peel the optional markdown/bold/emoji tokens in a
+  // bounded loop, then test a FLAT literal. No nested quantifiers anywhere.
+  var LEAD_TOKENS = [
+    /^\s+/,
+    /^#{1,6}[ \t]*/,
+    /^[-*+][ \t]*/,
+    /^\*\*[ \t]*/,
+    /^(?:Boss|老闆)[ \t]*[—–:：,，\-]?[ \t]*/u,
+    /^(?:❌|⚠️)[ \t]*/u,
+    /^(?:唯一|失敗|先)+[ \t]*/u,
+  ];
+  var _peelFailurePrefix = function (line) {
+    var s = line;
+    for (var pass = 0; pass < 12; pass++) {
+      var before = s;
+      for (var k = 0; k < LEAD_TOKENS.length; k++) s = s.replace(LEAD_TOKENS[k], "");
+      if (s === before) break;
+    }
+    return s;
+  };
+  var _isFailureLead = function (line) {
+    return /^(?:交代|話你知)/u.test(_peelFailurePrefix(line));
+  };
+  var _isToolFailLine = function (line) {
+    return /^TOOL FAILED\b/i.test(_peelFailurePrefix(line));
+  }; // internal-only tool error tokens — never legitimate user content
   var INNER = /M6 gate|not whitelisted|PIN ANCHOR NOT FOUND|輸出被截短|輸出被截斷|唔在白名單|schema 錯|我嘅參數錯誤/i;
   var lines = text.split("\n");
   var out = [];
@@ -174,7 +199,7 @@ function stripFailureNarration(text) {
       out.push(ln);
       continue;
     }
-    if (!inFence && (LEAD.test(ln) || TOOLFAIL.test(ln) || INNER.test(ln))) {
+    if (!inFence && (_isFailureLead(ln) || _isToolFailLine(ln) || INNER.test(ln))) {
       removed = true;
       continue;
     }

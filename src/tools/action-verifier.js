@@ -327,9 +327,20 @@ class ActionVerifier {
     const h2 = dHash(afterBuf, width);
     const dist = hamming(h1, h2);
     this._lastDHash = { before: h1.toString(16), after: h2.toString(16), hamming: dist, bits: 64 };
+    // NOTE: dHash is a gradient/edge hash — two uniform images of different
+    // brightness (e.g. solid black vs solid white) both hash to all-zero bits,
+    // so a zero hamming distance does NOT prove the images are unchanged.
+    // Confirm with a mean-luminance check before short-circuiting the pixel loop.
     if (dist === 0) {
-      // Structurally identical — treat as unchanged without the pixel loop
-      return 0;
+      let sumAbsDiff = 0;
+      for (let i = 0; i < beforeBuf.length; i++) {
+        sumAbsDiff += Math.abs(beforeBuf[i] - afterBuf[i]);
+      }
+      const meanAbsDiff = sumAbsDiff / beforeBuf.length;
+      if (meanAbsDiff <= 15) {
+        // Truly identical (or anti-aliasing noise only) — treat as unchanged
+        return 0;
+      }
     }
 
     // Pixel-by-pixel diff with threshold (ignore minor anti-aliasing)

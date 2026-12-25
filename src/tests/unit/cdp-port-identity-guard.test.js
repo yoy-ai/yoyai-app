@@ -72,7 +72,16 @@ describe("CDP port identity guard", () => {
     // [re-anchor 2026-12-19, #5224] the claim now also records WHICH instance it
     // attached to (attached: inst); the `if (id.ok)` gate is unchanged.
     expect(src).toContain("if (id.ok) {");
-    expect(src).toContain("return { ok: true, port: CDP_PORT, alreadyRunning: true, attached: inst };");
+    // [2026-12-22] the claim now also carries the page-target count — a Chromium
+    // with 0 pages is NOT a drivable browser, so the usability gate is pinned too.
+    // [2026-12-22] prettier wraps the return onto 7 lines and adds a trailing
+    // comma — match the CODE via regex so the contract stays pinned without
+    // pinning the formatter's output.
+    expect(src).toMatch(
+      /return \{\s*ok: true,\s*port: CDP_PORT,\s*alreadyRunning: true,\s*attached: inst,\s*pages: pages\.count,?\s*\}/,
+    );
+    expect(src).toContain("probePageTargets");
+    expect(src).toContain("0 page targets");
   });
 
   it("port held by a real Chromium DevTools endpoint → ok:true", async () => {

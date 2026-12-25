@@ -20,6 +20,8 @@
 // Text passthrough: this module owns the message TEXT only; the caller owns the
 // {messages:[...]} wrapper. Keeps the moved code shape byte-identical (the only
 // token that differs from the original is the callee name _tailNudge->_nudgeText).
+const { toolCallArgs } = require("./stuck-loop-detector");
+
 const _nudgeText = (text) => text;
 
 function detectTrueRepeatNudge(steps, stepNumber) {
@@ -39,7 +41,7 @@ function detectTrueRepeatNudge(steps, stepNumber) {
   if (stepNumber > 8) {
     const _fpRecent = steps.slice(-8).flatMap((s) =>
       (s.toolCalls || []).map((tc) => {
-        const _inp = tc.input ?? tc.args ?? {};
+        const _inp = toolCallArgs(tc) ?? {};
         let _brief = "";
         try {
           _brief = JSON.stringify(_inp).slice(0, 160);
@@ -47,7 +49,9 @@ function detectTrueRepeatNudge(steps, stepNumber) {
           _laneBFingerprintSerializeFailures += 1;
           if (!_laneBWarnedFingerprintSerialize) {
             _laneBWarnedFingerprintSerialize = true;
-            console.warn("[laneB] detectTrueRepeatNudge: tool input not serializable — fingerprint brief empty (repeat detection may over-match)");
+            console.warn(
+              "[laneB] detectTrueRepeatNudge: tool input not serializable — fingerprint brief empty (repeat detection may over-match)",
+            );
           }
           _brief = "";
         }
@@ -102,7 +106,6 @@ function detectReadOnlyStagnationNudge(steps, stepNumber) {
   return null;
 }
 
-
 // ── BLIND-RETRY guard v2 (2026-10-25, rescued from archive 8e821e8de) ──
 // Measured: 19 of 46 steps (41%) wasted on OSWorld multi_apps 778efd0a
 // repeating the same click/type with zero state change. The true-repeat guard
@@ -147,7 +150,7 @@ function detectBlindRetryNudge(steps, stepNumber) {
   };
   const _windowAtoms = steps
     .slice(-6)
-    .flatMap((st) => (st.toolCalls || []).flatMap((tc) => _atomsOf(tc.input ?? tc.args ?? {})));
+    .flatMap((st) => (st.toolCalls || []).flatMap((tc) => _atomsOf(toolCallArgs(tc) ?? {})));
   if (_windowAtoms.length >= 3) {
     const _counts = new Map();
     for (const a of _windowAtoms) _counts.set(a, (_counts.get(a) || 0) + 1);
@@ -183,5 +186,12 @@ function detectBlindRetryNudge(steps, stepNumber) {
 
 let _laneBFingerprintSerializeFailures = 0;
 let _laneBWarnedFingerprintSerialize = false;
-module.exports = { detectTrueRepeatNudge, detectReadOnlyStagnationNudge, detectBlindRetryNudge, __laneBNudgeStats: () => ({ fingerprintSerializeFailures: _laneBFingerprintSerializeFailures, warnedFingerprintSerialize: _laneBWarnedFingerprintSerialize }) };
-
+module.exports = {
+  detectTrueRepeatNudge,
+  detectReadOnlyStagnationNudge,
+  detectBlindRetryNudge,
+  __laneBNudgeStats: () => ({
+    fingerprintSerializeFailures: _laneBFingerprintSerializeFailures,
+    warnedFingerprintSerialize: _laneBWarnedFingerprintSerialize,
+  }),
+};

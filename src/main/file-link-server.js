@@ -12,7 +12,7 @@
  *     → restart rotates the token, all old links die (QA requirement)
  *   - Root confinement: only files under the workspace root may be served
  *   - Path traversal ("..") rejected at both URL and resolved-path level
- *   - Binds 0.0.0.0 so same-WiFi phones can reach it; token is the gate
+ *   - Binds 127.0.0.1 by default; LAN (0.0.0.0) is opt-in via allowLan
  *   - No directory listing, no write operations, GET only
  *   - Content-Type set by extension; range requests NOT supported (simple,
  *     correct files; video seeking can be added later if ever needed)
@@ -32,11 +32,23 @@ const { makeWarnOnce } = require("../tools/warn-once-owner");
 
 /** Map common extensions → MIME (browser rendering quality depends on this). */
 const MIME = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
-  webp: "image/webp", svg: "image/svg+xml", bmp: "image/bmp", ico: "image/x-icon",
-  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4",
-  flac: "audio/flac", aac: "audio/aac",
-  mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  bmp: "image/bmp",
+  ico: "image/x-icon",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  flac: "audio/flac",
+  aac: "audio/aac",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
   pdf: "application/pdf",
   html: "text/html; charset=utf-8",
   txt: "text/plain; charset=utf-8",
@@ -60,7 +72,12 @@ const DEFAULT_MIME = "application/octet-stream";
 // Counters are module-scope on purpose: a per-instance counter resets on
 // restart() and would either spam every start or never warn at all.
 const _linkFailures = {
-  lanIp: 0, deadClose: 0, socketDestroy: 0, forceClose: 0, readStream: 0, response: 0,
+  lanIp: 0,
+  deadClose: 0,
+  socketDestroy: 0,
+  forceClose: 0,
+  readStream: 0,
+  response: 0,
 };
 // Shared owner; old name kept so sinks call the closure DIRECTLY (a wrapper = SILENT).
 const _warnOnce = makeWarnOnce("FileLink");
@@ -80,20 +97,28 @@ class FileLinkServer {
   constructor(opts = {}) {
     this.root = path.resolve(opts.root || path.join(os.homedir(), "YOY"));
     this.token = crypto.randomBytes(24).toString("hex"); // 48 hex — rotates every start
-    this.port = 0;              // 0 = ephemeral, assigned on listen
-    this.host = null;           // LAN IP resolved after listen
+    this._tokenIssuedAt = Date.now();
+    // Token TTL: a leaked link dies on its own instead of living until quit.
+    this.tokenTtlMs = Number.isFinite(opts.tokenTtlMs) ? opts.tokenTtlMs : 12 * 60 * 60 * 1000;
+    // Bind loopback by default. Reaching the LAN (phones on the same WiFi) is an
+    // explicit opt-in — 0.0.0.0 turns every file under the root reachable by
+    // anyone on the network who can guess or steal the one shared token.
+    this.allowLan = opts.allowLan === true;
+    this.bindHost = opts.bindHost || (this.allowLan ? "0.0.0.0" : "127.0.0.1");
+    this.port = 0; // 0 = ephemeral, assigned on listen
+    this.host = null; // LAN IP resolved after listen
     this.server = null;
-    this._log = typeof opts.log === "function" ? opts.log : (() => {});
+    this._log = typeof opts.log === "function" ? opts.log : () => {};
     this._sessions = new Map(); // req socket → true (for force-destroy on stop)
     // ── Lifecycle guards (settle-once / install-once) ──────────────────────
     // http.Server is a long-lived handle: a second start() must NOT create a
     // second server (the previous one would stay listening forever with no
     // way to close it — observed: EADDRINUSE on #2 orphaned #1, and stop()
     // then operated on the dead replacement, so the port never closed).
-    this._startPromise = null;  // in-flight start
-    this._startInfo = null;     // resolved { port, host, token } — idempotent start
-    this._stopPromise = null;   // in-flight / settled stop (settle-once)
-    this._stopTimer = null;     // 300ms safety-net handle (must be cleared)
+    this._startPromise = null; // in-flight start
+    this._startInfo = null; // resolved { port, host, token } — idempotent start
+    this._stopPromise = null; // in-flight / settled stop (settle-once)
+    this._stopTimer = null; // 300ms safety-net handle (must be cleared)
   }
 
   /** Start listening. Resolves { port, host, token } when ready. */
@@ -136,10 +161,10 @@ class FileLinkServer {
           }
           reject(e);
         });
-        // 0.0.0.0 so phones on the same WiFi can fetch; token is the auth.
-        this.server.listen(this.port || 0, "0.0.0.0", () => {
+        // Loopback by default; 0.0.0.0 only when allowLan was explicitly set.
+        this.server.listen(this.port || 0, this.bindHost, () => {
           this.port = this.server.address().port;
-          this.host = this._lanIp();
+          this.host = this.allowLan ? this._lanIp() : "127.0.0.1";
           this._log(`[FileLink] listening on ${this.host}:${this.port} (root: ${this.root})`);
           this._startInfo = { port: this.port, host: this.host, token: this.token };
           resolve(this._startInfo);
@@ -171,14 +196,19 @@ class FileLinkServer {
         settled = true;
         // Clear the safety-net timer: leaving it alive keeps the event loop
         // busy for 300ms after a clean close on every stop()/restart().
-        if (this._stopTimer) { clearTimeout(this._stopTimer); this._stopTimer = null; }
-        this._sessions.clear();      // drop socket refs of the closed server
+        if (this._stopTimer) {
+          clearTimeout(this._stopTimer);
+          this._stopTimer = null;
+        }
+        this._sessions.clear(); // drop socket refs of the closed server
         if (this.server === server) this.server = null;
         resolve();
       };
       try {
         for (const s of this._sessions.keys()) {
-          try { s.destroy(); } catch (e2) {
+          try {
+            s.destroy();
+          } catch (e2) {
             // Socket already gone is normal; anything else means stop() left a
             // live socket that can hold the port past quit.
             _linkFailures.socketDestroy += 1;
@@ -224,9 +254,7 @@ class FileLinkServer {
   _toRelative(filePath) {
     if (!filePath || typeof filePath !== "string") return null;
     if (filePath.includes("..")) return null;
-    const abs = path.isAbsolute(filePath)
-      ? path.resolve(filePath)
-      : path.resolve(this.root, filePath);
+    const abs = path.isAbsolute(filePath) ? path.resolve(filePath) : path.resolve(this.root, filePath);
     const rel = path.relative(this.root, abs);
     if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
     return rel.split(path.sep).join("/");
@@ -251,7 +279,7 @@ class FileLinkServer {
     // /f/<token>/<path...>
     const m = url.pathname.match(/^\/f\/([0-9a-f]{48})\/(.+)$/);
     if (!m) return send(404, "Not Found");
-    if (m[1] !== this.token) return send(403, "Forbidden");
+    if (!this._tokenOk(m[1])) return send(403, "Forbidden");
 
     let rel;
     try {
@@ -300,7 +328,9 @@ class FileLinkServer {
     stream.on("error", (err) => {
       _linkFailures.readStream += 1;
       _warnOnce("readStream", `readStream: read failed for ${rel} (${_errCode(err)})`);
-      try { res.destroy(); } catch (e2) {
+      try {
+        res.destroy();
+      } catch (e2) {
         _linkFailures.socketDestroy += 1;
         _warnOnce("socketDestroy", `socketDestroy: res.destroy() after read error failed (${_errCode(e2)})`);
       }
@@ -311,7 +341,9 @@ class FileLinkServer {
     res.on("error", (err) => {
       _linkFailures.response += 1;
       _warnOnce("response", `response: response stream error for ${rel} (${_errCode(err)})`);
-      try { stream.destroy(); } catch (e2) {
+      try {
+        stream.destroy();
+      } catch (e2) {
         _linkFailures.socketDestroy += 1;
         _warnOnce("socketDestroy", `socketDestroy: stream.destroy() after response error failed (${_errCode(e2)})`);
       }
@@ -319,8 +351,35 @@ class FileLinkServer {
     stream.pipe(res);
   }
 
+  /** Constant-time token check + TTL expiry (a leaked link dies on its own). */
+  _tokenOk(candidate) {
+    if (typeof candidate !== "string" || candidate.length !== this.token.length) return false;
+    let a;
+    let b;
+    try {
+      a = Buffer.from(candidate, "hex");
+      b = Buffer.from(this.token, "hex");
+    } catch (_e) {
+      return false;
+    }
+    if (a.length === 0 || a.length !== b.length) return false;
+    if (!crypto.timingSafeEqual(a, b)) return false;
+    if (this.tokenTtlMs > 0 && Date.now() - this._tokenIssuedAt > this.tokenTtlMs) {
+      this._rotateToken();
+      return false;
+    }
+    return true;
+  }
+
+  /** Rotate the token in place; every previously issued link dies. */
+  _rotateToken() {
+    this.token = crypto.randomBytes(24).toString("hex");
+    this._tokenIssuedAt = Date.now();
+    if (this._startInfo) this._startInfo.token = this.token;
+  }
+
   _isRootItself(rel) {
-    return rel === "" ;
+    return rel === "";
   }
 
   _lanIp() {

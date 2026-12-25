@@ -14,7 +14,11 @@ const path = require("path");
 const os = require("os");
 
 function loadHqConfig(envValue) {
-  if (!envValue) return null;
+  if (!envValue) {
+    // [2026-12-24 HEADLESS LANE] standard product is never headless — clear any inherited env.
+    require("../runtime/headless-mode").setHeadlessFromConfig(null);
+    return null;
+  }
   let raw;
   try {
     raw = fs.readFileSync(envValue, "utf8");
@@ -43,6 +47,10 @@ function loadHqConfig(envValue) {
   if (typeof cfg.dataRoot === "string" && cfg.dataRoot.startsWith("~")) {
     cfg.dataRoot = path.join(os.homedir(), cfg.dataRoot.slice(1));
   }
+  // [2026-12-24 HEADLESS LANE] one boot contract: headless:true → YOY_HEADLESS=1.
+  // Done here (not in main.js) so the flag is live for every consumer of the config
+  // and main.js keeps its size ratchet.
+  require("../runtime/headless-mode").setHeadlessFromConfig(cfg);
   return cfg;
 }
 

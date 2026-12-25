@@ -60,6 +60,8 @@ const modalGuard = reqFirst("win-modal-guard.js");
 const { classifyAction } = reqFirst("consent-guard.js");
 // φ7 — mac 鏡像防護 + 單一事實源白名單（modal 防護前置 skip 共用同一條 RE）
 const macGuard = reqFirst("mac-modal-guard.js");
+// G16 — OAuth popup steward: the HITL contract for credential popups (ADOPT->NOTIFY->WATCH->RESUME).
+const oauthSteward = reqFirst("oauth-popup-steward.js");
 const { FUNCTIONAL_TITLE_RE } = require("./functional-titles.js");
 
 const VERSION = "phi7";
@@ -343,6 +345,47 @@ async function sweep(opts = {}) {
     }
   } catch (e) {
     errors.push(`desktop lane: ${String((e && e.message) || e)}`);
+  }
+
+  // OAuth lane — G16 steward wiring (ADOPT -> NOTIFY -> WATCH -> RESUME).
+  // classify() already marks kind=oauth/credential_window as hitl, but before this
+  // wiring NOTHING executed the hitl contract: the credential popup stayed open,
+  // the parent tab was polled forever, and the flow silently stalled. The steward
+  // owns the contract: adopt() records the popup + parent tab and NOTIFIES (human
+  // must log in); pollAdoptions() watches for completion and RE-PINS the parent tab.
+  // Invariants: never auto-fill, never auto-close, never log credential content (L5).
+  try {
+    const session = opts.browserSession;
+    if (oauthSteward && session && session.Target && typeof session.Target.getTargets === "function") {
+      let targetInfos = [];
+      try {
+        ({ targetInfos } = await session.Target.getTargets());
+      } catch (e) {
+        errors.push(`oauth lane: getTargets ${String((e && e.message) || e)}`);
+      }
+      for (const ti of targetInfos || []) {
+        if (!ti || ti.type !== "page") continue;
+        const url = String(ti.url || "");
+        if (!oauthSteward.isCredentialUrl(url)) continue;
+        if (oauthSteward.getAdoption(ti.targetId)) continue;
+        const cls = classify({ kind: "oauth", title: String(ti.title || "") });
+        oauthSteward.adopt(ti, { parentTargetId: opts.parentTargetId || null });
+        findings.push({
+          lane: "oauth",
+          kind: "oauth_popup",
+          targetId: ti.targetId,
+          adopted: true,
+          ...cls,
+          verified: null,
+        });
+      }
+      const poll = await oauthSteward.pollAdoptions(session);
+      if (poll && poll.checked > 0) {
+        findings.push({ lane: "oauth", kind: "oauth_poll", ...poll });
+      }
+    }
+  } catch (e) {
+    errors.push(`oauth lane: ${String((e && e.message) || e)}`);
   }
 
   report.durationMs = Date.now() - t0;

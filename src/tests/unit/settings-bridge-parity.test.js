@@ -1,3 +1,8 @@
+// [guard-drift re-anchor 2026-12-22 — PR #5417] src/ipc/email-handlers.js touched (invalidateSafe() call added after calendar-set-ics-url — one added line; no assertion target in this file moved; suite re-run green).
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/ipc/email-handlers.js + src/preload.js touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
+// [re-anchor 2026-12-20 — Hugo, email digest persist] src/ipc/email-handlers.js touched (persistDigest hand-off line only — no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
+// guard-drift re-anchor 2026-12-19 (digest calendar hand-off): src/ipc/email-handlers.js touched (calendarIntelligence ctx key only — one added hand-off line, no assertion target changed); guard re-run locally and still green — assertions unchanged.
 // guard-drift re-anchor 2026-12-16 (pro-reserve, PR #5193): pinned source touched by the sub-agent removal; guard re-run locally and still green — assertions unchanged.
 // [re-anchor 2026-12-09 — Hugo, email IMAP credential bridge] src/ipc/email-handlers.js touched (loadImapCredentials ctx key only — one added hand-off line, no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
 /**
@@ -187,8 +192,8 @@ function callSites() {
  * relay no longer emits one). Owner: relay/autoloop renderer cleanup.
  */
 const KNOWN_DANGLING = {
-  autoloopAbort: "4324 — only caller is the dead autoloop card (no progress event can be emitted)",
-  onAutoLoopProgress: "4324 — relay no longer emits autoloop-progress; the listener registers nothing",
+  // [re-anchor 2026-12-20] autoloopAbort + onAutoLoopProgress call sites were deleted
+  // with the dead autoloop rich-card family — both entries removed (no rotten exemption).
 };
 
 describe("Settings bridge parity — window.YOY calls vs the real preload bridge", () => {
@@ -310,3 +315,16 @@ describe("Settings bridge parity — window.YOY calls vs the real preload bridge
 
 // [guard-drift re-anchor 2026-12-19] pinned source touched by the mcp toggle/enable fix;
 // no byte/geometry assertion in this file moved — verified by running the suite.
+
+// [guard-drift re-anchor 2026-12-19b] connect-tail.js gained the proactive email check
+// schedule save (custom `times` list) — pin the new behaviour in the source this guard reads.
+describe("connect-tail digest schedule save [2026-12-19]", () => {
+  it("reads the custom times field and sends it with the digest settings", () => {
+    const tail = fs.readFileSync(path.join(RENDERER, "js/connect-tail.js"), "utf8");
+    expect(tail).toContain('document.getElementById("digest-times")');
+    expect(tail).toContain("payload.times = rawTimes");
+  });
+});
+
+// [guard-drift re-anchor 2026-12-20] src/ipc/email-handlers.js touched by the Google-connectors honest-path fix;
+// assertions unchanged — re-verified green by running the suite.

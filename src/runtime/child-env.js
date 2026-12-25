@@ -113,6 +113,24 @@ function augmentedPATH(currentPath, platform, homedir) {
  * Full child-process environment with augmented PATH.
  * Cached per platform — env objects are read-only for spawn, safe to reuse.
  */
+// [ROOT-CAUSE 2026-12-23] Non-interactive guarantees for EVERY child shell.
+// Before this, a pager (`git log`), or an interactive prompt (`git push`, `npm`,
+// `ssh`, `read`, `python -c input()`) blocked the pipe until the 120s shell
+// timeout fired. Measured: 53 timeouts in 3 days = 106 idle minutes across two
+// agents, and every agent hit it again because nothing blocked the SOURCE.
+// Set ONCE here — this is the single env every shell_exec spawn goes through
+// (shell-exec-engine-family.js passes env: getChildEnv()) — instead of patching
+// each caller after the fact.
+const NON_INTERACTIVE_ENV = Object.freeze({
+  GIT_PAGER: "cat",
+  GH_PAGER: "cat",
+  PAGER: "cat",
+  GIT_TERMINAL_PROMPT: "0",
+  CI: "1",
+  DEBIAN_FRONTEND: "noninteractive",
+  NO_COLOR: "1",
+});
+
 function getChildEnv(platform) {
   const p = platform || process.platform;
   const agent = resolveAgentName();
@@ -120,12 +138,12 @@ function getChildEnv(platform) {
   const identity = agentGitIdentity(agent);
   if (p === "win32") {
     if (_CACHE.has(key)) return _CACHE.get(key);
-    const env = { ...process.env, ...identity };
+    const env = { ...process.env, ...identity, ...NON_INTERACTIVE_ENV };
     _CACHE.set(key, env);
     return env;
   }
   if (_CACHE.has(key)) return _CACHE.get(key);
-  const env = { ...process.env, ...identity, PATH: augmentedPATH(process.env.PATH, p) };
+  const env = { ...process.env, ...identity, PATH: augmentedPATH(process.env.PATH, p), ...NON_INTERACTIVE_ENV };
   _CACHE.set(key, env);
   return env;
 }
@@ -348,7 +366,10 @@ function _guardErrorEnvelope(err, _cause, _fix) {
       "\n`line N` numbers the lines of the command you sent (1-based); `<copy of your command>` is the guard's " +
       "temporary byte-identical copy of it, already deleted — there is nothing to read at that path.\n" +
       _cause +
-      _fix,
+      _fix +
+      "\nNEXT STEP: do NOT re-send the same command — it will be refused again for the same byte offset. " +
+      "Fix the offset named above, or (for anything past a couple of lines) write the script with " +
+      "save_file and run `bash /abs/path/script.sh` — a file is not re-parsed as an inline payload.",
   };
 }
 

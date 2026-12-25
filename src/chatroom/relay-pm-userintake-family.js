@@ -34,11 +34,74 @@ function _releaseIntake(raw) {
   const prev = _intakeSeen.get(t);
   if (prev) prev.inFlight = false;
 }
+// ECMAScript \s, as single code points, so the normalisers below never need a regex.
+function _isWs(c) {
+  return (
+    c === 32 ||
+    (c >= 9 && c <= 13) ||
+    c === 0xa0 ||
+    c === 0xfeff ||
+    c === 0x2028 ||
+    c === 0x2029 ||
+    (c >= 0x2000 && c <= 0x200a) ||
+    c === 0x205f ||
+    c === 0x3000
+  );
+}
+// Leading ⟨ts⟩ stamp(s). One left-to-right pass; stops at the first character that is not
+// part of a complete stamp (an unclosed ⟨ ends the chain there, like the regex did).
+function _stripLeadingTimestampStamps(t) {
+  const n = t.length;
+  let i = 0;
+  while (i < n && t.charCodeAt(i) === 0x27e8) {
+    const close = t.indexOf("\u27e9", i + 1);
+    if (close < 0) return i === 0 ? t : t.slice(i);
+    let j = close + 1;
+    while (j < n && _isWs(t.charCodeAt(j))) j++;
+    i = j;
+  }
+  return i === 0 ? t : t.slice(i);
+}
+// Trailing ⟦ref: …⟧ chain(s), anchored at end of string. Earliest start wins, exactly as the
+// regex did: walk back over whole chains, then take the opening ⟦ with no ⟧ between it and the
+// closing ⟧ of that chain.
+function _stripTrailingRefChains(t) {
+  const n = t.length;
+  let k = n;
+  while (k > 0 && _isWs(t.charCodeAt(k - 1))) k--;
+  let changed = false;
+  while (k > 0 && t.charCodeAt(k - 1) === 0x27e7) {
+    let open = -1;
+    for (let i = k - 2; i >= 0; i--) {
+      const c = t.charCodeAt(i);
+      if (c === 0x27e7) break;
+      if (c === 0x27e6) open = i;
+    }
+    if (open < 0) return t;
+    let m = open;
+    while (m > 0 && _isWs(t.charCodeAt(m - 1))) m--;
+    k = m;
+    changed = true;
+  }
+  return changed ? t.slice(0, k) : t;
+}
+// Trailing "(Telegram)" badge plus the whitespace either side of it. The badge must be the
+// last non-whitespace text of the message, exactly as the regex required.
+function _stripTrailingTelegramBadge(t) {
+  const badge = "(Telegram)";
+  const n = t.length;
+  let k = n;
+  while (k > 0 && _isWs(t.charCodeAt(k - 1))) k--;
+  if (k < badge.length || t.slice(k - badge.length, k) !== badge) return t;
+  let m = k - badge.length;
+  while (m > 0 && _isWs(t.charCodeAt(m - 1))) m--;
+  return t.slice(0, m);
+}
 function _normalizeIntakeText(raw) {
   let t = typeof raw === "string" ? raw : "";
-  t = t.replace(/^(?:\u27e8[^\u27e9]*\u27e9\s*)+/, ""); // leading ⟨ts⟩ stamp(s)
-  t = t.replace(/(?:\s*\u27e6[^\u27e7]*\u27e7)+\s*$/, ""); // trailing ⟦ref: …⟧ chain(s)
-  t = t.replace(/\s*\(Telegram\)\s*$/, ""); // channel badge if inlined
+  t = _stripLeadingTimestampStamps(t); // leading ⟨ts⟩ stamp(s)
+  t = _stripTrailingRefChains(t); // trailing ⟦ref: …⟧ chain(s)
+  t = _stripTrailingTelegramBadge(t); // channel badge if inlined
   return t.trim();
 }
 function _peekRepeatIntake(raw, nowMs) {

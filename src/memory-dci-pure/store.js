@@ -9,7 +9,7 @@ const { WriteQueue } = require("./write-queue");
 const { Logger } = require("./logger");
 const { getPath } = require("../runtime/paths");
 const { writeJsonAtomic } = require("../runtime/util/atomic-write"); // single owner: temp name + rename + self-cleanup
-const { extractWords, keepWords } = require("../runtime/sdk/multilingual-tokenizer.js");
+const { extractWords, keepWords, dropStopWords } = require("../runtime/sdk/multilingual-tokenizer.js");
 const { AhoCorasick } = require("./aho-corasick"); // [T2-Q] bounded slow-lane scorer
 const { RECENCY_BOOST, methods: STORE_DATE_METHODS } = require("./store-date-helpers");
 const { DCIStoreSessions } = require("./store-sessions");
@@ -484,9 +484,7 @@ class DCIStore {
       const names = await fsp.readdir(this._corpusDir);
       return names.filter((f) => f.endsWith(".jsonl") || f.endsWith(".json"));
     } catch (e) {
-      this._log.warn(
-        `_nodeSearchAsync: corpus dir unreadable — search returns empty: ${(e && e.message) || e}`,
-      );
+      this._log.warn(`_nodeSearchAsync: corpus dir unreadable — search returns empty: ${(e && e.message) || e}`);
       return [];
     }
   }
@@ -609,8 +607,16 @@ class DCIStore {
 
     const { after: rangeAfter, before: rangeBefore } = this._resolveDateWindow(dateRange);
 
-    const terms = keepWords(extractWords(query.toLowerCase()), 2);
-    if (terms.length === 0) return [];
+    const rawTerms = keepWords(extractWords(query.toLowerCase()), 2);
+    if (rawTerms.length === 0) return [];
+    // [perf 2026-12-21] Function words match nearly every line (df ~= N so IDF ~= 0:
+    // +1 score of noise) while inflating the rg stream Node must parse — the stream
+    // that, under event-loop contention, blows the 10s rg deadline and falls back to
+    // the O(corpus) Node scan (live MEM:SLOW grep_at=14997ms). Measured on the
+    // GraceRoy corpus: 66.1 MB/41,664 lines -> 37.7 MB/14,419 lines, rg 512->155ms.
+    // Fallback: a query made only of stop words must still search for something.
+    const filteredTerms = dropStopWords(rawTerms);
+    const terms = filteredTerms.length > 0 ? filteredTerms : rawTerms;
 
     // [T2-Q 2026-11-15] Prompt-sized queries made the scoring fallback pay
     // terms.length x fullText.length per matched entry (440-term query:

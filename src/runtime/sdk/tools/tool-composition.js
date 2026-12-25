@@ -26,6 +26,7 @@ const {
 } = require("../tool-defs");
 const flowMetrics = require("../../../tools/flow-metrics");
 const { SAFE_MODE_TOOLS, TOOLS_CORE } = require("./tool-tables-agents");
+const { applyAwarenessDemotion } = require("./tool-awareness");
 const { TOOLS_TIER1, TOOLS_TIER2, automateBrowser } = require("./tool-tables-tier");
 const { _buildToolGroups } = require("./tool-groups");
 // Optional tool families: fail-open, but never SILENT (these were `catch (_) {}` — a
@@ -471,17 +472,18 @@ function _applyGranularLocks(base, sec) {
     base.firefox_control = firefoxControl;
     const bMode = sec.browserMode || "isolated";
     const wantsRealBrowser = bMode === "user" || bMode === "auto";
+    // [2026-12-24 DUAL-TRACK] The backend headless browser (automate_browser) is
+    // ALWAYS ON. It used to be deleted in "user"/"auto" mode, leaving the agent
+    // only the user's real Chrome — so a weather/news look-up grabbed the window
+    // the user was working in ("fighting over the browser", Boss 2026-12-24).
+    // Now BOTH lanes stay exposed; the LANE RULE in automate_browser's
+    // description decides: research/read → backend headless (invisible);
+    // authenticated work / explicit user request → the real browser.
     if (wantsRealBrowser) {
-      // Option 2: User's real browser via App Control
-      // Requires desktopAutomation + softwareControlApps (appControl)
-      delete base.automate_browser;
-      if (!sec.appControl) {
-        // Prerequisites not met — fallback to Option 1
-        delete base.control_user_browser;
-        base.automate_browser = automateBrowser;
-      }
+      // Real browser via App Control — only when its prerequisites are met.
+      // The backend lane stays available either way (never deleted here).
+      if (!sec.appControl) delete base.control_user_browser;
     } else {
-      // Option 1 (default): YOY Browser via Playwright
       delete base.control_user_browser;
     }
   }
@@ -672,6 +674,7 @@ function toolsForTier(tier = 1, securityPolicy = {}, devMode = false, userMessag
   _evictInvalidSchemas(base);
   _applyErrorCap(base); // single owner (was inline duplicate loop)
   _applyDciMemoryTools(base);
+  applyAwarenessDemotion(base); // Layer-1 awareness demotion (usage-data driven, rollback: YOY_TOOL_AWARENESS=0)
 
   // ── Intent-based filtering REMOVED (Boss directive May 2026) ────────
   // No regex, no intent classifier. TOOLS_CORE is the slim ~37-tool set.

@@ -30,10 +30,6 @@ describe("Module Loading Integration", () => {
     expect(() => require("../../email/email-intelligence")).not.toThrow();
   });
 
-  it("loads voice-learning without errors", () => {
-    expect(() => require("../../email/voice-learning")).not.toThrow();
-  });
-
   it("loads draft-engine without errors", () => {
     expect(() => require("../../email/draft-engine")).not.toThrow();
   });
@@ -46,10 +42,9 @@ describe("Module Loading Integration", () => {
     expect(() => require("../../calendar/calendar-intelligence")).not.toThrow();
   });
 
-  it("all 5 modules load together without conflicts", () => {
+  it("all 4 modules load together without conflicts", () => {
     expect(() => {
       require("../../email/email-intelligence");
-      require("../../email/voice-learning");
       require("../../email/draft-engine");
       require("../../email/approval-gateway");
       require("../../calendar/calendar-intelligence");
@@ -69,7 +64,6 @@ describe("Draft → Approve → Send Pipeline", () => {
 
     delete require.cache[require.resolve("../../email/draft-engine")];
     delete require.cache[require.resolve("../../email/approval-gateway")];
-    delete require.cache[require.resolve("../../email/voice-learning")];
 
     DraftEngine = require("../../email/draft-engine");
     ApprovalGateway = require("../../email/approval-gateway");
@@ -237,40 +231,6 @@ describe("Calendar Graceful Degradation", () => {
     expect(deleteResult).toBeDefined();
     expect(deleteResult).not.toBeInstanceOf(Error);
     expect(typeof deleteResult.success).toBe("boolean");
-  });
-});
-
-// ── Voice Learning → Draft Style ────────────────────────────────────────
-
-describe("Voice Learning → Draft Style Injection", () => {
-  let tmpDir, DraftEngine, VoiceLearning;
-
-  beforeEach(() => {
-    tmpDir = makeTempDir();
-    delete require.cache[require.resolve("../../email/draft-engine")];
-    delete require.cache[require.resolve("../../email/voice-learning")];
-    DraftEngine = require("../../email/draft-engine");
-    VoiceLearning = require("../../email/voice-learning");
-  });
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it("draft engine picks up voice profile from voice-learning", () => {
-    const profile = {
-      tone: { primary: "friendly", secondary: "professional" },
-      formality: { level: "semi-formal", score: 5 },
-      greetings: { preferred: ["Hey", "Hi there"] },
-      signoffs: { preferred: ["Cheers", "Best"] },
-    };
-    fs.writeFileSync(path.join(tmpDir, "voice-profile.json"), JSON.stringify(profile));
-
-    VoiceLearning.init({ dataDir: tmpDir, config: {} });
-    const stylePrompt = VoiceLearning.getStylePrompt();
-
-    expect(stylePrompt).toContain("friendly");
-    expect(stylePrompt).toContain("semi-formal");
   });
 });
 

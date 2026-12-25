@@ -53,7 +53,7 @@ try {
     lookupModelOracle: (args) => ipcRenderer.invoke("lookup-model-oracle", args),
 
     // Whitelisted invoke — only known channels allowed (no generic gateway)
-    invoke: (channel, args) => {
+    invoke: (channel, ...args) => {
       const _wl = [
         "check-whatsapp-status",
         "weixin-get-qr",
@@ -103,13 +103,23 @@ try {
         "list-support-agents",
         "tts:piper-speak",
         "integration-connect",
+        // email connect wizard calls these through YOY.invoke(); they were never
+        // whitelisted so every call rejected with "IPC blocked: <channel>"
+        // (Connect silently failed, Extensions-tab Remove did nothing).
+        "integration-disconnect",
+        "email-accounts-add",
+        "email-accounts-remove",
         "file-exists",
+        // [2026-12-24] 3D preview (rich-card-3d.js) needs raw model bytes
+        "read-file-b64",
         "account:updateProfile",
         "tts:enhanced-speak",
         "app:set-behaviour",
+        // [2026-12-24] main-chatroom interactive card button tap (ipc/card-tap-handlers.js)
+        "card-tap",
       ];
       if (!_wl.includes(channel)) return Promise.reject(new Error("IPC blocked: " + channel));
-      return ipcRenderer.invoke(channel, args);
+      return ipcRenderer.invoke(channel, ...args);
     },
 
     // Messages
@@ -307,6 +317,9 @@ try {
     openURL: (url) => ipcRenderer.invoke("open-url", url),
     readFolder: (path) => ipcRenderer.invoke("read-folder", path),
     readFile: (path) => ipcRenderer.invoke("read-file", path),
+    // [2026-12-24] binary-safe read (base64) — inline 3D previews need raw bytes;
+    // the utf8 readFile above corrupts binary STL/GLB.
+    readFileBase64: (path) => ipcRenderer.invoke("read-file-b64", path),
     writeFile: (path, content) => ipcRenderer.invoke("write-file", { path, content }),
     runCommand: (cmd) => ipcRenderer.invoke("run-command", { command: cmd }),
     getClipboard: (format) => ipcRenderer.invoke("clipboard-read", format), // security-gated: checkSecurity("inputControl"); format optional, main defaults to "text"
@@ -481,6 +494,9 @@ try {
     mcpRestartServer: (id) => ipcRenderer.invoke("mcp-restart-server", id),
     mcpToggleServer: (name) => ipcRenderer.invoke("mcp-toggle-server", name),
     mcpSetEnabled: (name, enabled) => ipcRenderer.invoke("mcp-set-enabled", name, enabled),
+    // Google Calendar — read-only secret iCal link (no OAuth path)
+    calendarSetIcsUrl: (url) => ipcRenderer.invoke("calendar-set-ics-url", url),
+    calendarGetIcsUrl: () => ipcRenderer.invoke("calendar-get-ics-url"),
     mcpTestServer: (name) => ipcRenderer.invoke("mcp-test-server", name),
     mcpServerStatus: (id) => ipcRenderer.invoke("mcp-server-status", id),
     mcpServerTools: (id) => ipcRenderer.invoke("mcp-server-tools", id),
@@ -543,20 +559,11 @@ try {
     // ── AI Email & Calendar Assistant ──────────────────────────
     aiGetSettings: () => ipcRenderer.invoke("ai:get-settings"),
     aiSaveSettings: (s) => ipcRenderer.invoke("ai:save-settings", s),
-    aiGetTrustLevel: () => ipcRenderer.invoke("ai:get-trust-level"),
-    aiSetTrustLevel: (lvl) => ipcRenderer.invoke("ai:set-trust-level", lvl),
-    aiStartVoiceLearning: () => ipcRenderer.invoke("ai:learn-voice", {}),
-    aiGetVoiceLearningStatus: () => ipcRenderer.invoke("ai:get-voice-profile"),
-    aiLearnVoice: (o) => ipcRenderer.invoke("ai:learn-voice", o),
-    aiGetVoiceProfile: () => ipcRenderer.invoke("ai:get-voice-profile"),
-    aiAddTrustedSender: (e, t) => ipcRenderer.invoke("ai:add-trusted-sender", { email: e, level: t }),
     // [WAVE 2] multi-account inbox
     emailAccountsList: (includeDisabled) => ipcRenderer.invoke("email-accounts-list", includeDisabled),
     emailAccountsAdd: (acct) => ipcRenderer.invoke("email-accounts-add", acct),
     emailAccountsRemove: (id) => ipcRenderer.invoke("email-accounts-remove", { id }),
     emailAccountsSetEnabled: (id, enabled) => ipcRenderer.invoke("email-accounts-set-enabled", { id, enabled }),
-    aiRemoveTrustedSender: (e) => ipcRenderer.invoke("ai:remove-trusted-sender", e),
-    aiGetTrustedSenders: () => ipcRenderer.invoke("ai:get-trusted-senders"),
     aiGetActivityLog: (n) => ipcRenderer.invoke("ai:get-activity-log", n),
     aiClearActivityLog: () => ipcRenderer.invoke("ai:get-activity-log", 0), // log with limit 0 = clear intent
     aiGetEmailSummary: (id) => ipcRenderer.invoke("ai:get-email-summary", id),
@@ -569,7 +576,6 @@ try {
     aiSubmitDraft: (id) => ipcRenderer.invoke("ai:submit-draft", id),
     aiApproveDraft: (id) => ipcRenderer.invoke("ai:approve-draft", id),
     aiRejectDraft: (id) => ipcRenderer.invoke("ai:reject-draft", id),
-    aiCancelAutoSend: (id) => ipcRenderer.invoke("ai:cancel-auto-send", id),
     aiGetQueuedDrafts: () => ipcRenderer.invoke("ai:get-queued-drafts"),
     aiGetDraftStatus: (id) => ipcRenderer.invoke("ai:get-draft", id),
     aiMeetingPrep: (id) => ipcRenderer.invoke("ai:get-meeting-prep", id),
@@ -601,7 +607,7 @@ try {
       resume: () => ipcRenderer.invoke("billing-resume"),
     },
 
-    // Real-time event channel: main → renderer for draft queued, email sent, auto-send countdown
+    // Real-time event channel: main → renderer for draft queued, email sent
     onAiAssistantEvent: (callback) => {
       const sub = (event, data) => callback(data);
       ipcRenderer.on("ai-assistant:event", sub);

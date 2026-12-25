@@ -16,6 +16,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const html = fs.readFileSync(path.join(__dirname, "..", "..", "renderer", "index.html"), "utf8");
 const wiz = fs.readFileSync(path.join(__dirname, "..", "..", "renderer", "js", "onboarding-wizard.js"), "utf8");
@@ -29,10 +30,32 @@ test("A: legacy lang-picker modal is fully removed from index.html", () => {
 });
 
 test("A2: wizard language pick persists through the real pipeline", () => {
-  assert.ok(
-    /setUiLanguage\(\s*_obwLang\s*,\s*\{[^}]*userPicked:\s*true/.test(wiz),
-    "obwApplyLangAndNext must persist via setUiLanguage(_obwLang, { userPicked: true })",
-  );
+  // Behaviour, not source text (P2): RUN the real obwApplyLangAndNext against the real
+  // _obwState and prove the pick is PERSISTED through window.setUiLanguage(..., userPicked).
+  const start = wiz.indexOf("function obwApplyLangAndNext");
+  assert.ok(start > -1, "obwApplyLangAndNext must exist");
+  const fnSrc = wiz.slice(start, wiz.indexOf("\n}\n", start) + 3);
+  const st = wiz.slice(wiz.indexOf("var _obwState = {"));
+  // [P2 Phase 3, 2026-12-23] the legacy window._obw* accessor IIFE — the "})();" terminator this
+  // slice used to cut at — is gone. The state block now ends where the provider tutorial data starts.
+  const stateSrc = st.slice(0, st.indexOf("var OBW_PROV = {"));
+  const calls = [];
+  const chip = { getAttribute: () => "obwPickLang(this, 'zh')" };
+  const ctx = {
+    document: { querySelectorAll: () => [chip], getElementById: () => null },
+    window: {},
+    console,
+    obwGo: () => {},
+  };
+  ctx.window.setUiLanguage = (lang, opts) => calls.push({ lang, opts });
+  vm.createContext(ctx);
+  vm.runInContext(stateSrc, ctx);
+  vm.runInContext(fnSrc, ctx);
+  ctx._obwState.lang = "zh";
+  ctx.obwApplyLangAndNext();
+  assert.equal(calls.length, 1, "the pick must persist through window.setUiLanguage");
+  assert.equal(calls[0].lang, "zh");
+  assert.equal(calls[0].opts.userPicked, true, "an explicit pick must be marked userPicked");
   assert.ok(
     !/applyI18n\(_obwLang\);\s*\n\s*\}\s*catch/.test(wiz),
     "paint-only applyI18n(_obwLang) must not be the primary persistence path",

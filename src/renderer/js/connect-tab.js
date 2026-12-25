@@ -300,11 +300,12 @@ function getCapabilityProviderModels(capability, provider) {
       together: ["black-forest-labs/FLUX.1-schnell"],
     },
     videogen: {
-      openai: ["sora-1"],
+      // Registry truth (2026-12-15): no selectable OpenAI video models (sora-2/pro hidden).
+      openai: [],
       minimax: ["video-01", "hailuo-02"],
-      runway: ["gen-4", "gen-3-alpha"],
+      runway: ["gen4_5", "gen4_turbo"],
       kling: ["kling-v2"],
-      google: ["veo-2"],
+      google: ["veo-3.1-generate-preview"],
       luma: ["dream-machine"],
       pika: ["pika-2.2"],
       replicate: ["video-model-default"],

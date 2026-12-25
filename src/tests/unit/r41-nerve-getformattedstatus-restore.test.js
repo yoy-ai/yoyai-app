@@ -72,7 +72,7 @@ describe("r41: nerve-endpoints getFormattedStatus restore", () => {
     // bounded observability; the consumer contract remains unchanged.
     expect(qa).toContain("function logError(code, err)");
     const slash = fs.readFileSync(path.join(__dirname, "../../chatroom/relay-slash-commands.js"), "utf8");
-    const slashTable = fs.readFileSync(path.join(__dirname, "../../chatroom/relay-slash-command-table.js"), "utf8"); // debt 7.5 re-anchor 2026-11-17
+    const slashTable = fs.readFileSync(path.join(__dirname, "../../chatroom/relay-slash-command-table.js"), "utf8"); // debt 7.5 re-anchor 2026-11-17; re-anchor 2026-12-20 (help text only, /status body untouched)
     expect(qa).toContain('const { getFormattedStatus } = require("../chatroom/nerve-endpoints")');
     expect(slash + slashTable).toContain('const { getFormattedStatus } = require("./nerve-endpoints")'); // re-anchored 2026-11-17 debt 7.5: /status body lives in the table now
   });

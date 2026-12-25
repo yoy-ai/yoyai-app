@@ -43,6 +43,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { writeJsonAtomicSync } = require("../runtime/util/atomic-write.js");
+const { cardLabels } = require("../runtime/card-labels");
 
 // Single owner for the uniform consent-failure envelope. Contract: byte-identical
 // to the inline twins it replaced (#3959/#3964 policy); site-specific contracts
@@ -322,11 +323,12 @@ function _resetPending() {
  * @returns {{inline_keyboard: Array<Array<object>>}}
  */
 function buildConsentKeyboard(id) {
+  const L = cardLabels();
   return {
     inline_keyboard: [
       [
-        { text: "✅ Approve", callback_data: `${CALLBACK_PREFIX}:a:${id}` },
-        { text: "❌ Deny", callback_data: `${CALLBACK_PREFIX}:d:${id}` },
+        { text: L.approve, callback_data: `${CALLBACK_PREFIX}:a:${id}` },
+        { text: L.deny, callback_data: `${CALLBACK_PREFIX}:d:${id}` },
       ],
     ],
   };
@@ -338,21 +340,23 @@ function buildConsentKeyboard(id) {
  * asserted by the #3959 contract and a global grant has no "once" form.
  */
 function buildSiteConsentKeyboard(id) {
+  const L = cardLabels();
   return {
     inline_keyboard: [
       [
-        { text: "✅ Always allow", callback_data: `${CALLBACK_PREFIX}:a:${id}` },
-        { text: "☑️ Allow once", callback_data: `${CALLBACK_PREFIX}:o:${id}` },
+        { text: L.alwaysAllow, callback_data: `${CALLBACK_PREFIX}:a:${id}` },
+        { text: L.allowOnce, callback_data: `${CALLBACK_PREFIX}:o:${id}` },
       ],
-      [{ text: "❌ Not now", callback_data: `${CALLBACK_PREFIX}:d:${id}` }],
+      [{ text: L.notNow, callback_data: `${CALLBACK_PREFIX}:d:${id}` }],
     ],
   };
 }
 
 /** Keyboard shown after a decision — no buttons, just the outcome. */
 function buildResolvedKeyboard(approved) {
+  const L = cardLabels();
   return {
-    inline_keyboard: [[{ text: approved ? "✅ Approved" : "❌ Denied", callback_data: `${CALLBACK_PREFIX}:noop` }]],
+    inline_keyboard: [[{ text: approved ? L.approved : L.denied, callback_data: `${CALLBACK_PREFIX}:noop` }]],
   };
 }
 

@@ -481,83 +481,13 @@ function _friendlyError(raw) {
   const msg = String(raw || "").trim() || "The AI connection closed unexpectedly (no error details available).";
   // REMOVED: TRIAL_DAILY_LIMIT handler — free API-key trial discontinued
   // (Boss directive 2026-11-01); nothing throws that prefix anymore.
-  // Provider content filter rejection (e.g. ZAI "Content Exists Risk")
-  if (/content\s*exists\s*risk|content.exists|content_moderation|内容存在风险/i.test(msg)) {
-    return (
-      `Error: ⚠️ **This message was blocked by the provider's content filter.**\n\n` +
-      `💡 **What to do:**\n` +
-      `→ Your next message will automatically route to a different provider\n` +
-      `→ Or rephrase the request slightly\n` +
-      `→ If it happens on every provider, check **Settings → API Keys**`
-    );
-  }
-  // Quota / rate-limit exceeded
-  if (/quota.exceeded|rate.limit|free.tier|limit.*0|generativelanguage|exceeded.*quota/i.test(msg)) {
-    // Determine provider name from error context for a helpful message
-    const _providerHint = (() => {
-      const m = msg.toLowerCase();
-      if (m.includes("google") || m.includes("gemini") || m.includes("generativelanguage")) return "Google AI";
-      if (m.includes("openai") || m.includes("gpt")) return "OpenAI";
-      if (m.includes("zai") || m.includes("glm") || m.includes("zhipu")) return "ZAI (GLM)";
-      if (m.includes("anthropic") || m.includes("claude")) return "Anthropic";
-      if (m.includes("qwen") || m.includes("alibaba") || m.includes("dashscope")) return "Qwen";
-      if (m.includes("minimax")) return "MiniMax";
-      if (m.includes("deepseek")) return "DeepSeek";
-      if (m.includes("groq")) return "Groq";
-      return "this provider";
-    })();
-    return `Error: ⚠️ **AI quota exceeded** — the free-tier limit for ${_providerHint} has been reached.\n\n💡 **Quick fix:**\n→ The system should auto-failover to your next key\n→ If all keys are exhausted, try again later or add a new key in **Settings → API Keys**`;
-  }
-  // Context window overflow — actionable recovery guidance.
-  // YOY design (Boss directive 2026-09-25): manual /compact is REMOVED. YOY uses
-  // graduated summarize + ACO to auto-recover, so this message must never tell
-  // the user to run a command that does not exist. Auto-recovery is attempted
-  // upstream; this only appears if recovery itself could not complete.
-  if (
-    /context.length.exceeded|context_length_exceeded|max.*token.*exceed|too.long|reduce the length|maximum context|prompt is too long/i.test(
-      msg,
-    )
-  ) {
-    return (
-      `Error: ⚠️ **This request exceeded the model's context window and auto-recovery could not finish.**\n\n` +
-      `💡 **YOY is compressing this topic automatically** — resend your message in a moment and it will go through.\n` +
-      `→ If it keeps happening, the model's real window is smaller than advertised; YOY has logged the true cap and will trim earlier next time.\n` +
-      `→ To keep this task moving now, start a **New Topic** — nothing is lost.`
-    );
-  }
-  // Auth / invalid key — non-retryable (cascade won't help)
-  if (/invalid.api.key|authentication|unauthorized|403|api.key.not.valid/i.test(msg)) {
-    return "Error: ⚠️ **API key rejected** — this key is invalid or expired.\n\n💡 **Quick fix:**\n→ Use `/nextkey` to switch to your next key\n→ Or check your key in **Settings → API Keys**";
-  }
-  // Model not found / unsupported — non-retryable (cascade won't fix wrong model name)
-  if (/model.not.found|does.not.exist|not.supported|404/i.test(msg)) {
-    return "Error: ⚠️ **Model unavailable** — this model was not found or has been deprecated.\n\n💡 **Quick fix:**\n→ Use `/nextkey` to switch to a different key\n→ Or change the model in **Settings → API Keys**";
-  }
-  // Network / timeout
-  if (/ECONNREFUSED|ENOTFOUND|network|timeout|fetch.failed/i.test(msg)) {
-    return "Error: ⚠️ **Couldn't reach the AI provider** — the connection to the model service failed. This is a network/provider issue, not a task failure, so nothing was lost.\n\n💡 **Quick fix:**\n→ Wait a few seconds, then resend your message\n→ Still failing? Use `/nextkey` to switch provider, or check **Settings → API Keys**";
-  }
-  // Context / token limit
-  if (/context.length|max.tokens|too.long|token.*limit/i.test(msg)) {
-    return "Error: ⚠️ Message too long — the conversation context exceeded the model's token limit. Try starting a new chat.";
-  }
-  // Failed after retries — extract the last meaningful line
-  if (/failed.after.*attempts/i.test(msg)) {
-    const lastLine = msg
-      .split(/[\n*]/)
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith("{") && !l.startsWith('"') && l.length < 200)
-      .pop();
-    // Connection/provider cause — surface it clearly instead of a vague
-    // "failed to respond" that looks like a task failure (mid-task-stop UX).
-    if (
-      lastLine &&
-      /cannot.connect|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|network|socket|fetch.failed|unreachable/i.test(lastLine)
-    ) {
-      return "Error: ⚠️ **Couldn't reach the AI provider** — the connection to the model service failed. This is a network/provider issue, not a task failure, so nothing was lost.\n\n💡 **Quick fix:**\n→ Wait a few seconds, then resend your message\n→ Still failing? Use `/nextkey` to switch provider, or check **Settings → API Keys**";
-    }
-    return `Error: ⚠️ AI failed to respond after multiple attempts. ${lastLine ? `(${lastLine})` : "Please try again."}`;
-  }
+  // [launch policy 2026-12-13 · Boss directive] The user sees the OUTCOME, never
+  // the diagnosis. The bespoke diagnostic early branches that used to live here
+  // (content filter / quota / context window / auth / model / network /
+  // token limit / failed-after-attempts) were the last surface still leaking
+  // internal wording into the chat bubble. They are DELETED: classifyError()
+  // decides WHICH quiet line the user gets and user-facing-failure.js owns the
+  // words (same as the taxonomy fall-through below). Raw causes go to the log.
   // [w1121 2026-11-21] LAUNCH BLOCKER — ONE ERROR TAXONOMY + ONE RENDERER.
   // Single owner: classifyError()/renderForUser() in error-taxonomy.js. This is the
   // one seam every delivery path already routes through (s1-stream-delivery,
@@ -761,7 +691,13 @@ function buildCascadeSkipSet({ prevSkip = null, failedEntry = null, apiKeys = []
       );
     }
     const msg = String(error?.message || error || "").toLowerCase();
-    isTerminalQuota = /insufficient.?(balance|quota)|please recharge|no resource package/.test(msg);
+    // [2026-12-24] OpenAI-style dead key: "credit_balance_exhausted … You have no
+    // credits remaining" was NOT matched → the key was never parked and got re-probed
+    // every turn (Brian's gpt-6-luna failover every few minutes). Same terminal class.
+    isTerminalQuota =
+      /insufficient.?(balance|quota)|please recharge|no resource package|credit_balance_exhausted|no credits remaining|exceeded your current quota|insufficient_quota/.test(
+        msg,
+      );
   }
   if (!isTerminalQuota) return nextSkip;
 

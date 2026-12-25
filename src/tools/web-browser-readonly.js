@@ -81,8 +81,8 @@ let _warnedPageRepBuildFailed = false;
 // [LaneB test seam] Hermetic I/O boundaries for pin tests (batch 4-9 family
 // convention — vi.mock cannot intercept these CJS require() calls). Additive
 // only; null in production. See laneb-reader-tail-silent-catch.test.js.
-let __laneBNavFetch = null;    // (url, opts) => Promise<Response>
-let __laneBPageRep = null;     // (html, url) => { text } — may throw
+let __laneBNavFetch = null; // (url, opts) => Promise<Response>
+let __laneBPageRep = null; // (html, url) => { text } — may throw
 function __setLaneBNavForTest(seams) {
   __laneBNavFetch = (seams && seams.fetch) || null;
   __laneBPageRep = (seams && seams.pageRep) || null;
@@ -698,8 +698,9 @@ const TOOLS = {
 
   async web_wait_for({ selector, timeout }) {
     const _acq = await _acquirePage(
-      (m) => `web_wait_for: browser unavailable (${m.slice(0, 120)}). Or use browser_render_control wait_settled on the CDP lane.`,
-      "web_wait_for requires Playwright."
+      (m) =>
+        `web_wait_for: browser unavailable (${m.slice(0, 120)}). Or use browser_render_control wait_settled on the CDP lane.`,
+      "web_wait_for requires Playwright.",
     );
     if (!_acq.ok) return _acq;
     const page = _acq.page;
@@ -712,8 +713,87 @@ const TOOLS = {
       return { ok: false, error: `web_wait_for timed out waiting for "${selector}": ${e.message}` };
     }
   },
+
+  // [2026-12-24 WEB-UPLOAD] attach local files to an <input type=file> in the
+  // backend (headless) browser. Playwright setInputFiles sets the input value
+  // directly — no OS file-chooser dialog is ever opened, so it works headless.
+  async web_upload({ selector, filePaths, files }) {
+    const list = Array.isArray(filePaths) ? filePaths : Array.isArray(files) ? files : null;
+    if (!selector || typeof selector !== "string") {
+      return { ok: false, code: "BAD_ARGS", error: "selector is required" };
+    }
+    if (!list || list.length === 0) {
+      return {
+        ok: false,
+        code: "BAD_ARGS",
+        error: "filePaths must be a non-empty array of absolute local paths",
+      };
+    }
+    if (list.length > 20) {
+      return { ok: false, code: "TOO_MANY_FILES", error: "max 20 files per upload" };
+    }
+    const nodePath = require("path");
+    const nodeFs = require("fs");
+    for (const p of list) {
+      if (typeof p !== "string" || !nodePath.isAbsolute(p)) {
+        return { ok: false, code: "NOT_ABSOLUTE", error: `path must be absolute: ${p}` };
+      }
+      if (!nodeFs.existsSync(p)) {
+        return { ok: false, code: "FILE_NOT_FOUND", error: p };
+      }
+    }
+    const _acq = await _acquirePage(
+      (m) => `web_upload: browser unavailable (${m.slice(0, 120)}).`,
+      "web_upload requires Playwright.",
+    );
+    if (!_acq.ok) return _acq;
+    const page = _acq.page;
+    try {
+      await page.setInputFiles(selector, list);
+      return { ok: true, selector, count: list.length, message: `Attached ${list.length} file(s) to ${selector}` };
+    } catch (e) {
+      return { ok: false, error: `web_upload failed: ${e.message}` };
+    }
+  },
+
+  // [2026-12-24 WEB-DRAGDROP] trusted drag & drop in the backend (headless)
+  // browser. Playwright drives real mouse events, so drag-and-drop widgets
+  // (file drop zones, kanban, sliders) respond the way a human sees.
+  async web_drag_drop({ fromX, fromY, toX, toY, step, dwell }) {
+    for (const [k, v] of Object.entries({ fromX, fromY, toX, toY })) {
+      if (!Number.isFinite(v)) {
+        return { ok: false, code: "BAD_ARGS", error: `${k} must be a finite number (viewport CSS px)` };
+      }
+    }
+    const _acq = await _acquirePage(
+      (m) => `web_drag_drop: browser unavailable (${m.slice(0, 120)}).`,
+      "web_drag_drop requires Playwright.",
+    );
+    if (!_acq.ok) return _acq;
+    const page = _acq.page;
+    try {
+      const steps = Number.isFinite(step) ? Math.max(1, Math.min(40, step)) : 8;
+      await page.mouse.move(fromX, fromY);
+      await page.mouse.down();
+      for (let i = 1; i <= steps; i++) {
+        await page.mouse.move(fromX + ((toX - fromX) * i) / steps, fromY + ((toY - fromY) * i) / steps);
+      }
+      if (Number.isFinite(dwell) && dwell > 0) await page.waitForTimeout(Math.min(dwell, 2000));
+      await page.mouse.up();
+      return { ok: true, fromX, fromY, toX, toY, message: `Dragged (${fromX},${fromY}) -> (${toX},${toY})` };
+    } catch (e) {
+      return { ok: false, error: `web_drag_drop failed: ${e.message}` };
+    }
+  },
 };
 
 const { getPage } = require("./web-browser-agent");
 
-module.exports = { TOOLS, _detectAuthWall, _navErrorReason, _scrapeFirstGate, __laneBCounters: _navIssues, __setLaneBNavForTest };
+module.exports = {
+  TOOLS,
+  _detectAuthWall,
+  _navErrorReason,
+  _scrapeFirstGate,
+  __laneBCounters: _navIssues,
+  __setLaneBNavForTest,
+};

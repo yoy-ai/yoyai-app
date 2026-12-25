@@ -33,6 +33,19 @@ function logError(code, err) {
 async function loadAIAssistantTab() {
   if (_aiAssistantLoaded) return;
 
+  // 2026-12-23: the Morning Briefing card lives in this tab, but its loader
+  // (loadMorningBriefingControls -> loadBriefingExtraControls, which also
+  // injects the Afternoon / Evening rows into #morning-briefing-card) had NO
+  // caller in the renderer: loadProactiveTab() is never invoked, so the card
+  // rendered with empty values and no afternoon/evening slots at all.
+  try {
+    if (typeof window.loadMorningBriefingControls === "function") {
+      await window.loadMorningBriefingControls();
+    }
+  } catch (e) {
+    logError("ai_assistant_briefing_controls", e);
+  }
+
   // Check if email is connected
   try {
     const cfg = await YOY.getConfig();
@@ -60,13 +73,6 @@ async function loadAIAssistantTab() {
     const emailCard = document.getElementById("ai-email-intelligence-card");
     if (emailCard) emailCard.style.display = emailConnected ? "block" : "none";
 
-    // The trust-level / senders / voice / activity block ships with
-    // style="display:none" in index.html ("hidden until email connected").
-    // Nothing used to flip it back on, so every Email-AI control below the
-    // card header was permanently unreachable. [SET-06]
-    const trustSection = document.getElementById("ai-email-trust-section");
-    if (trustSection) trustSection.style.display = emailConnected ? "block" : "none";
-
     const calendarConnected =
       cfg?.integrations?.calendar?.connected ||
       cfg?.connectors?.calendar?.connected ||
@@ -85,30 +91,6 @@ async function loadAIAssistantTab() {
     const settingsResult = await YOY.aiGetSettings();
     if (settingsResult?.success) {
       _applySettingsToUI(settingsResult.settings);
-    }
-
-    // Load trust level
-    const trustResult = await YOY.aiGetTrustLevel();
-    if (trustResult?.success) {
-      _highlightTrustLevel(trustResult.level);
-    }
-
-    // Load trusted senders
-    const sendersResult = await YOY.aiGetTrustedSenders();
-    if (sendersResult?.success) {
-      _renderTrustedSenders(sendersResult.senders || []);
-    }
-
-    // Load voice profile status
-    const voiceResult = await YOY.aiGetVoiceProfile();
-    if (voiceResult?.success && voiceResult.profile) {
-      document.getElementById("ai-voice-status").textContent =
-        "Learned from " +
-        (voiceResult.profile.sampleCount || 0) +
-        " emails — " +
-        (voiceResult.profile.tone?.primary || "mixed") +
-        " tone";
-      document.getElementById("btn-learn-voice").textContent = "Re-learn";
     }
 
     // Load activity stats
@@ -152,175 +134,18 @@ function _applySettingsToUI(settings) {
   void settings;
 }
 
-function _highlightTrustLevel(level) {
-  const options = document.querySelectorAll(".ai-trust-option");
-  options.forEach((opt) => {
-    const optLevel = opt.getAttribute("data-level");
-    if (optLevel === level) {
-      opt.style.border = "2px solid var(--primary)";
-      opt.style.opacity = "1";
-    } else {
-      opt.style.border = "2px solid var(--border)";
-      opt.style.opacity = "1";
-    }
-  });
-
-  const statusEl = document.getElementById("ai-trust-status");
-  const descriptions = {
-    "draft-only": "Draft Only — YOY drafts emails but never sends without your approval.",
-    "draft-suggest": "Draft + Suggest — YOY proactively suggests drafts, you still approve.",
-    "trusted-senders": "Trusted Senders — Auto-sends for your trusted contacts, drafts for others.",
-    "full-auto": "Full Auto — YOY can send emails automatically with a cancel window.",
-  };
-  if (statusEl) {
-    statusEl.innerHTML = "Currently: <strong>" + (descriptions[level] || _escHTML(level)) + "</strong>";
-  }
-}
-
-let _trustedSendersCache = [];
-function removeTrustedSenderIdx(idx) {
-  const s = _trustedSendersCache[parseInt(idx, 10)];
-  if (s !== undefined) removeTrustedSender(s.email || s);
-}
-
-function _renderTrustedSenders(senders) {
-  const listEl = document.getElementById("ai-trusted-senders-list");
-  if (!listEl) return;
-
-  _trustedSendersCache = Array.isArray(senders) ? senders.slice() : [];
-
-  if (!_trustedSendersCache.length) {
-    listEl.innerHTML = '<div style="font-size: 11px; color: var(--text-muted);">No trusted senders added yet.</div>';
-    return;
-  }
-  listEl.innerHTML = _trustedSendersCache
-    .map((s, idx) => {
-      const email = s.email || s;
-      return (
-        '<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: var(--surface, #f8f9fa);">' +
-        '<span style="font-size: 12px;">' +
-        _escHTML(email) +
-        "</span>" +
-        '<button class="btn btn-sm" style="font-size: 10px; color: #dc2626; border: none; background: none; padding: 2px 6px;" onclick="removeTrustedSenderIdx(' +
-        idx +
-        ')">×</button>' +
-        "</div>"
-      );
-    })
-    .join("");
-}
-
 function _escHTML(str) {
   const d = document.createElement("div");
   d.textContent = str;
   return d.innerHTML;
 }
 
-async function setTrustLevel(level) {
-  // Full Auto requires 30+ approved sends — check before allowing
-  if (level === "full-auto") {
-    try {
-      const trustInfo = (await YOY?.aiGetTrustLevel?.()) || {};
-      const approvedCount = trustInfo?.totalApprovedSends || 0;
-      if (approvedCount < 30) {
-        _showToast("Full Auto requires 30+ approved email sends. Current: " + approvedCount, "error");
-        return;
-      }
-    } catch (_) {
-      logError("ai_assistant_approval_check", _);
-      _showToast("Cannot verify approval count. Please try Trusted Senders first.", "error");
-      return;
-    }
-  }
-  try {
-    const result = await YOY.aiSetTrustLevel(level);
-    if (result?.success) {
-      _highlightTrustLevel(level);
-      _showToast("Trust level set to " + level.replace(/-/g, " "));
-    } else {
-      _showToast(result?.error || result?.message || "Failed to set trust level", "error");
-    }
-  } catch (e) {
-    logError("ai_assistant_set_trust", e);
-    _showToast("Error: " + e.message, "error");
-  }
-}
-
 // Settings save removed — the previous Email/Calendar toggles (Daily Summary,
 // Priority Alerts, Meeting Prep, Schedule Awareness) were "dead settings":
 // saved to cfg.aiAssistant but never read by any backend module. They have been
 // removed from the UI in favour of the honest core-capability view.
-// The remaining Email features (Trust Level, Writing Style, Trusted Senders,
-// Activity Log) all talk directly to real backend modules (approval-gateway,
-// voice-learning).
-
-async function learnMyVoice() {
-  const btn = document.getElementById("btn-learn-voice");
-  if (!btn) return;
-  btn.disabled = true;
-  btn.textContent = (typeof window.t === "function" && window.t("asst_learning", "Learning…")) || "Learning…";
-
-  try {
-    const result = await YOY.aiLearnVoice({ maxSamples: 100 });
-    if (result?.success) {
-      document.getElementById("ai-voice-status").textContent =
-        "Learned from " + result.sampleCount + " emails — " + (result.profile?.tone?.primary || "mixed") + " tone";
-      btn.textContent = (typeof window.t === "function" && window.t("asst_relearn", "Re-learn")) || "Re-learn";
-      _showToast("Voice profile created from " + result.sampleCount + " emails");
-    } else {
-      document.getElementById("ai-voice-status").textContent = result?.message || "Could not learn voice";
-      btn.textContent =
-        (typeof window.t === "function" && window.t("asst_learn_my_style", "Learn My Style")) || "Learn My Style";
-      _showToast(result?.message || "Could not learn voice", "error");
-    }
-  } catch (e) {
-    document.getElementById("ai-voice-status").textContent = "Error: " + e.message;
-    btn.textContent =
-      (typeof window.t === "function" && window.t("asst_learn_my_style", "Learn My Style")) || "Learn My Style";
-    logError("ai_assistant_learn_voice", e);
-    _showToast("Error learning voice: " + e.message, "error");
-  }
-  btn.disabled = false;
-}
-
-async function addTrustedSender() {
-  const input = document.getElementById("ai-new-sender-email");
-  const email = (input?.value || "").trim();
-  if (!email?.includes("@")) {
-    _showToast("Enter a valid email address", "error");
-    return;
-  }
-
-  try {
-    const result = await YOY.aiAddTrustedSender(email, "auto");
-    if (result?.success) {
-      input.value = "";
-      // Reload senders list
-      const sendersResult = await YOY.aiGetTrustedSenders();
-      if (sendersResult?.success) _renderTrustedSenders(sendersResult.senders || []);
-      _showToast("Added " + email + " as trusted sender");
-    } else {
-      _showToast(result?.message || "Failed to add sender", "error");
-    }
-  } catch (e) {
-    logError("ai_assistant_add_sender", e);
-    _showToast("Error: " + e.message, "error");
-  }
-}
-
-async function removeTrustedSender(email) {
-  try {
-    const result = await YOY.aiRemoveTrustedSender(email);
-    if (result?.success) {
-      const sendersResult = await YOY.aiGetTrustedSenders();
-      if (sendersResult?.success) _renderTrustedSenders(sendersResult.senders || []);
-      _showToast("Removed " + email);
-    }
-  } catch (e) {
-    logError("ai_assistant_remove_sender", e);
-    _showToast("Error: " + e.message, "error");
-  }
-}
+// The remaining Email features (Trust Level, Trusted Senders, Activity Log)
+// all talk directly to real backend modules (approval-gateway).
 
 // Activity-log entry icons — single owner (was a 3-level nested ternary chain).
 const ACTIVITY_LOG_ICONS = { "email-sent": "✅", "email-discarded": "🗑️", "email-send-failed": "❌" };
@@ -428,8 +253,6 @@ function _handleAIAssistantEvent(event) {
     _showToast("Email sent to " + (event.to || "recipient"));
   } else if (event.type === "draft-queued") {
     _showToast("New draft ready for review");
-  } else if (event.type === "auto-send-countdown") {
-    _showToast("Auto-sending in " + (event.seconds || 10) + "s — click to cancel");
   }
 }
 
@@ -469,17 +292,13 @@ async function disconnectAIEmail() {
   }
 }
 
-// Hide the Email Intelligence block immediately after a successful disconnect
-// and drop the cached trusted-sender list so no stale email can be re-added
-// from the now-hidden UI. [SET-06]
+// Hide the Email Intelligence block immediately after a successful disconnect. [SET-06]
+// (the trust-section / trusted-senders teardown went away with the trust ladder, 2026-12-20)
 function _teardownEmailAICards() {
   const emailCard = document.getElementById("ai-email-intelligence-card");
   if (emailCard) emailCard.style.display = "none";
-  const trustSection = document.getElementById("ai-email-trust-section");
-  if (trustSection) trustSection.style.display = "none";
   const onboarding = document.getElementById("ai-onboarding-banner");
   if (onboarding) onboarding.style.display = "block";
-  _renderTrustedSenders([]);
   _aiAssistantLoaded = false;
 }
 
@@ -529,11 +348,8 @@ async function disconnectAICalendar() {
 }
 
 // ── Window exports for HTML onclick access ──
-window.addTrustedSender = addTrustedSender;
 window.disconnectAICalendar = disconnectAICalendar;
 window.disconnectAIEmail = disconnectAIEmail;
-window.learnMyVoice = learnMyVoice;
-window.setTrustLevel = setTrustLevel;
 window.viewActivityLog = viewActivityLog;
 window.loadAIAssistantTab = loadAIAssistantTab;
 
@@ -541,11 +357,8 @@ window.loadAIAssistantTab = loadAIAssistantTab;
 window._applySettingsToUI = _applySettingsToUI;
 window._escHTML = _escHTML;
 window._handleAIAssistantEvent = _handleAIAssistantEvent;
-window._highlightTrustLevel = _highlightTrustLevel;
-window._renderTrustedSenders = _renderTrustedSenders;
 window._showModal = _showModal;
 window._showToast = _showToast;
-window.removeTrustedSender = removeTrustedSender;
 
 // ── Email CTA (index.html:14211) ─────────────────────────────────────────────
 // The AI-assistant tab's "Connect your email →" button calls goToEmailConnect().
@@ -555,12 +368,17 @@ window.removeTrustedSender = removeTrustedSender;
 // setup flow: renderEmailWizardStep1() owns the same #connect-wizard-overlay.
 window.goToEmailConnect = function goToEmailConnect() {
   try {
-    if (typeof renderEmailWizardStep1 === "function") {
-      renderEmailWizardStep1();
+    // 2026-12-20 fix: renderEmailWizardStep1() only paints #wizard-body — it
+    // never un-hides the overlay (index.html sets display:none), so "Connect
+    // your email →" looked completely dead. openConnectWizard("email") shows
+    // the overlay + sets the title + renders step 1 in one place.
+    if (typeof openConnectWizard === "function") {
+      openConnectWizard("email");
       return;
     }
     const overlay = document.getElementById("connect-wizard-overlay");
     if (overlay) overlay.style.display = "flex";
+    if (typeof renderEmailWizardStep1 === "function") renderEmailWizardStep1();
   } catch (e) {
     // Bounded trail: message only, no stack, no account data.
     console.warn("[renderer:email-cta] email connect flow failed:", (e && e.message) || String(e));

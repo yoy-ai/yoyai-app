@@ -1,4 +1,4 @@
-const logger = require('../../runtime/logger.js');
+const logger = require("../../runtime/logger.js");
 // ============================================
 // YOYAI Base Channel Adapter
 // Phase 1: Core Communication Infrastructure
@@ -45,6 +45,14 @@ class ChannelAdapter {
   async onSettingsChanged(newSettings) {
     logger.debug(`${this.name} adapter: Settings updated`);
     // Can override to reload API keys, update behavior, etc.
+  }
+
+  // Does this channel render interactive cards (inline buttons)?
+  // Channels that cannot degrade to a numbered plain-text card instead — see
+  // src/communication/card-fallback.js. Default: only senders that implement
+  // sendWithKeyboard (Telegram today) can render a native card.
+  supportsCards() {
+    return typeof this.sendWithKeyboard === "function";
   }
 
   // Check if adapter is enabled

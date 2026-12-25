@@ -216,6 +216,9 @@ function closeSettings() {
 // Escape key closes Settings modal
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    // UX: the hamburger menu sits above the modal — let it consume Esc first
+    const hm = document.getElementById("yoy-hamburger-menu");
+    if (hm && hm.style.display && hm.style.display !== "none") return;
     const modal = document.getElementById("settings-modal");
     if (modal?.classList.contains("active")) {
       closeSettings();

@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-21] Advanced-tab inline depth controls + drop percentages + remove Ultra tier (PR #5331) — src/renderer/index.html, src/renderer/js/advanced-tab.js, src/renderer/i18n/packs/en.js, src/runtime/sdk/providers.js. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
 /**
  * [P2-11 2026-10-24] Provider affinity (sticky provider per conversation)
  *
@@ -141,6 +142,10 @@ describe("selectModel sticky promotion", () => {
 });
 
 // [AME C840 re-anchor] agent-helpers.js changed in PR #1580; wiring pin re-verified.
+// [re-anchor 2026-12-19] agent-helpers.js changed: _friendlyError's nine bespoke
+// "Error: ⚠️ …" early branches were deleted (launch policy 2026-12-13 — user-facing-failure.js
+// is the ONE owner of every user-visible failure string). No pin line moved; the
+// getParkedProbeTargets re-export count + mirror marker pins re-verified same-change.
 describe("agent wiring — sticky is actually used (source guard)", () => {
   const agentSrc = fs.readFileSync(path.join(__dirname, "../../runtime/sdk/agent.js"), "utf8");
   const helpersSrc = fs.readFileSync(path.join(__dirname, "../../runtime/sdk/agent-helpers.js"), "utf8");

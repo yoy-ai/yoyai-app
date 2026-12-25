@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-21] src/renderer/js/context-menus.js touched by the UX a11y cleanup (hamburger aria-label/aria-expanded, one-Esc-closes-one-thing, .tab CSS dedupe + focus ring) — this guard was re-run green in the same change (36 files / 377 tests pass); re-anchored per the guard-drift union rule.
 /**
  * Regression test: trackpad drift-selection guard (v1.5.217, Boss 2026-10-09)
  *

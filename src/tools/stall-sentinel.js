@@ -44,6 +44,7 @@ const DEFAULT_WATCH = new Set([
   "a11y_replay",
   "a11y_snapshot",
   "desktop_agent",
+  "desktop_verify",
   "keyboard_type",
   "mouse_click",
   "mouse_drag",

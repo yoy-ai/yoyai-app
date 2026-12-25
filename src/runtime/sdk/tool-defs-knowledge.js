@@ -11,6 +11,7 @@ const logger = require("../logger");
 const { getPath } = require("../paths");
 const _tok = require("./multilingual-tokenizer.js");
 const { S, execTool, laneBRecallErrors } = require("./tool-state");
+const { readConfig: _readRuntimeConfig } = require("../runtime-config-reader");
 
 // [debt 2026-11-13] warn-once latch for the recallContext MemoryKeeper path (bounded log, no retry)
 let recallContextMkWarned = false;
@@ -192,6 +193,22 @@ function _renderFullDoc(file, file_id, viaSearch) {
   return header + "\n" + meta + "\n--- Full Content ---\n" + fullText;
 }
 
+// [Boss 2026-12-21] The "Research Depth" setting (☰ menu quick-toggle → config.research.mode)
+// must actually pick the tier. Before this, _pickResearchTier only looked at the `budget`
+// arg (default "auto") — the saved setting never reached the tool.
+function _researchModeBudget() {
+  try {
+    const cfg = _readRuntimeConfig();
+    const mode = cfg && cfg.research && cfg.research.mode;
+    if (mode === "light") return "lite";
+    if (mode === "balanced") return "standard";
+    if (mode === "deep") return "deep";
+  } catch (e) {
+    logger.warn("[research] mode read failed, falling back to auto:", e && e.message);
+  }
+  return null;
+}
+
 function _pickResearchTier(query, budget) {
   const BUDGET_TIERS = {
     lite: { maxTokens: 2000, breadth: 2, depth: 0, maxSteps: 3, label: "Lite" },
@@ -254,10 +271,7 @@ ${result.sources?.length ? "## Sources\n" + result.sources.map((s) => `- ${s}`).
 
       if (cacheDir && result.rawResults) {
         fs.mkdirSync(cacheDir, { recursive: true });
-        fs.writeFileSync(
-          path.join(cacheDir, `${date}_${slug}.json`),
-          JSON.stringify(result.rawResults, null, 2),
-        );
+        fs.writeFileSync(path.join(cacheDir, `${date}_${slug}.json`), JSON.stringify(result.rawResults, null, 2));
       }
 
       // Notify chatroom
@@ -367,68 +381,6 @@ const patchSourceFile = {
   }),
   execute: async ({ filePath, oldText, newText, reason }) =>
     execTool("patch_source_file", { filePath, oldText, newText, reason }),
-};
-
-// ── Specialist Agent Tools ────────────────────────────────────────────────────
-// These route to always-on infrastructure agents (FileManager, RoutineAgent)
-// and on-demand thinking agents (ResearchAgent).
-
-const fileSaveSmart = {
-  description:
-    "Save content by intent — FileManager picks path and filename. Use when you don't have a specific path. Use save_file when you do.",
-  inputSchema: jsonSchema({
-    type: "object",
-    properties: {
-      content: { type: "string", description: "Full content to save" },
-      intent: { type: "string", description: "What this is — e.g. 'marble SEO report', 'research on AI trends'" },
-      type: {
-        type: "string",
-        description: "Optional type hint: reports | research | images | code | notes | data | work",
-      },
-    },
-    required: ["content", "intent"],
-  }),
-  execute: async ({ content, intent, type }) => {
-    if (S._fileManager) {
-      try {
-        const result = await S._fileManager.save(content, intent, type);
-        return `Saved to: ${result.path}\nFilename: ${result.name}`;
-      } catch (e) {
-        return `[FileManager error: ${e.message}] — falling back to execTool`;
-      }
-    }
-    // Fallback: use existing save_file via executor
-    const slug = (intent || "file")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "-")
-      .slice(0, 40);
-    return execTool("save_file", { filename: `${slug}.md`, content });
-  },
-};
-
-const fileFindSmart = {
-  description: "Find previously saved files by description, intent, or type. Returns matching file paths and metadata.",
-  inputSchema: jsonSchema({
-    type: "object",
-    properties: {
-      description: {
-        type: "string",
-        description: "What you're looking for — e.g. 'marble report', 'research from last week'",
-      },
-      type: { type: "string", description: "Optional type filter: reports | research | images | code | notes | data" },
-    },
-    required: ["description"],
-  }),
-  execute: async ({ description, type }) => {
-    if (S._fileManager) {
-      const result = S._fileManager.find(description, type);
-      if (!result.matches.length) return `No files found matching "${description}"`;
-      return result.matches
-        .map((f) => `• ${f.name}\n  Path: ${f.path}\n  Saved: ${f.savedAt || "unknown"}`)
-        .join("\n\n");
-    }
-    return execTool("list_directory", { path: "~/Documents/" });
-  },
 };
 
 // ── Semantic Tools (Internal AI) ─────────────────────────────────────────────
@@ -823,7 +775,8 @@ const researchTopic = {
     },
     required: ["query"],
   }),
-  execute: async ({ query, depth = "deep", budget = "auto" }) => {
+  execute: async ({ query, depth = "deep", budget }) => {
+    if (!budget) budget = _researchModeBudget() || "auto";
     const tier = _pickResearchTier(query, budget);
     if (S._runResearch) {
       try {
@@ -857,8 +810,6 @@ module.exports = {
   readFileChunk,
   writeSourceFile,
   patchSourceFile,
-  fileSaveSmart,
-  fileFindSmart,
   recallContext,
   recallOriginal,
   memoryQuery,

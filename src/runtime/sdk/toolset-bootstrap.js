@@ -30,6 +30,12 @@ const { makeInjectMeta } = require("./meta-inject");
 const { applyToolResultOffloadWrap } = require("./tool-result-offload-wrap");
 // [P3-180 2026-11-01] Every tool call carries its OWN run's abortSignal.
 const { bindRunSignalTools } = require("./run-signal");
+// [2026-12-24 HEADLESS LANE] headless workers get the Playwright lane only.
+const {
+  isHeadless: isHeadlessInstance,
+  applyHeadlessLaneGate,
+  armBlockedForHeadless,
+} = require("./headless-lane-gate");
 
 // [win-sync w1137h] tool name -> the arm name the dynamic-inject callback understands, plus the newest
 // bootstrap's live state. A tool that lives in an unarmed lazy group is still a real tool: the provider answers
@@ -83,7 +89,6 @@ function maybeAutoInjectForUnavailableTool(toolName, errorText) {
   }
 }
 
-
 function bootstrapToolset({ tier, security, skills, apiKeys, devMode, text, logger, visionCapable }) {
   let tools;
 
@@ -93,6 +98,15 @@ function bootstrapToolset({ tier, security, skills, apiKeys, devMode, text, logg
   } catch (e) {
     logger.debug("[SDK:Agent] ⏭️ Tool selection fallback: " + e.message);
     tools = toolsForTier(tier, { ...security, skills, apiKeys }, devMode, text);
+  }
+
+  // ── [2026-12-24 HEADLESS LANE] Strip every desk/OS lane for a headless worker.
+  // Safari/Firefox AppleScript, user-browser CDP, desktop automation (mouse/keyboard/
+  // AX/clipboard/screens), app-control and app_health heal (`open -a`) do not exist for
+  // an instance with no screen and no user; automate_browser + web_* stay.
+  if (isHeadlessInstance()) {
+    tools = applyHeadlessLaneGate(tools);
+    logger.debug("[SDK:Agent] headless lane gate: desk/OS tools removed, Playwright lane only");
   }
 
   // ── Tool Result Offloader — extracted to tool-result-offload-wrap.js [AME C296] ──
@@ -131,9 +145,17 @@ function bootstrapToolset({ tier, security, skills, apiKeys, devMode, text, logg
   const injectForLazyArm = (toolName) => {
     const injected = [];
 
+    // [2026-12-24 HEADLESS LANE] A headless worker never arms the desk/user-browser/app groups.
+    if (isHeadlessInstance() && armBlockedForHeadless(toolName)) {
+      logger.debug(`[SDK:Agent] headless lane gate: arm "${toolName}" blocked (Playwright lane only)`);
+      return injected;
+    }
+
     // [AME Cycle 237] Cross-Activation Helper extracted VERBATIM to ./desktop-crossover.js
     // (DESKTOP_CROSS_OVERLAP list + makeInjectDesktopCrossover factory). Call sites below unchanged.
-    const injectDesktopCrossover = makeInjectDesktopCrossover(tools, injected, DESKTOP_AGENT_TOOLS);
+    const injectDesktopCrossover = isHeadlessInstance()
+      ? () => {} // [2026-12-24 HEADLESS LANE] no desktop crossover for a headless worker
+      : makeInjectDesktopCrossover(tools, injected, DESKTOP_AGENT_TOOLS);
 
     // [AME Cycle 241] Browser arm extracted VERBATIM to ./browser-inject.js
     // (BROWSER_AGENT_TOOLS loop + injectDesktopCrossover cross-activation + debug log).
@@ -160,8 +182,7 @@ function bootstrapToolset({ tier, security, skills, apiKeys, devMode, text, logg
       makeInjectCoding(tools, injected, CODING_ASSISTANT_TOOLS)();
     // [deep-audit w56] Meta group: self-reflection on demand (challenge_decision / search_failures /
     // list_action_recipes). Without this arm the meta tool would report success and inject nothing.
-    if (toolName === "meta" || toolName === "meta_assistant")
-      makeInjectMeta(tools, injected, META_AGENT_TOOLS)();
+    if (toolName === "meta" || toolName === "meta_assistant") makeInjectMeta(tools, injected, META_AGENT_TOOLS)();
     // [win-sync w1130d] injected screenshot tools get the same model-facing image part — the arms assign raw
     // defs, so the vision wrap has to follow EVERY injection, not just the initial build.
     for (const name of injected) {

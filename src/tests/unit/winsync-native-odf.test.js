@@ -1,3 +1,4 @@
+// [w1219 re-anchor 2026-12-19] creative-doc-family.js +8/-0L (disclaimer interpolation on docx/pptx/pdf paths) — pin re-verified green same-change per C771 刀3; no assertion flips.
 /**
  * [win-sync w1134b] The .odt/.ods/.odp "formats" were aliases of the OOXML path: python-docx wrote the file and the
  * extension was swapped. Every strict consumer rejects that — the product was lying in the extension, not
@@ -56,5 +57,22 @@ describe("odfpy is provisioned and verified", () => {
     const start = TIER1.indexOf("const keyImports");
     const block = TIER1.slice(start, TIER1.indexOf("];", start));
     expect(block).toContain('"odf"');
+  });
+});
+
+describe("doc-wide content-responsibility disclaimer stays wired", () => {
+  it("docx / pptx / pdf branches interpolate the disclaimer builder", () => {
+    expect(DOC).toContain('require("./doc-disclaimer").makeDocDisclaimer(this)');
+    expect(DOC).toContain("${_dsc.docx}");
+    expect(DOC).toContain("${_dsc.pptx}");
+    expect(DOC).toContain("${_dsc.pdf}");
+  });
+
+  it("the disclaimer is built before the ODF and docx branches diverge", () => {
+    const made = DOC.indexOf("makeDocDisclaimer(this)");
+    const odf = DOC.indexOf('if (theFmt === "odt" || theFmt === "ods" || theFmt === "odp")');
+    expect(made).toBeGreaterThan(-1);
+    expect(odf).toBeGreaterThan(-1);
+    expect(made).toBeLessThan(odf);
   });
 });

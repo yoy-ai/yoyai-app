@@ -13,6 +13,9 @@
 // false return, never the green "connected!" toast.
 //
 // Runs the REAL function body out of the shipped file against a real assertIpcOk (ipc-result.js) and a fake YOY bridge.
+// RE-ANCHORED 2026-12-23 (David, fix/stt-mic-volume-1223): channel-device.js touched — _yoyGetMicConstraints()
+// now passes explicit AGC/noiseSuppression/echoCancellation constraints (STT mic gain fix).
+// confirmAndSaveChannel() unchanged; this suite re-run after the change: 3/3 pass.
 "use strict";
 
 const fs = require("fs");

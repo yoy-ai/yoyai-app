@@ -79,6 +79,20 @@ const ORCH_SHA256 = "0cb30ce9270490dd042f88c1e4f367426fb4dc3e0d1689bbc5c9e2b11e0
 // (no paid plan ships). Its IPC handler (account-navigate-pricing in window-startup-handlers.js)
 // and the preload bridge method were deleted in the same change.
 const POST_PIN_REMOVALS = Object.freeze({
+  // [2026-12-21] Learn-My-Style (voice-learning) removed: ai:learn-voice and
+  // ai:get-voice-profile left preload.js + email-handlers.js in the same commit.
+  "ai:learn-voice": "remove-learn-my-style-1221",
+  "ai:get-voice-profile": "remove-learn-my-style-1221",
+  // [2026-12-20] trust ladder removed (Boss directive): the 6 IPC channels
+  // ai:get-trust-level / ai:set-trust-level / ai:get-trusted-senders /
+  // ai:add-trusted-sender / ai:remove-trusted-sender / ai:cancel-auto-send
+  // left preload.js + email-handlers.js in the same commit.
+  "ai:get-trust-level": "remove-trust-ladder-1220",
+  "ai:set-trust-level": "remove-trust-ladder-1220",
+  "ai:get-trusted-senders": "remove-trust-ladder-1220",
+  "ai:add-trusted-sender": "remove-trust-ladder-1220",
+  "ai:remove-trusted-sender": "remove-trust-ladder-1220",
+  "ai:cancel-auto-send": "remove-trust-ladder-1220",
   "save-subagents": "reserve-pro-subagent-1216",
   "get-subagents": "reserve-pro-subagent-1216",
   "autoloop-abort": "4324",
@@ -86,12 +100,30 @@ const POST_PIN_REMOVALS = Object.freeze({
 });
 
 const POST_PIN_CHANNELS = Object.freeze({
+  // [2026-12-24] read-file-b64 — binary-safe read for inline 3D previews
+  // (rich-card-3d.js). The utf8 read-file handler mangles every byte >= 0x80, so
+  // binary STL / GLB could never be previewed. Handler: file-shell-handlers.js.
+  "read-file-b64": "feat-chatroom-3d-preview-1224",
+  // [2026-12-21] email:memory-build / -summary / -search / -open-items — the 4 EmailMemory
+  // IPC handlers shipped in email-handlers.js (build/summary/search/open-items) but had NO
+  // preload bridge method, so the renderer could never read the long-term index (open items
+  // = what still needs the user's reply). Exposed on YOY.emailMemory.memory* + surfaced in
+  // the email wizard in the SAME commit.
+  "email:memory-build": "feat-email-open-items-ui-1221",
+  "email:memory-summary": "feat-email-open-items-ui-1221",
+  "email:memory-search": "feat-email-open-items-ui-1221",
+  "email:memory-open-items": "feat-email-open-items-ui-1221",
   // [2026-12-19] mcp-set-enabled — Extensions MCP on/off persisted (config.enabled):
   // handler in integration-mcp-handlers.js writes the flag then starts/stops. The old
   // mcp-toggle-server was start/stop only (and compared against a status the real
   // manager never emits), so the switch could not pause a server or survive a restart.
   // Lands in the SAME commit as this declaration.
   "mcp-set-enabled": "mcp-toggle-enable-persist-1219",
+  // [2026-12-20] calendar-set-ics-url / calendar-get-ics-url — Google Calendar
+  // no-OAuth path: write/read the secret iCal address (config.calendar.icsUrl).
+  // Google sign-in only grants identity scopes and cannot read calendar events.
+  "calendar-set-ics-url": "google-connectors-honest-no-oauth-1220",
+  "calendar-get-ics-url": "google-connectors-honest-no-oauth-1220",
   // [2026-12-07 PR #5000 Brian] 14-day sign-in ASK (never a wall): the renderer asks the main process
   // whether to show the non-blocking prompt, and reports that it was shown. shouldBlock() is false in
   // every state by construction, so these channels can never gate a turn.

@@ -3,6 +3,10 @@
 
 // [U7 wiring 2026-11-29] per-evaluate timeout guard (BU-gap follow-up — PR #4781 U7)
 const { withEvaluateTimeout } = require("./cdp-evaluate-guard");
+const fs = require("fs");
+
+// [2026-12-25 GAP-C] real files carried in a drag (file drop zones)
+const MAX_DRAG_FILES = 20;
 
 function clampMs(v, d) {
   const n = Number(v);
@@ -60,10 +64,26 @@ async function dragDrop(send, spec) {
     const dwell = clampMs(spec.dwell, 80); // hover dwell before drop
     const entries = payloadEntries(spec.data);
     const points = interpolate(fromX, fromY, toX, toY, step);
+    // [2026-12-25 GAP-C] dragData.files was hard-coded to [] so a real file could
+    // never be dropped on a file drop zone (CDP Input.dispatchDragEvent carries
+    // file paths in dragData.files). Vetted like the upload lane: absolute + on disk.
+    let dragFiles = [];
+    if (spec.filePaths !== undefined && spec.filePaths !== null) {
+      if (!Array.isArray(spec.filePaths)) {
+        return { ok: false, code: "BAD_ARGS", reason: "filePaths must be an array of absolute paths" };
+      }
+      for (const fp of spec.filePaths) {
+        if (typeof fp !== "string" || !/^\//.test(fp)) {
+          return { ok: false, code: "NOT_ABSOLUTE", reason: `path must be absolute: ${fp}` };
+        }
+        if (!fs.existsSync(fp)) return { ok: false, code: "FILE_NOT_FOUND", reason: fp };
+      }
+      dragFiles = spec.filePaths.slice(0, MAX_DRAG_FILES);
+    }
     let lane = "trusted";
     let trustedError = null;
     try {
-      const dtParam = { dragData: { items: entries, files: [] }, dragOperationsMask: 1 };
+      const dtParam = { dragData: { items: entries, files: dragFiles }, dragOperationsMask: 1 };
       await send("Input.dispatchDragEvent", { type: "dragStart", x: fromX, y: fromY, data: dtParam });
       for (const p of points) {
         await send("Input.dispatchDragEvent", { type: "dragOver", x: p.x, y: p.y, data: dtParam });
@@ -109,6 +129,9 @@ async function dragDrop(send, spec) {
       code: "DRAGGED",
       lane,
       ...(trustedError ? { trustedError } : {}),
+      // filesCarried=false when the JS-synthesis fallback ran: page JS cannot put
+      // real disk files into a DataTransfer, so the drop carried no files.
+      ...(dragFiles.length ? { files: dragFiles.length, filesCarried: lane === "trusted" } : {}),
       from: { x: fromX, y: fromY },
       to: { x: toX, y: toY },
     };

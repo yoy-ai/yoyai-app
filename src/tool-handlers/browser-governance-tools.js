@@ -34,10 +34,15 @@ const cdpNav = require("../tools/cdp-nav");
  * (callers and tests key off it); this only attaches the missing instruction.
  */
 const SAFARI_GUIDE = {
+  // [2026-12-24 LANE-WORKFLOW] Never tell the agent to launch Safari from the shell
+  // (that opened Safari + a website nobody asked to see; bare `open -a Safari` = blank window).
+  // Web work belongs to the backend Playwright lane; Safari is a user-lane surface.
   "safari-not-running":
-    "Safari is not running, so AppleScript cannot touch it. Launch+open in ONE step (ALWAYS include a URL — a bare open -a Safari opens a BLANK window that covers the user's screen): " +
-    'shell_exec { command: "open -a Safari <url>" } then retry once — or drive the page with the ' +
-    "YOY Browser / web_* tools instead. Repeating this call without launching Safari cannot succeed.",
+    "Safari is not running, so AppleScript cannot touch it — and you must not launch it from the " +
+    "shell. For web reading / research use the YOY backend browser instead: automate_browser → " +
+    "web_navigate / web_get_text (no window needed). If you truly need the user's own Safari, " +
+    "call control_user_browser first (user lane) and retry once. Repeating this call as-is " +
+    "cannot succeed.",
   "safari-zombie":
     "Safari is running but not answering AppleScript (usually a modal dialog, a permission prompt " +
     "or a hung tab). Bring it to the front, clear the dialog, then retry; if it stays unresponsive, " +
@@ -374,10 +379,33 @@ const _GOVERNANCE_HANDLERS = {
   browser_bridge: _bridgeCall,
 };
 
+// [2026-12-24 LANE-WORKFLOW] Tools that drive the USER's real browser. They follow the
+// declared lane: while the turn is pinned to the YOY backend (automate_browser), these
+// refuse instead of silently reaching the user's Chrome / Safari.
+const USER_LANE_GOV_TOOLS = new Set([
+  "safari_control",
+  "firefox_control",
+  "browser_trusted_input",
+  "browser_render_control",
+  "browser_bridge",
+]);
+
 function applyBrowserGovernanceMixin(Klass) {
   Klass.prototype._browserGovernance = async function (toolName, args) {
     // [debt beat 13:55] thin router — the switch became the handler table above; fail-open doctrine unchanged.
     try {
+      // [2026-12-24 LANE-WORKFLOW] user-lane family is blocked while pinned to the backend lane.
+      if (USER_LANE_GOV_TOOLS.has(toolName) && this._browserLanePin === "yoy") {
+        return {
+          ok: false,
+          success: false,
+          code: "lane-mismatch",
+          error:
+            `${toolName} drives the user's own browser, but this turn is pinned to the YOY backend lane ` +
+            `(Playwright). Use the web_* tools (web_navigate / web_get_text / web_click ...) instead, or ` +
+            `call control_user_browser first if the user's real browser is genuinely needed.`,
+        };
+      }
       const handler = _GOVERNANCE_HANDLERS[toolName];
       if (!handler) return { ok: false, error: `unknown governance tool: ${toolName}` };
       return await handler(args, this);

@@ -75,14 +75,14 @@ function _tmpPath(dir, kind, ext) {
 let _loadConfig = null;
 
 // ── LOCAL TTS — two routes behind one channel (tts:kokoro-speak) ───────────────
-//   Route 1: Kokoro — Python worker (kokoro-onnx), 9 languages / 54 voices
+//   Route 1: Kokoro — Python worker (kokoro-onnx), 10 languages / 47 voices
 //   Route 2: OS Native Voice — Web Speech API, 50+ languages, always available
 // Piper was retired (low quality); this header claimed it as Route 3 long after
 // the code stopped using it, so readers kept "restoring" a removed engine.
 // The worker (src/voice/kokoro-worker.py) also does language detection and
 // MarkItDown conversion. Persistent: first call ~3-8s, then ~0.1-0.5s.
 //
-// Uses kokoro-onnx Python package via subprocess for full 9-language support.
+// Uses kokoro-onnx Python package via subprocess for full 10-language support.
 
 // ── PyWorker — shared Python subprocess ──────────────────────────────────────────
 let _pyW = null;
@@ -492,10 +492,7 @@ function _nativeDarwinSpeak(text, voice, speed, lang, tmpDir, wavPath) {
   try {
     execFileSync("say", args, { timeout: 15000, stdio: "ignore", windowsHide: true });
   } catch (_e) {
-    console.warn(
-      "[TTS] macOS 'say' failed (voice=" + voice + ") — falling back to Edge neural:",
-      _e && _e.message,
-    );
+    console.warn("[TTS] macOS 'say' failed (voice=" + voice + ") — falling back to Edge neural:", _e && _e.message);
     _sayOk = false;
   }
   if (_sayOk) {

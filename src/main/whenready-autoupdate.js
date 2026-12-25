@@ -91,7 +91,9 @@ function registerAutoUpdate(ctx) {
 
   // ── AUTO-UPDATE — staggered schedule (anti update-storm; Chrome/VS Code/Sparkle
   // practice: every device checks at a DIFFERENT time so 10k+ users never hammer
-  // GitHub simultaneously). 1. Startup 30–90s jitter (de-sync 9am spike);
+  // GitHub simultaneously). 1. Startup check fires immediately (1.5s after
+  // whenReady) — Boss directive 2026-12-22: the first launch after a fix
+  // must see the update, not 30–90s later;
   // 2. Daily per-device random minute in 09:00–23:00 local (seeded machine-id+date:
   // stable per day, drifts daily); 3. Interval 6h ± 30min. electron-updater
   // downloads + installs on next quit automatically.
@@ -155,15 +157,17 @@ function registerAutoUpdate(ctx) {
       _send("update-error", { message });
     });
 
-    // Startup check: 30–90s random delay so window + AI init don't compete
-    // with the download, and mass startup (e.g. everyone launching at 9am)
-    // stays spread out instead of synchronized.
+    // Startup check: fire at the EARLIEST moment after whenReady — Boss
+    // directive 2026-12-22: a user who opens YOY, finds it broken and quits
+    // within 30s must still get the fix. Fixed 1.5s lets the window + AI init
+    // paint without competing with the download; anti-thundering-herd now
+    // rests on the per-device daily minute + the 6h ± 30min interval.
     _schedule(
       () => {
         logger.debug("[AutoUpdate] Startup check (dual-source)...");
         dualUpdater.checkForUpdates().catch((e) => logger.debug("[AutoUpdate] Startup check:", e.message));
       },
-      (30 + Math.random() * 60) * 1000,
+      1500,
       generation,
     );
 

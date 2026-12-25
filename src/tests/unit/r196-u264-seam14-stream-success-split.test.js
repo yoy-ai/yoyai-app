@@ -49,16 +49,19 @@ describe("r196-u264-seam14-stream-success-split", () => {
           /^['"]use strict['"];/.test(partSrc) && /module\.exports = \{ fire \};/.test(partSrc),
       );
       check(
-        "G2 verbatim zone present in part, sha1 0af347e73074",
+        "G2 verbatim zone present in part, sha1 f1e5ca2ef6de",
         () =>
           // [2026-11-04] re-pinned: the zone gained the API-health-monitor success
           // bridge (reportSuccess with real latency, ~20L, sandbox#1164). Same
           // treatment as the r96 chatTarget / r204 warm-up re-pins: the guard's job
           // is to catch UNREVIEWED edits — this one is reviewed and documented.
+          // [2026-12-21 re-pin root-fix empty-answer recovery] zone gained the bounded
+          // re-ask after an empty answer (empty-answer-recovery.js: ai@6 exits the loop
+          // before stopWhen when a step has no tool calls). Measured 4x on 2026-12-20.
           // [2026-12-16 re-pin Charles #5188] zone gained the empty-response LIVE-PAINT block
           // (+17L after buildEmptyResponseFallback: _fullTextIsError = true + onStream(fullText)) —
           // Fay 09:06/10:03 "no reply, no error": the fallback text never reached the bubble.
-          !!zm && sha1(zm[1]).startsWith("0af347e73074"),
+          !!zm && sha1(zm[1]).startsWith("f1e5ca2ef6de"),
       );
       check(
         "G3 zone content anchors intact (S1/truncation/playbook/quality-gate)",
@@ -159,7 +162,7 @@ describe("r196-u264-seam14-stream-success-split", () => {
           // landed inside the island. 282L at re-pin time.
           // [2026-12-16 re-pin #5188] part ceiling 294 -> 316 at 296L: the empty-response live-paint
           // block (+17L) lives in the seam-14 zone. Host bracket unchanged (978L).
-          hostLines >= 724 && hostLines <= 982 && partLines >= 224 && partLines <= 316, // [2026-12-13 re-pin #5051 #960-d] host 975->982: +4L agent-run-inner.js (974->978L), island sha green, // [2026-11-13 re-pin] host ceiling 820->960 at 935L: sanctioned NON-seam-14 growth — c96125fa8(+46 V6 P2 archive-first) f48f54ac2(+11 V6 P3 telemetry) 234d75651(+57 A106 restore) c56cfe8d3(+12 history sanitize) ed37c9fe1(+9 prompt window cap); G2 verbatim-zone sha d675215d0d48 + G4-G10 island-shape checks all green = island untouched, pure size-ratchet drift
+          hostLines >= 724 && hostLines <= 994 && partLines >= 224 && partLines <= 345, // [2026-12-21 re-pin root-fix] part ceiling 316 -> 345 at 335L: +18L bounded empty-answer re-ask (empty-answer-recovery.js) inside the seam-14 zone (G2 sha re-pinned). Host unchanged (990L). // [2026-12-20 re-pin launch-2] host 982->994: +12L emotional-prime wiring (seam-14 island untouched, G2 sha green — size drift only) // [2026-12-13 re-pin #5051 #960-d] host 975->982: +4L agent-run-inner.js (974->978L), island sha green, // [2026-11-13 re-pin] host ceiling 820->960 at 935L: sanctioned NON-seam-14 growth — c96125fa8(+46 V6 P2 archive-first) f48f54ac2(+11 V6 P3 telemetry) 234d75651(+57 A106 restore) c56cfe8d3(+12 history sanitize) ed37c9fe1(+9 prompt window cap); G2 verbatim-zone sha d675215d0d48 + G4-G10 island-shape checks all green = island untouched, pure size-ratchet drift
       );
       check("G13 EOL hygiene: part is LF-only", () => !partSrc.includes("\r"));
       check("G14 r186 roster lists r196", () =>

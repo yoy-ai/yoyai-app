@@ -130,6 +130,8 @@
       _el.style.display = "flex";
       _open = true;
       _startStatusPoll();
+      var _tb = document.getElementById("yoy-topic-toggle");
+      if (_tb) _tb.setAttribute("aria-expanded", "true");
       _el.style.opacity = "0";
       _el.style.transform = "translateY(-6px)";
       _el.style.transition = "opacity .15s ease, transform .15s ease";
@@ -144,6 +146,8 @@
     if (_el) _el.style.display = "none";
     _open = false;
     _stopStatusPoll();
+    var _tb = document.getElementById("yoy-topic-toggle");
+    if (_tb) _tb.setAttribute("aria-expanded", "false");
   }
 
   window.HamburgerMenu = { toggle, hide, show: toggle };

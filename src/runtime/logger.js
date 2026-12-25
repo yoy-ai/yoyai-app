@@ -68,6 +68,33 @@ function _noteWriteFailure(site, err) {
   }
 }
 
+// Optional main-process file mirror. main/log-sink owns main.log for console.*;
+// logger.* writes process.stdout/stderr directly by design, which that tee
+// never sees — so MCP (and other logger.*) lines never landed in main.log.
+// Lazy + fail-open: the sink is a no-op until init() runs (HQ builds).
+let _mainSinkProbed = false;
+let _mainSink = null;
+function _getMainSink() {
+  if (_mainSinkProbed) return _mainSink;
+  _mainSinkProbed = true;
+  try {
+    const sink = require("../main/log-sink");
+    if (sink && typeof sink.write === "function") _mainSink = sink;
+  } catch (_) {
+    _mainSink = null;
+  }
+  return _mainSink;
+}
+function _toMainSink(level, out) {
+  try {
+    const sink = _getMainSink();
+    if (sink) sink.write(String(level).toUpperCase(), [String(out).replace(/\n$/, "")]);
+  } catch (_) {
+    /* logging must never throw */
+    _mainSink = null; // disable the mirror if the sink throws
+  }
+}
+
 function log(level, msg, ...args) {
   let out;
   try {
@@ -139,7 +166,7 @@ function log(level, msg, ...args) {
       } catch (_) {
         /* best-effort: disk full — non-fatal, safe to ignore */
         _noteWriteFailure("stdout-info", _);
-    }
+      }
     }
   } else {
     // debug only shows when explicitly enabled
@@ -149,8 +176,19 @@ function log(level, msg, ...args) {
       } catch (_) {
         /* best-effort: disk full — non-fatal, safe to ignore */
         _noteWriteFailure("stdout-debug", _);
+      }
     }
+  }
+  // Mirror to main.log when this level was actually emitted (debug skipped —
+  // it is only on when YOY_DEBUG, and main.log is the prod-facing log).
+  try {
+    const _infoEmitted = isDebug() || !isProduction();
+    if (level === "error" || level === "warn" || (level === "info" && _infoEmitted)) {
+      _toMainSink(level, out);
     }
+  } catch (_) {
+    /* logging must never throw */
+    _noteWriteFailure("main-sink-mirror", _);
   }
 }
 
@@ -172,7 +210,11 @@ const logger = {
   // Raw passthrough (for cases where we need unformatted output)
   // Raw passthrough - same ENOSPC contract as log(): writing must never be fatal.
   raw: (msg, ...args) => {
-    try { process.stdout.write(String(msg) + '\n'); } catch (_) { console.error('[logger] raw passthrough failed:', _ && _.message); }
+    try {
+      process.stdout.write(String(msg) + "\n");
+    } catch (_) {
+      console.error("[logger] raw passthrough failed:", _ && _.message);
+    }
   },
 };
 

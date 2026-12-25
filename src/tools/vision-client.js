@@ -48,7 +48,96 @@ const _normalizeProvider = (p) => {
     .trim();
   return PROVIDER_ALIASES[k] || k;
 };
-const _baseUrlForProvider = (p) => BASE_URLS[_normalizeProvider(p)] || BASE_URLS.openai;
+// No silent OpenAI fallback: an unknown provider resolves to null so the caller
+// can fall through / report honestly instead of posting to api.openai.com.
+const _baseUrlForProvider = (p) => BASE_URLS[_normalizeProvider(p)] || null;
+
+// ── Registry-driven vision defaults (only truth) ─────────────────────────────
+// The registry decides which model is the cheapest vision-capable model on a
+// given provider. PROVIDER_DEFAULTS above is a last resort for a missing file.
+const _vrFs = require("fs");
+const _vrPath = require("path");
+const _vrOs = require("os");
+const _VR_TTL_MS = 5 * 60 * 1000;
+const _VR_COST_RANK = { free: 0, $: 1, $$: 2, $$$: 3 };
+let _vrProviders = null;
+let _vrAt = 0;
+let _vrRegistryMisses = 0; // bounded stat: unreadable candidates seen this process
+
+function _vrRegistryPaths() {
+  const out = [];
+  try {
+    out.push(_vrPath.join(_vrOs.homedir(), "YOY", "workspace", "ai-model-registry.json"));
+  } catch (_e) {
+    _vrRegistryMisses += 1; // homedir unavailable — workspace copy skipped
+    console.warn("[VisionClient] vision registry: homedir unavailable — workspace copy skipped:", _e && _e.message);
+  }
+  out.push(_vrPath.join(__dirname, "..", "ai", "ai-model-registry.json"));
+  return out;
+}
+
+function _vrLoadProviders() {
+  const now = Date.now();
+  if (_vrProviders && now - _vrAt < _VR_TTL_MS) return _vrProviders;
+  for (const p of _vrRegistryPaths()) {
+    try {
+      const j = JSON.parse(_vrFs.readFileSync(p, "utf8"));
+      if (j && j.providers && Object.keys(j.providers).length) {
+        _vrProviders = j.providers;
+        _vrAt = now;
+        return _vrProviders;
+      }
+    } catch (_e) {
+      _vrRegistryMisses += 1; // missing/unreadable candidate — try the next one
+      console.warn("[VisionClient] vision registry candidate unreadable:", p, _e && _e.message);
+    }
+  }
+  _vrProviders = {};
+  _vrAt = now;
+  return _vrProviders;
+}
+
+/** Cheapest vision-capable model for a provider, from the registry. null = none known. */
+function _registryVisionDefault(provider) {
+  const entry = _vrLoadProviders()[_normalizeProvider(provider)];
+  if (!entry || !entry.models) return null;
+  const cands = [];
+  for (const [id, m] of Object.entries(entry.models)) {
+    if (!m || m.hidden === true) continue;
+    const caps = m.capabilities || {};
+    if (!(caps.visionChat === true || caps.imageIn === true)) continue;
+    cands.push({
+      id,
+      tier: _VR_COST_RANK[m.costTier] === undefined ? 9 : _VR_COST_RANK[m.costTier],
+      costIn: typeof m.costIn === "number" ? m.costIn : Infinity,
+    });
+  }
+  if (!cands.length) return null;
+  cands.sort((a, b) => a.tier - b.tier || a.costIn - b.costIn);
+  return { model: cands[0].id, free: cands[0].tier === 0 };
+}
+
+// Reverse lookup: which provider OWNS this model id? Registry first, then the
+// model-id family prefix. null when nothing matches — never "openai by default".
+const _MODEL_FAMILY_RULES = Object.freeze([
+  [/^(gpt-|chatgpt-|o[1-9](-|$)|dall-e-|tts-|whisper-)/i, "openai"],
+  [/^gemini/i, "google"],
+  [/^glm/i, "zai"],
+  [/^claude/i, "anthropic"],
+  [/^deepseek/i, "deepseek"],
+]);
+function _providerForModel(modelId) {
+  const id = String(modelId || "").trim();
+  if (!id) return null;
+  const providers = _vrLoadProviders();
+  for (const [name, entry] of Object.entries(providers)) {
+    if (entry && entry.models && Object.hasOwn(entry.models, id)) return _normalizeProvider(name);
+  }
+  for (const [re, prov] of _MODEL_FAMILY_RULES) {
+    if (re.test(id)) return prov;
+  }
+  return null;
+}
 
 // SpecialistRouter for chat-provider-first vision routing
 var _specialistRouter = null;
@@ -71,7 +160,9 @@ function detectVisionProvider(apiKeys, currentProvider) {
         currentProvider: currentProvider || "",
         apiKeys: apiKeys,
       });
-      if (srResult?.apiKey) {
+      // Only accept a router result we can actually address (known base URL) —
+      // never silently post a provider to api.openai.com.
+      if (srResult?.apiKey && _baseUrlForProvider(srResult.provider)) {
         return {
           provider: srResult.provider,
           key: srResult.apiKey,
@@ -85,20 +176,23 @@ function detectVisionProvider(apiKeys, currentProvider) {
     }
   }
 
-  // ── Fallback: manual detection (old logic) ──
+  // ── Fallback: manual detection — registry-driven (only truth) ──
+  // Every declared provider is eligible (not just the 3 in PROVIDER_DEFAULTS);
+  // the cheapest vision-capable model comes from the registry.
   for (const entry of apiKeys) {
     if (!entry?.key) continue;
     const declared = _normalizeProvider(entry.provider);
-    // Declared provider wins (unchanged precedence); key prefix is the last resort.
-    const provider = Object.hasOwn(PROVIDER_DEFAULTS, declared)
-      ? declared
-      : entry.key.startsWith("AIza")
-        ? "google"
-        : entry.key.startsWith("sk-")
-          ? "openai"
-          : null;
+    // Declared provider wins; key prefix is the last resort.
+    const provider =
+      declared || (entry.key.startsWith("AIza") ? "google" : entry.key.startsWith("sk-") ? "openai" : null);
     if (!provider) continue;
-    return { provider, key: entry.key, ...PROVIDER_DEFAULTS[provider] };
+    const baseUrl = _baseUrlForProvider(provider);
+    if (!baseUrl) continue;
+    const reg = _registryVisionDefault(provider);
+    const fb = Object.hasOwn(PROVIDER_DEFAULTS, provider) ? PROVIDER_DEFAULTS[provider] : null;
+    const model = (reg && reg.model) || (fb && fb.model) || null;
+    if (!model) continue; // this provider has no voice in vision — try the next saved key
+    return { provider, key: entry.key, model, baseUrl, free: reg ? reg.free : !!(fb && fb.free) };
   }
   return null;
 }
@@ -106,9 +200,12 @@ function detectVisionProvider(apiKeys, currentProvider) {
 class VisionClient {
   constructor(options = {}) {
     this._apiKey = options.apiKey || null;
-    this._model = options.model || "gpt-4o-mini";
-    this._provider = options.provider || "openai";
-    this._baseUrl = options.baseUrl || BASE_URLS.openai;
+    // No OpenAI assumption: provider comes from the caller, or — when only a model
+    // was supplied — is DERIVED from that model (registry owner first, then the
+    // model-id family prefix). Nothing is ever defaulted to "openai".
+    this._model = options.model || null;
+    this._provider = options.provider || (this._model ? _providerForModel(this._model) : null);
+    this._baseUrl = options.baseUrl || (this._provider ? _baseUrlForProvider(this._provider) : null);
     this._maxTokens = options.maxTokens || 1024;
     this._timeout = options.timeout || 15000;
     this._logger = options.logger || console;

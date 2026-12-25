@@ -26,6 +26,9 @@ import { zipSync, strToU8 } from "fflate";
 const CWD = process.cwd();
 const ACO = path.join(CWD, "src/runtime/sdk/aco.js");
 const LBS = path.join(CWD, "src/runtime/sdk/lesson-backfill-scheduler.js");
+// [lesson-hit 2026-12-22] Backfill v4 adds the fleet-hub dir — read the version
+// from the module so a future bump never needs a test edit.
+const BFV = require(LBS).BACKFILL_VERSION;
 const AX = path.join(CWD, "src/ai/archive-extractor.js");
 const DX = path.join(CWD, "src/ai/document-extractor.js");
 const DX_PATH = path.join(CWD, "src/runtime/logger.js");
@@ -107,7 +110,7 @@ describe("A. aco.js offloadOversizeMessage — artifact write failure", () => {
 describe("B. lesson-backfill-scheduler — completion flag integrity", () => {
   function makeDataDir() {
     const dataDir = tmpRoot("laneb-lbs-");
-    const vectors = path.join(dataDir, "profile", "memories", "dci", "vectors");
+    const vectors = path.join(dataDir, "vectors"); // [flag-home 2026-12-22] flag now lives beside the live index
     fs.mkdirSync(vectors, { recursive: true });
     return { dataDir, vectors };
   }
@@ -180,7 +183,7 @@ describe("B. lesson-backfill-scheduler — completion flag integrity", () => {
     await vi.advanceTimersByTimeAsync(46_000);
     const flagPath = path.join(vectors, ".lessons-backfilled");
     expect(fs.existsSync(flagPath)).toBe(true);
-    expect(JSON.parse(fs.readFileSync(flagPath, "utf8")).v).toBe(3);
+    expect(JSON.parse(fs.readFileSync(flagPath, "utf8")).v).toBe(BFV);
     const c = lbs.__getLaneBBackfillCountersForTest();
     expect(c.backfillFlagReadFailures).toBe(0);
     expect(c.backfillFlagWriteFailures).toBe(0);
@@ -199,7 +202,7 @@ describe("B. lesson-backfill-scheduler — completion flag integrity", () => {
     const { dataDir, vectors } = makeDataDir();
     const poisoned = {
       at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // fresh (2 days) — age check alone would trust it
-      v: 3,
+      v: BFV,
       indexed: 0,
       skipped: 4532,
       total: 4532,
@@ -227,7 +230,7 @@ describe("B. lesson-backfill-scheduler — completion flag integrity", () => {
     const { dataDir, vectors } = makeDataDir();
     const verified = {
       at: new Date().toISOString(),
-      v: 3,
+      v: BFV,
       indexed: 1,
       skipped: 0,
       total: 1,

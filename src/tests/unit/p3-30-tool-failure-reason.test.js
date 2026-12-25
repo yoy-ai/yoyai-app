@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-20d] src/tool-handlers/executor-tail-family.js touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
 /**
  * [P3-30 2026-10-27 fleet audit] A failed tool call must never be recorded as
  * `error: undefined`.

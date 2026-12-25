@@ -120,7 +120,13 @@ function register(ipcMain, deps) {
 
   ipcMain.handle("plugin-remove-skill", async (event, skillId) => _viaSlotMgr("removeSkill", skillId));
 
-  ipcMain.handle("plugin-toggle-skill", async (event, skillId, enabled) => _viaSlotMgr("toggleSkill", skillId, enabled));
+  // [usr 2026-12-22] A skill pause/resume changes what USER SETUP reports —
+  // drop the user-situation cache so the next turn is not 60s-stale.
+  ipcMain.handle("plugin-toggle-skill", async (event, skillId, enabled) => {
+    const res = _viaSlotMgr("toggleSkill", skillId, enabled);
+    require("../runtime/sdk/user-situation-registry").invalidateSafe();
+    return res;
+  });
 
   ipcMain.handle("plugin-context-stats", async () => {
     const mgr = global.pluginSlotManager;

@@ -41,8 +41,12 @@ describe("r209 - u273 routine-agent execution-history split lineage", () => {
     // [2026-11-19 re-pin, debt/ra-idx88] init() CC38→0 surgery extracted 8 single-owner
     // helpers (feature wiring + re-init branches). Host shape-only change: sha/line
     // pins re-measured; zone (part) pins + G4–G7 lineage/behaviour all unchanged.
-    ck("G1.1 host sha1 pin", sha1(hBuf) === "e3b83e694a1cba8f671f98146f39ae61cc111c9c");
-    ck("G1.2 host 777L (<=800)", hContent === 777 && hContent <= 800);
+    // [2026-12-23 re-anchor] enquiry-watch wiring: _wireEnquiryWatch() added after _wireSmartMonitor ->
+    // host +16L (781 -> 797), sha re-measured. The execution-history split zone (G2/G3/G7) untouched.
+    // [2026-12-24 re-anchor] meeting-reminder wiring: one-line require + initFromAgent(this) after
+    // _wireMorningBriefing -> host +1L (797 -> 798), sha re-measured. Zone (G2/G3/G7) untouched.
+    ck("G1.1 host sha1 pin", sha1(hBuf) === "1e3723e0a9b821e5a8ff372dc9b7df246847e2d3");
+    ck("G1.2 host 798L (<=800)", hContent === 798 && hContent <= 800);
     ck("G1.3 host LF-only", !hBuf.toString("binary").includes("\r\n"));
     ck("G1.4 host no BOM", !(hBuf[0] === 0xef && hBuf[1] === 0xbb && hBuf[2] === 0xbf));
     ck("G1.5 host trailing NL", h.endsWith("\n"));

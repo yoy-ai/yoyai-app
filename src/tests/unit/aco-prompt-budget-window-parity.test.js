@@ -21,21 +21,31 @@ function historyOfChars(totalChars, per = 2000) {
   return Array.from({ length: n }, (_, i) => ({ role: "user", content: "x".repeat(per) + i }));
 }
 
+// [2026-12-24 re-anchor] budget is TOKENS (CJK-aware estimate): window × SAFETY_RATIO.
+const { estimateTextTokens } = require("../../runtime/sdk/script-weights");
+
+function historyOfTokens(targetTokens, per = 2000) {
+  // "x" Latin → ~5 chars/token; size each message from the real estimator.
+  const perTokens = estimateTextTokens("x".repeat(per));
+  const n = Math.max(1, Math.ceil(targetTokens / perTokens));
+  return Array.from({ length: n }, (_, i) => ({ role: "user", content: "x".repeat(per) + i }));
+}
+
 describe("[#5074] prompt-budget must use the window it is given, not a hardcoded floor", () => {
-  it("with a 1M window, a 1.6M-char history fits without dropping anything", () => {
+  it("with a 1M window, a history at 90% of the token budget fits without dropping anything", () => {
     const W = 1_000_000;
-    const budgetChars = Math.floor(W * CHARS_PER_TOKEN * SAFETY_RATIO);
-    const history = historyOfChars(Math.floor(budgetChars * 0.9));
+    const budgetTokens = Math.floor(W * SAFETY_RATIO);
+    const history = historyOfTokens(Math.floor(budgetTokens * 0.9));
     const r = applyPromptBudget(history, { windowTokens: W });
     expect(r.dropped).toBe(0);
-    expect(r.budget).toBe(budgetChars);
+    expect(r.budget).toBe(budgetTokens);
   });
 
   it("the same history is shredded when the window is the old default (documents the bug)", () => {
-    const history = historyOfChars(1_600_000);
+    const history = historyOfTokens(300_000);
     const r = applyPromptBudget(history, { windowTokens: DEFAULT_WINDOW_TOKENS });
     expect(r.dropped).toBeGreaterThan(0);
-    expect(r.budget).toBe(Math.floor(DEFAULT_WINDOW_TOKENS * CHARS_PER_TOKEN * SAFETY_RATIO));
+    expect(r.budget).toBe(Math.floor(DEFAULT_WINDOW_TOKENS * SAFETY_RATIO));
   });
 
   it("env override is honoured when no explicit window is passed", () => {
@@ -43,7 +53,7 @@ describe("[#5074] prompt-budget must use the window it is given, not a hardcoded
     process.env.YOY_MODEL_WINDOW_TOKENS = "500000";
     try {
       const r = applyPromptBudget(historyOfChars(1000), {});
-      expect(r.budget).toBe(Math.floor(500000 * CHARS_PER_TOKEN * SAFETY_RATIO));
+      expect(r.budget).toBe(Math.floor(500000 * SAFETY_RATIO));
     } finally {
       if (prev === undefined) delete process.env.YOY_MODEL_WINDOW_TOKENS;
       else process.env.YOY_MODEL_WINDOW_TOKENS = prev;

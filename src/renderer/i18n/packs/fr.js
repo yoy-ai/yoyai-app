@@ -4,6 +4,14 @@
 (function () {
   var G = typeof window !== "undefined" ? window : globalThis;
   G.TRANSLATIONS["fr"] = {
+    any_intro_title: "Discutez avec YOY depuis votre téléphone",
+    any_intro_body:
+      "Connectez YOY à une messagerie que vous utilisez déjà. Votre assistant vous suit partout — même cerveau, mêmes souvenirs, mêmes réglages. Posez des questions, envoyez des fichiers ou lancez des tâches depuis votre téléphone sans ouvrir l'application de bureau.",
+    any_intro_recommended: "⭐ Recommandé : Telegram — le plus simple à configurer, environ 5 minutes",
+    any_intro_recommended_why:
+      "Pas de compte professionnel, pas de serveur, pas de vérification. Choisissez Telegram ci-dessous et suivez trois étapes courtes.",
+    any_intro_pc_note: "Laissez votre ordinateur allumé — YOY s'exécute sur votre ordinateur et répond de là.",
+    any_recommended: "⭐ Recommandé",
     acc_try_again: "Réessayer",
     acc_contact_support: "Contacter le support",
     acc_custom_timezone_system_detected: "Fuseau horaire personnalisé. Détecté par le système : {tz}.",
@@ -167,26 +175,24 @@
     ext_local_runs_on_this_computer: "Local (fonctionne sur cet ordinateur)",
     asst_scheduled_tasks_proactive_reminders: "Tâches programmées + rappels proactifs",
     asst_scheduled_tasks: "Tâches programmées",
+    asst_morning_briefing: "Briefing matinal",
+    asst_morning_briefing_desc:
+      "Un résumé quotidien de votre boîte mail, calendrier et actualités, prêt au début de la journée.",
+    asst_morning_briefing_time: "Heure",
     asst_safety_privacy: "Sécurité et confidentialité",
-    asst_safest_you_approve_every_email: "Le plus sûr — vous approuvez chaque e-mail",
     asst_remove_all_credentials_and_stop_ai_act: "Supprimer tous les identifiants et arrêter les actions IA",
     asst_remembers_your_preferences_people_and_:
       "Se souvient de vos préférences, contacts et projets d'une conversation à l'autre",
-    asst_proactive_suggestions_still_needs_appr: "Suggestions proactives, approbation toujours requise",
     asst_opens_apps_fills_forms_automates_repet:
       "Ouvre des applications, remplit des formulaires, automatise les tâches répétitives",
     asst_once_your_email_is_connected_yoy_can_s:
       "Une fois votre e-mail connecté, YOY peut rechercher, résumer, classer et rédiger des réponses pour votre boîte de réception — toujours avec votre approbation avant tout envoi.",
     asst_once_your_calendar_is_connected_yoy_ca:
       "Une fois votre calendrier connecté, YOY peut consulter votre emploi du temps, trouver des créneaux libres, détecter les conflits et vous rappeler avant les réunions. Demandez simplement à YOY dans la conv",
-    asst_not_learned_yet: "Pas encore appris",
-    asst_no_trusted_senders_added_yet: "Aucun expéditeur de confiance ajouté pour l'instant.",
     asst_no_activity_yet: "Aucune activité pour l'instant",
     asst_new_task: "+ Nouvelle tâche",
-    asst_my_writing_style: "Mon style d'écriture",
     asst_live_search_deep_research_web_reading_:
       "Recherche en direct, recherche approfondie, lecture web avec sources citées",
-    asst_learn_my_style: "Apprendre mon style",
     any_wecom_2: "wecom",
     any_wecom: "WeCom",
     any_waiting_for_scan: "En attente du scan...",
@@ -551,7 +557,7 @@
     mem_ph_searchfiles: "Rechercher des fichiers…",
     mem_permanently_deletes_everything_yoy_has:
       "supprime définitivement tout ce que YOY a appris sur vous — toutes les conversations, faits, préférences et historique.",
-    mem_pause: "⏸ Pause",
+    mem_pause: "⏸ Mettre en pause",
     mem_openclaw: "OpenClaw",
     mem_open_folder: "Ouvrir le dossier",
     mem_file_access_unlocked: "(accès aux fichiers déverrouillé)",
@@ -588,12 +594,13 @@
     ext_extensions: "Extensions",
     ext_everything_installed_on_this_device_mc:
       "Tout ce qui est installé sur cet appareil — compétences MCP et connexions d'outils au même endroit. Activez, mettez en pause ou supprimez à volonté.",
-    ext_encrypted_email_calendar_via_proton_br: "E-mail chiffré + calendrier via Proton Bridge (IMAP/CalDAV).",
+    ext_encrypted_email_calendar_via_proton_br:
+      "E-mail chiffré via Proton Bridge (IMAP). L'agenda n'est pas encore pris en charge pour Proton.",
     ext_email_via_yahoo_imap_requires_app_pass:
       "E-mail via Yahoo IMAP. Nécessite un mot de passe d'application depuis les réglages de sécurité du compte Yahoo.",
-    ext_email_calendar_via_zoho_imapcaldav: "E-mail + calendrier via Zoho IMAP/CalDAV.",
+    ext_email_calendar_via_zoho_imapcaldav: "E-mail via Zoho IMAP. L'agenda n'est pas encore pris en charge pour Zoho.",
     ext_email_calendar_via_icloud_requires_app:
-      "E-mail + calendrier via iCloud. Nécessite un mot de passe spécifique depuis appleid.apple.com.",
+      "E-mail via iCloud (IMAP). Nécessite un mot de passe d'application depuis appleid.apple.com. Pour l'agenda, utilisez la carte Apple iCloud Calendar.",
     ext_email_calendar_cloud_drive: "E-mail, calendrier et stockage cloud",
     ext_email_calendar_and_onedrive_connect_wi:
       "E-mail, calendrier et OneDrive. Connectez-vous avec votre compte Microsoft.",
@@ -601,8 +608,6 @@
       "Packs de compétences vérifiés et sélectionnés — sources officielles, zéro clé API. Un clic installe tout le pack.",
     ext_connected: "Connecté",
     asst_view_activity: "Voir l'activité",
-    asst_trusted_senders: "Expéditeurs de confiance",
-    asst_trust_level: "Niveau de confiance",
     asst_timed_checks_reminders_and_monitoring_:
       "Vérifications programmées, rappels et surveillance en pilote automatique",
     asst_smart_chat_longterm_memory: "Chat intelligent + mémoire à long terme",
@@ -670,8 +675,6 @@
       "Connectez-vous via le protocole Matrix. Compatible avec Element et tout client Matrix.",
     any_connect_via_line_messaging_api_require:
       "Connectez-vous via l'API LINE Messaging. Nécessite un compte LINE Business.",
-    any_connect_via_facebook_messenger_platfor:
-      "Connectez-vous via la plateforme Facebook Messenger. Nécessite une Page Facebook.",
     any_connect_via_dingtalk_open_platform_pop:
       "Connectez-vous via DingTalk Open Platform. Populaire dans les entreprises et écoles chinoises.",
     any_connect_up_to: "Connectez jusqu'à",
@@ -744,12 +747,12 @@
     sec_captcha_title: "Résolution de CAPTCHA",
     sec_captcha_optional_pill: "Optionnel · tiers",
     sec_captcha_card_desc:
-      "When enabled, YOY can send CAPTCHA images and page URLs to a third-party service so you do not have to solve them yourself.",
+      "Lorsque cette option est activée, YOY peut envoyer les images CAPTCHA et les URL des pages à un service tiers afin que vous n'ayez pas à les résoudre vous-même.",
     sec_captcha_toggle_label: "Autoriser YOY à résoudre les CAPTCHAs avec un service tiers",
     sec_captcha_privacy_note:
-      "When this is on, the CAPTCHA image and the page URL are sent to the provider you choose below. While it is off, nothing leaves your Mac. Review that provider's privacy policy before enabling it.",
+      "Lorsque cette option est activée, l'image CAPTCHA et l'URL de la page sont envoyées au fournisseur que vous choisissez ci-dessous. Lorsqu'elle est désactivée, rien ne quitte votre Mac. Consultez la politique de confidentialité de ce fournisseur avant de l'activer.",
     sec_captcha_provider_label: "Fournisseur",
-    sec_captcha_provider_none: "Not configured",
+    sec_captcha_provider_none: "Non configuré",
     sec_captcha_key_label: "Clé API",
     sec_captcha_key_helper: "Stockée dans le trousseau de votre Mac, jamais dans un fichier de configuration.",
     sec_captcha_key_save_btn: "Enregistrer",
@@ -775,7 +778,6 @@
     sec_allow_yoy_to_open_a_browser_window_on_:
       "Autorisez YOY à ouvrir une fenêtre de navigateur sur votre bureau pour consulter et interagir ensemble sur des sites web.",
     sec_allow_shell_commands: "Autoriser les commandes shell",
-    sec_allow_mcp_plugins: "Autoriser les extensions MCP",
     sec_ai_agent_mode_locked_by_default: "Mode agent IA — Verrouillé par défaut",
     sec_ai_agent_mode_active_all_capabilities_:
       "⚠️ Mode agent IA actif — toutes les capacités ci-dessous sont verrouillées par défaut.",
@@ -877,7 +879,7 @@
     sk_voice_clone: "Clonage de voix :",
     sk_voice_camera: "Voix et caméra",
     sk_voice: "Voix :",
-    sk_vision: "✓ Vision",
+    sk_vision: "✓ Perception visuelle",
     sk_video_studio: "Studio vidéo",
     sk_video_generation_uses_your_chosen_prov:
       "La génération vidéo utilise le fournisseur et le modèle choisis ci-dessous. Elle ne bascule pas vers votre clé de chat principale.",
@@ -889,7 +891,7 @@
     adv_available_to_all_users: "Disponible pour tous les utilisateurs",
     adv_auto_test: "🧪 Test auto",
     adv_auto_research: "🔍 Recherche auto",
-    adv_auto_loop: "Deep Work",
+    adv_auto_loop: "Travail en profondeur",
     adv_auto_debug: "🐞 Débogage auto",
     adv_authentication: "🔐 Authentification",
     adv_alwaysactive_safety_gates: "Garde-fous toujours actifs",
@@ -920,8 +922,6 @@
     sk_generate_original_music_and_audio_uses:
       "Générez de la musique et de l'audio originaux. Utilise automatiquement votre meilleure clé disponible.",
     sk_generate_imagevideo_edit: "(Génération + Image→Vidéo + retouche)",
-    sk_generate_images_from_text_uses_your_be:
-      "Générez des images à partir de texte. Utilise automatiquement votre meilleure clé disponible.",
     sk_generate_edit: "(Génération + retouche)",
     sk_full_file_system_access: "🔒 Accès complet au système de fichiers",
     sk_for_9_languages_highest_quality: "pour 9 langues (qualité maximale),",
@@ -944,7 +944,7 @@
     rt_when_enabled_yoy_may_skip_keys_that_ar: "Lor",
     rt_what_to_do: "Que faire :",
     rt_welcome_to_yoy: "Bienvenue sur YOY !",
-    rt_valid_reports_earn_free_subscription_t: "Thanks for helping improve YOY!",
+    rt_valid_reports_earn_free_subscription_t: "Merci d'aider à améliorer YOY !",
     rt_unknown: "Inconnu",
     rt_type: "Type :",
     rt_trust_this_action_in_future: "🤝 Faire confiance à cette action à l'avenir ?",
@@ -1200,8 +1200,6 @@
     mem_imported_memories_are_added_alongside_:
       "Les souvenirs importés s'ajoutent aux souvenirs actuels. Rien n'est supprimé. En cas de conflit, la version la plus récente est conservée.",
     mem_import_workspace_memory_files_md_json: "Importer des fichiers de souvenirs de l'espace de travail (.md, .json)",
-    mem_paste_step1_copy_prompt:
-      "1. Copie cette invite et colle-la dans ton ancien IA (ChatGPT, Claude, Gemini, Muse…)",
     mem_paste_copy_prompt: "📋 Copier l’invite",
     mem_paste_step2_paste_answer: "2. Colle sa réponse ici",
     mem_paste_placeholder: "Ex. : The user lives in…",
@@ -1283,31 +1281,22 @@
       "YOY est en soi déjà un assistant IA — les capacités ci-dessous sont intégrées. Demandez simplement à YOY dans la conversation, aucune configuration requise.",
     asst_yoy_is_already_your_ai_assistant_heres:
       "YOY est déjà votre assistant IA — voici ce qu'il peut faire pour vous dès maintenant",
-    asst_yoy_drafts_emails_but_never_sends_with:
-      "— YOY rédige les e-mails mais ne les envoie jamais sans votre approbation.",
     asst_word_pdf_excel_ppt_charts_one_click_aw: "Word / PDF / Excel / PPT / graphiques, à un clic",
     asst_web_research_knowledge_base: "Recherche web + base de connaissances",
-    asst_ph_emailexamplecom: "email@exemple.com",
     asst_image_generation_editing: "Génération et retouche d'images",
-    asst_highest_trust_autosend_all_emails: "Confiance maximale — envoi automatique de tous les e-mails",
     asst_get_started_with_ai_assistant: "Commencer avec l'assistant IA",
-    asst_full_auto: "Tout automatique",
     asst_every_email_yoy_drafts_requires_your_r: "Chaque e-mail rédigé par YOY nécessite votre validation",
     asst_enabled_zero_setup: "Activé · Aucune configuration",
     asst_email_intelligence: "Intelligence e-mail",
     asst_email: "E-mail",
-    asst_draft_suggest: "Brouillon + suggestion",
-    asst_draft_only: "Brouillon uniquement",
     asst_document_generation: "Génération de documents",
     asst_desktop_browser_control: "Contrôle bureau + navigateur",
-    asst_currently: "Actuellement :",
     asst_connect_your_email_to_unlock_intellige:
       "Connectez votre e-mail pour débloquer la gestion intelligente des e-mails.",
     asst_connect_your_email: "Connectez votre e-mail →",
     asst_connect_required: "Connexion requise",
     asst_calendar_intelligence: "Intelligence calendrier",
     asst_calendar: "Calendrier",
-    asst_autosend_for_trusted_contacts_only: "Envoi automatique uniquement pour les contacts de confiance",
     asst_always_on: "Toujours actif",
     asst_ai_drawing_photo_editing_logos_illustr: "Dessin IA, retouche photo, logos, illustrations",
     asst_ai_assistant: "Assistant IA",
@@ -1511,8 +1500,6 @@
     sec_tools_youve_marked_always_allow_will_n:
       "Les outils marqués « Toujours autoriser » ne redemanderont plus jamais confirmation.",
     sec_to_be_on: "être ACTIVÉ.",
-    sec_thirdparty_plugins_can_access_your_ent:
-      "Les extensions tierces peuvent accéder à l'ensemble de votre PC. N'activez que les extensions en lesquelles vous avez confiance. Désactivé, tous les outils MCP sont inactifs quel que soit le réglage de l'onglet Compétences.",
     sec_thats_healthy_and_the_default_is_alrea:
       "C'est sain — et le réglage par défaut est déjà sûr. Tout verrouillé, YOY discute, recherche sur le web et crée des documents. Les verrous ci-dessous ne déverrouillent que",
     sec_system_settings_privacy_security_acces: "Réglages Système → Confidentialité et sécurité → Accessibilité",
@@ -1525,7 +1512,6 @@
     sec_shell_commands_allow_yoy_to_execute_te:
       "Les commandes shell permettent à YOY d'exécuter des commandes dans le terminal de votre PC. Fonctionnalité puissante — désactivez-la si vous voulez limiter YOY aux outils intégrés uniquement.",
     sec_microphone: "🎤 Microphone",
-    sec_mcp_plugins: "Extensions MCP",
     sec_mac_permission_required: "Autorisation Mac requise",
     sec_mac_or: "(Mac) ou",
     sec_loggedin_tasks_gmail_google_docs_any_s:
@@ -1549,8 +1535,6 @@
       "Autoriser YOY à exécuter des commandes dans le terminal. Indépendant de l'automatisation du bureau.",
     sec_enable_this_if_you_want_yoy_to_open_a_:
       "Activez cette option si vous souhaitez que YOY ouvre une fenêtre de navigateur visible sur votre bureau — pour lire, interagir ou accomplir des tâches en ligne ensemble. YOY n'ouvre un navigateur que si vous le demandez explicitement, et la fenêtre est toujours visible à l'écran.",
-    sec_enable_thirdparty_plugins_to_add_new_a:
-      "Activez les extensions tierces pour ajouter de nouvelles capacités à YOY. Gérez chaque extension dans l'onglet Compétences.",
     sec_enable_browser_control: "Activer le contrôle du navigateur",
     sec_enable_access_my_files_first: "Activez d'abord « Accéder à mes fichiers »",
     sec_emergency_stop_shortcut: "⌨️ Raccourci d'arrêt d'urgence",
@@ -1590,8 +1574,6 @@
     api_local_ai_no_api_key_needed_private: "🦙 IA locale — Aucune clé API requise · Privé",
     api_loading: "Chargement...",
     api_lm_studio_local_private_free_offline: "LM Studio (local) — Privé · Gratuit · Hors ligne",
-    api_latest_grok3mini_budget_imagevideovoic:
-      "(dernière version, $$) · grok-3-mini (économique, $) · Image/Vidéo/Voix : même clé",
     api_kimi_moonshot_ai_long_context: "Kimi (Moonshot AI) — Contexte long",
     api_if_1_fails_yoy_instantly_falls_back_to: "Si la clé n°1 échoue, YOY bascule instantanément vers",
     api_hunyuan_tencent_apihunyuancloudtencent: "Hunyuan (Tencent) 🇨🇳 — api.hunyuan.cloud.tencent.com",
@@ -1608,12 +1590,10 @@
     api_claude_opus_47_anthropic: "Claude Opus 4.7 — Anthropic",
     api_choose_a_provider: "Choisissez un fournisseur ⬇️",
     api_check_all_now: "Tout vérifier maintenant",
-    asst_learning: "Learning…",
-    asst_relearn: "Re-learn",
-    api_health_unavailable: "Health monitor unavailable",
-    ext_failed_to_load: "Failed to load",
-    sec_consent_required: "CONSENT REQUIRED",
-    sec_unlock_hint: "Accept responsibility to unlock AI tools",
+    api_health_unavailable: "Moniteur d'état indisponible",
+    ext_failed_to_load: "Échec du chargement",
+    sec_consent_required: "CONSENTEMENT REQUIS",
+    sec_unlock_hint: "Acceptez la responsabilité pour débloquer les outils IA",
     api_cheapest_capable_model_upgrades_only_w:
       "Modèle le moins cher et performant. Ne monte en gamme que lorsque c'est vraiment nécessaire.",
     api_chat_reasoning_coding_handles_very_lon:
@@ -1842,6 +1822,9 @@
     acc_complete_now: "Terminer maintenant →",
     acc_verified_continue: "Je l'ai vérifié — Continuer →",
     acc_continue_google: "Continuer avec Google",
+    acc_continue_apple: "Continuer avec Apple",
+    acc_continue_microsoft: "Continuer avec Microsoft",
+    acc_continue_facebook: "Continuer avec Facebook",
     acc_edit_profile: "Modifier le profil",
     acc_edit_profile_l: "Modifier le profil →",
     acc_have_account: "Vous avez déjà un compte ?",
@@ -1910,7 +1893,7 @@
     chat_welcome_body:
       "Je fonctionne directement sur votre ordinateur. Contrairement à un chatbot dans le cloud, je me souviens de nos conversations, contrôle vos applications, cherche sur le web et travaille de façon autonome en arrière-plan.",
     chat_welcome_prereq:
-      "🔑 One quick step to start: connect a model in Settings → API (or use Local AI in Settings → Advanced)",
+      "🔑 Une étape rapide pour commencer : connectez un modèle dans Paramètres → API (ou utilisez Local AI dans Paramètres → Avancé)",
     chat_welcome_prereq2:
       "Envie d'utiliser vos propres modèles ? Ajoutez une clé (Gemini, OpenAI, Grok, DeepSeek…) à tout moment dans <strong>Paramètres → Clés API</strong>.",
     ph_search: "Rechercher des messages…",
@@ -1943,7 +1926,7 @@
     tab_memory: "🧠 Mémoire",
     tab_anywhere: "📡 AnyWhere",
     tab_ai_assistant: "🤖 Assistant IA",
-    tab_extensions: "🧩 Extensions",
+    tab_extensions: "🧩 Modules complémentaires",
     tab_capabilities: "⚡ Capacités",
     tab_advanced: "⚙️ Avancé",
     tab_skills: "🧩 Compétences",
@@ -1966,7 +1949,7 @@
     api_desc: "Ajoutez vos clés API pour alimenter votre Agent IA. Vos clés sont stockées localement.",
     api_add_key: "➕ Ajouter une API Key",
     api_provider: "Fournisseur",
-    api_key: "API Key",
+    api_key: "Clé API",
     api_name: "Nom (optionnel)",
     api_model: "Modèle",
     api_add_btn: "➕ Ajouter",
@@ -1986,41 +1969,41 @@
     sec_remote_desc: "YOY ne peut pas fournir de support à distance. Utilisez AnyDesk ou Bureau à distance Windows.",
 
     api_what_is_key: "❓ Qu'est-ce qu'une clé API et pourquoi en ai-je besoin ?",
-    api_explain_brain: "🤖 Think of YOY like a body without a brain.",
+    api_explain_brain: "🤖 Voyez YOY comme un corps sans cerveau.",
     api_explain_brain_desc: "YOY doit se connecter à un service d'IA pour réfléchir et répondre à vos questions.",
-    api_explain_password: "🔑 An API key is like a password.",
+    api_explain_password: "🔑 Une API key, c'est comme un mot de passe.",
     api_explain_password_desc:
-      "You get it from an AI provider (like MiniMax, OpenAI, or Google). It lets YOY use their AI brains.",
-    api_free_title: "🆓 Don't want to pay?",
+      "Vous l'obtenez auprès d'un fournisseur d'IA (comme MiniMax, OpenAI ou Google). Elle permet à YOY d'utiliser ses cerveaux d'IA.",
+    api_free_title: "🆓 Vous ne voulez pas payer ?",
     api_free_minimax: "<b>MiniMax</b> — Offre gratuite généreuse, idéale pour le codage",
     api_free_gemini: "<b>Google Gemini</b> — Bonne option gratuite",
-    api_safe_title: "🔒 Is it safe?",
-    api_safe_desc: "Yes! Your API key is stored only on YOUR computer. YOY never sends it anywhere else.",
+    api_safe_title: "🔒 Est-ce sûr ?",
+    api_safe_desc: "Oui ! Votre API key est stockée uniquement sur VOTRE ordinateur. YOY ne l'envoie jamais ailleurs.",
     api_key_label: "🔑 Votre clé API — Obtenez-en une auprès du fournisseur ci-dessous. C'est gratuit pour commencer !",
-    api_key_placeholder: "Paste your API key here (e.g., sk-abc123...)",
-    api_key_name_placeholder: "Give this a name (e.g., 'My ChatGPT')",
-    api_choose_provider: "Choose your AI provider ↓",
+    api_key_placeholder: "Collez votre API key ici (ex. : sk-abc123...)",
+    api_key_name_placeholder: "Donnez-lui un nom (ex. : 'Mon ChatGPT')",
+    api_choose_provider: "Choisissez votre fournisseur d'IA ↓",
     api_provider_minimax: "🌟 MiniMax — Rapide, abordable, idéal pour le codage (RECOMMANDÉ !)",
-    api_provider_openai: "🔵 OpenAI (ChatGPT) — Most popular, versatile",
-    api_provider_anthropic: "🟣 Anthropic (Claude) — Excellent at reasoning",
+    api_provider_openai: "🔵 OpenAI (ChatGPT) — Le plus populaire, polyvalent",
+    api_provider_anthropic: "🟣 Anthropic (Claude) — Excellent en raisonnement",
     api_provider_google: "🟡 Google Gemini — Bonne offre gratuite",
     api_provider_cohere: "🟠 Cohere — Rapide, bon pour les affaires",
-    api_provider_azure: "🔷 Azure OpenAI — For business users",
-    api_provider_claude_direct: "🟣 Claude (Direct) — Advanced reasoning",
-    api_provider_ollama: "💻 Ollama (Local) — Run AI on YOUR computer (advanced)",
-    api_provider_lmstudio: "🖥️ LM Studio — Run AI locally (advanced)",
-    api_provider_custom: "🔧 Custom — For developers only",
-    api_pick_model: "Pick a brain (recommended first) →",
-    api_dev_only_title: "⚠️ Developers only!",
+    api_provider_azure: "🔷 Azure OpenAI — Pour les entreprises",
+    api_provider_claude_direct: "🟣 Claude (Direct) — Raisonnement avancé",
+    api_provider_ollama: "💻 Ollama (Local) — Faire tourner l'IA sur VOTRE ordinateur (avancé)",
+    api_provider_lmstudio: "🖥️ LM Studio — Faire tourner l'IA en local (avancé)",
+    api_provider_custom: "🔧 Personnalisé — Pour les développeurs uniquement",
+    api_pick_model: "Choisissez un cerveau (recommandé en premier) →",
+    api_dev_only_title: "⚠️ Réservé aux développeurs !",
     api_dev_only_desc:
       "Si vous n'êtes pas sûr de ce que cela signifie, choisissez simplement un fournisseur ci-dessus.",
-    api_custom_endpoint: "API Endpoint URL:",
-    api_custom_header: "API Key Header Name:",
-    api_custom_prefix: "API Key Prefix:",
-    api_custom_model: "Model Name:",
-    api_route_auto: "🤖 Auto — Let YOY decide (Recommended)",
+    api_custom_endpoint: "URL du point de terminaison API :",
+    api_custom_header: "Nom d'en-tête de l'API key :",
+    api_custom_prefix: "Préfixe de clé API :",
+    api_custom_model: "Nom du modèle :",
+    api_route_auto: "🤖 Auto — Laissez YOY décider (Recommandé)",
     api_route_saved_keys: "Les clés API sauvegardées apparaîtront ici",
-    api_get_keys: "🔑 Get API keys:",
+    api_get_keys: "🔑 Obtenir les clés API :",
     api_saved: "API Keys enregistrées",
     api_no_keys: "Aucune API key ajoutée.",
     api_routing_desc: "Attribuez différents modèles IA à différents types de tâches.",
@@ -2038,8 +2021,6 @@
     sec_shell_desc:
       "Laissez-moi ouvrir des apps comme Bloc-notes, Calculatrice ou votre navigateur. Utile pour automatiser !",
     sec_file: "📁 Vos Fichiers",
-    sec_file_desc:
-      "Lire, modifier ou créer des documents sur votre ordinateur. Je demanderai avant de toucher à quelque chose d'important !",
     sec_sandbox: "🔒 Mode Sandbox",
     sec_sandbox_desc: "Autoriser l'accès uniquement au dossier de YOY",
     sec_input: "🖱️ Contrôler Souris et Clavier",
@@ -2178,7 +2159,7 @@
     cap_stt: "🎤 Reconnaissance vocale",
     cap_vision: "👁️ Vision (Compréhension d'images)",
     cap_provider: "Fournisseur",
-    cap_apikey: "API Key",
+    cap_apikey: "Clé API",
     cap_model: "Modèle",
     cap_update: "🔄 Mettre à jour les modèles",
     cap_save: "💾 Enregistrer",
@@ -2186,7 +2167,7 @@
     int_entertainment: "🎮 Divertissement",
     int_office: "📋 Bureau et Productivité",
     int_developer: "💻 Développeur",
-    int_communication: "💬 Communication",
+    int_communication: "💬 Messagerie",
     int_finance: "💰 Finance et Commerce",
     int_search: "Rechercher des intégrations...",
     int_configure: "Configurer",
@@ -2207,7 +2188,6 @@
     warning: "Avertissement",
     help: "Besoin d'aide ?",
     learn_more: "En savoir plus",
-    chat_placeholder: 'Demandez-moi tout ! Essayez : "Que peux-tu faire ?" ou "Aide-moi avec..."',
     chat_send: "Envoyer",
     chat_thinking: "⏳ Réflexion...",
     chat_new: "+ Nouveau chat",
@@ -2293,5 +2273,68 @@
     team_leases: "Alloué",
     acc_notice_title: "Notifications",
     acc_referral_review_title: "Examen des parrainages",
+    // [2026-12-20, Fay] launch-readiness panel (lr_*) — translated for every UI language (was EN fallback)
+    lr_title: "Vérification pré-lancement",
+    lr_label_stripe: "Paiements Stripe",
+    lr_label_supabase: "Base de données Supabase",
+    lr_label_entitlements: "Essai et quotas",
+    lr_label_referral: "Système de parrainage",
+    lr_label_signup: "Entonnoir d'inscription",
+    lr_label_activation: "Taux d'activation (palier §10)",
+    lr_verdict_blocked: "Bloqué — pas prêt pour le lancement",
+    lr_verdict_warning: "Lancement possible avec avertissements",
+    lr_verdict_ready: "Tout est clair",
+    lr_verdict_none: "Aucun résultat",
+    lr_status_ready: "Prêt",
+    lr_status_warning: "Avertissement",
+    lr_status_blocked: "Bloqué",
+    lr_status_skipped: "Ignoré",
+    lr_status_unknown: "Inconnu",
+    lr_gate_missing: "Aucune donnée de jour de lancement (gateDay/daysSinceLaunch) — compte à rebours indisponible.",
+    lr_gate_before: "Palier jour {g} : {d} jours écoulés, {left} jours restants.",
+    lr_gate_today:
+      "Palier jour {g} : aujourd'hui est le jour du palier — la décision de lancement est due aujourd'hui.",
+    lr_gate_overdue: "Palier jour {g} : {n} jours de retard — la décision aurait déjà dû être prise.",
+    lr_act_detail_unavailable: "Détails d'activation indisponibles.",
+    lr_row_installed: "Installé",
+    lr_row_signedin: "Connecté",
+    lr_row_first_task: "Première tâche approfondie terminée",
+    lr_row_rate_threshold: "Activation / seuil",
+    lr_row_rate: "Taux d'activation",
+    lr_row_min_sample: "Échantillon minimal",
+    lr_note_no_installs: "Aucune donnée d'installation pour l'instant — le palier ne peut pas être évalué.",
+    lr_note_no_activation: "Aucune donnée d'activation.",
+    lr_note_no_result: "La vérification n'a renvoyé aucun résultat exploitable.",
+    lr_note_check_failed: "Échec de la vérification.",
+    lr_act_missing_note: "Vérification d'activation non reçue (palier §10 non évaluable).",
+    lr_note_no_checks: "Aucun résultat de vérification des sous-systèmes reçu.",
+    lr_generic_check: "Vérifier",
+    lr_todos_title: "À faire",
+    lr_recheck: "Revérifier",
+    lr_note_no_bridge: "La vérification pré-lancement n'est pas connectée (redémarrez l'application).",
+    lr_checking: "Vérification…",
+    lr_note_check_error: "Erreur de vérification : {msg}",
+    lr_error_unknown: "Erreur inconnue",
+    // [/lr_* i18n]
+    ext_email_calendar_cloud_drive_desc:
+      "L'e-mail se connecte avec un mot de passe d'application (IMAP). Google Agenda se connecte avec un lien iCal secret en lecture seule. Google Drive nécessite la vérification Google OAuth et n'est pas encore disponible.",
+    ext_gmail_desc:
+      "Utilisez un mot de passe d'application de 16 caractères via IMAP. La connexion Google (OAuth) ne voit que votre nom et votre e-mail — elle ne peut pas lire votre courrier.",
+    ext_gcal_desc:
+      'Lecture seule via votre lien iCal secret (Google Agenda → Paramètres → Adresse secrète au format iCal). La connexion Google ne peut pas lire les événements. Si l\'adresse secrète manque, un admin Google Workspace doit définir Admin console → Apps → Google Workspace → Calendar → Sharing settings → "External sharing options for primary calendars" → "Share all information, but outsiders cannot change calendars".',
+    ext_gdrive_desc: "Pas encore disponible — Google Drive nécessite la vérification Google OAuth.",
+    ext_not_available: "Indisponible",
+    chat_placeholder: "Demande-moi ce que tu veux ! Essaie : « Que peux-tu faire ? » ou « Aide-moi avec... »",
+    mem_paste_step1_copy_prompt: "1. Copie ce prompt et colle-le dans ton ancienne IA (ChatGPT, Claude, Gemini, Muse…)",
+    sec_file_desc:
+      "Lire, modifier ou créer des documents sur ton ordinateur. Je demande toujours avant de toucher à quoi que ce soit d'important !",
+    any_connect_via_facebook_messenger_platfor:
+      "Se connecter via Facebook Messenger Platform. Nécessite une Page Facebook.",
+    lr_note_sample_small:
+      "Échantillon réduit ({i} < {m}) — le taux d'activation n'est qu'indicatif, pas une conclusion.",
+    api_latest_grok3mini_budget_imagevideovoic:
+      "(dernier, $$) · grok-3-mini (économique, $) · Image/Vidéo/Voix : même clé",
+    sk_generate_images_from_text_uses_your_be:
+      "Génère des images à partir de texte. Utilise automatiquement ta meilleure clé disponible.",
   };
 })();

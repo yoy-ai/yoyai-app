@@ -118,12 +118,8 @@ describe("P3-170 — chat message ordering", () => {
     expect(m[0]).toContain("window._yoyChatTarget");
   });
 
-  it("PIN: _renderAutoLoopCard uses _yoyChatTarget", () => {
-    const f = fs.readFileSync(R("index-inline-families.js"), "utf8");
-    const m = f.match(/function _renderAutoLoopCard\(data\) \{[\s\S]{0,400}/);
-    expect(m).toBeTruthy();
-    expect(m[0]).toContain("window._yoyChatTarget");
-  });
+  // [re-anchor 2026-12-20] PIN removed: _renderAutoLoopCard was deleted with the dead autoloop
+  // rich-card family (no live autoloop bubble creator remains to route through _yoyChatTarget).
 
   it("PIN: onStreamChunk stream-bubble container uses _yoyChatTarget", () => {
     const f = fs.readFileSync(R("index-inline-stream-chunk.js"), "utf8"); // [u243 seam-5]

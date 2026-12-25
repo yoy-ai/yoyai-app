@@ -440,6 +440,155 @@ const _attachFileCtxMenu = (fileDiv, media) => {
   });
 };
 
+// ── In-chat file preview (PDF / HTML / text families) ──────────────────────
+// [2026-12-24] Before this, EVERY file chip called openFile() and left the app,
+// so a PDF, a saved web page or a CSV could never be previewed in the chatroom.
+// Returns true when it opened the overlay, false when the type is not
+// previewable in place (caller falls back to the OS app).
+const _PREVIEW_HTML_EXT = new Set(["html", "htm", "xhtml"]);
+const _PREVIEW_TEXT_EXT = new Set([
+  "txt", "md", "markdown", "csv", "json", "log", "xml", "yml", "yaml", "ini",
+]);
+function _openFilePreview(path, name) {
+  try {
+    const src = String(path || "");
+    const isRemoteSrc = /^(https?:|data:)/i.test(src);
+    let _blobUrl = null;
+    const ext = ((name || src).split(".").pop() || "").split("?")[0].toLowerCase();
+    const isPdf = ext === "pdf";
+    const isHtml = _PREVIEW_HTML_EXT.has(ext);
+    const isText = _PREVIEW_TEXT_EXT.has(ext);
+    if (!isPdf && !isHtml && !isText) return false;
+
+    const overlay = document.createElement("div");
+    overlay.className = "file-preview-overlay";
+    overlay.style.cssText =
+      "position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:9998;display:flex;align-items:center;justify-content:center;padding:24px;";
+    const box = document.createElement("div");
+    box.style.cssText =
+      "width:min(1100px,94vw);height:min(88vh,900px);background:#fff;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 16px 48px rgba(0,0,0,.45);";
+    const bar = document.createElement("div");
+    bar.style.cssText =
+      "display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #e5e5e5;font-size:13px;font-weight:600;color:#111;";
+    const nm = document.createElement("span");
+    nm.textContent = name || path.split("/").pop() || "File";
+    nm.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+    const openBtn = document.createElement("button");
+    openBtn.textContent = "Open in app";
+    openBtn.style.cssText =
+      "font-size:12px;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#f7f7f7;cursor:pointer;color:#111;";
+    openBtn.onclick = () => window.YOY?.openFile?.(path);
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = "font-size:14px;padding:2px 8px;border:none;background:transparent;cursor:pointer;color:#111;";
+    closeBtn.onclick = () => {
+      try {
+        if (_blobUrl) URL.revokeObjectURL(_blobUrl);
+      } catch (_e) {
+        console.debug("[FilePreview] revoke failed:", (_e && _e.message) || _e);
+      }
+      overlay.remove();
+    };
+    bar.appendChild(nm);
+    bar.appendChild(openBtn);
+    bar.appendChild(closeBtn);
+    box.appendChild(bar);
+
+    const body = document.createElement("div");
+    body.style.cssText = "flex:1;overflow:auto;background:#fafafa;";
+    // [2026-12-24] A preview source can be a local path, a data: URI (attached file)
+    // or an https URL (web file). Remote/data sources become a Blob URL first: the CSP
+    // allows frame-src blob:/file: (never https:), and Chromium refuses data: in a frame.
+    const _useBlob = (frame, blob) => {
+      _blobUrl = URL.createObjectURL(blob);
+      frame.src = _blobUrl;
+    };
+    if (isPdf || isHtml) {
+      const fr = document.createElement("iframe");
+      fr.style.cssText = "width:100%;height:100%;border:0;background:#fff;";
+      if (isHtml) fr.setAttribute("sandbox", "allow-scripts");
+      body.appendChild(fr);
+      if (/^data:/i.test(src)) {
+        try {
+          const _i = src.indexOf(",");
+          const _head = src.slice(5, _i);
+          const _body = src.slice(_i + 1);
+          const _mime = (_head.split(";")[0] || "application/pdf").trim();
+          const _bytes = /;base64/i.test(_head)
+            ? Uint8Array.from(atob(_body), (c) => c.charCodeAt(0))
+            : new TextEncoder().encode(decodeURIComponent(_body));
+          _useBlob(fr, new Blob([_bytes], { type: _mime }));
+        } catch (_e) {
+          console.warn("[FilePreview] data URI decode failed:", (_e && _e.message) || _e);
+          fr.srcdoc = "(could not decode this file)";
+        }
+      } else if (/^https?:/i.test(src)) {
+        fr.srcdoc = "(loading…)";
+        fetch(src, { signal: AbortSignal.timeout(30000) })
+          .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("HTTP " + r.status))))
+          .then((b) => _useBlob(fr, b))
+          .catch(() => {
+            fr.srcdoc = "(could not load this file)";
+          });
+      } else {
+        fr.src = "file://" + src;
+      }
+    } else {
+      const pre = document.createElement("pre");
+      pre.style.cssText =
+        "margin:0;padding:14px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;color:#111;";
+      pre.textContent = "Loading…";
+      body.appendChild(pre);
+      const _setText = (t) => {
+        pre.textContent = t != null ? String(t).slice(0, 400000) : "(could not read this file)";
+      };
+      const _fail = () => _setText(null);
+      if (/^data:/i.test(src)) {
+        try {
+          const _i = src.indexOf(",");
+          const _head = src.slice(5, _i);
+          const _body = src.slice(_i + 1);
+          _setText(
+            /;base64/i.test(_head)
+              ? new TextDecoder().decode(Uint8Array.from(atob(_body), (c) => c.charCodeAt(0)))
+              : decodeURIComponent(_body),
+          );
+        } catch (_e) {
+          console.warn("[FilePreview] data URI decode failed:", (_e && _e.message) || _e);
+          _fail();
+        }
+      } else if (/^https?:/i.test(src)) {
+        fetch(src, { signal: AbortSignal.timeout(15000) })
+          .then((r) => (r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status))))
+          .then(_setText)
+          .catch(_fail);
+      } else {
+        Promise.resolve(window.YOY?.readFile?.(path))
+          .then((res) => {
+            _setText(typeof res === "string" ? res : res && (res.text || res.content));
+          })
+          .catch(_fail);
+      }
+    }
+    box.appendChild(body);
+    overlay.appendChild(box);
+    overlay.onclick = (e) => {
+      if (e.target !== overlay) return;
+      try {
+        if (_blobUrl) URL.revokeObjectURL(_blobUrl);
+      } catch (_e) {
+        console.debug("[FilePreview] revoke failed:", (_e && _e.message) || _e);
+      }
+      overlay.remove();
+    };
+    document.body.appendChild(overlay);
+    return true;
+  } catch (e) {
+    console.debug("[FilePreview] skipped:", (e && e.message) || e);
+    return false;
+  }
+}
+
 // File chip — handles all file types from any connector
 const _renderFileChip = (mediaContainer, media) => {
   const icon = FILE_ICON[media.type] || "📎";
@@ -466,6 +615,13 @@ const _renderFileChip = (mediaContainer, media) => {
   fileDiv.onclick = async (e) => {
     e.stopPropagation();
     const localPath = media.localPath || media.path || media.originalPath;
+    // [2026-12-24] PREVIEW-FIRST: PDF / HTML / text families open INSIDE the
+    // chatroom. Anything else still falls through to the OS app exactly as before.
+    if (localPath && _openFilePreview(localPath, media.name || "")) return;
+    // [2026-12-24] No local file (web file / attached data URI): preview those in
+    // place too, instead of always leaving the app.
+    const _remoteSrc = media.url || media.fileUrl || "";
+    if (!localPath && _remoteSrc && _openFilePreview(_remoteSrc, media.name || "")) return;
     if (localPath) {
       window.YOY?.openFile?.(localPath);
     } else if (media.url || media.fileUrl) {

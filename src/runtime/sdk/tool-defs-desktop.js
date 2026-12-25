@@ -220,8 +220,52 @@ const yoyHealthCheck = {
   inputSchema: jsonSchema({ type: "object", properties: {} }),
   execute: async () => execTool("yoy_health_check", {}),
 };
+const fileDialog = {
+  description:
+    "Detect, fill or safely dismiss a native OS file dialog (macOS NSOpenPanel/NSSavePanel). " +
+    "The browser lane cannot touch a native dialog — while one is open the page is frozen. " +
+    "action='probe' (default) reports whether one is frontmost; " +
+    "action='fill' TYPES your absolute path into the panel and accepts it (⌘⇧G → path → ⏎ → ⏎) — pass path='/abs/file.pdf'; " +
+    "action='cancel' dismisses it safely without typing anything. " +
+    "Prefer web_upload (DOM.setFileInputFiles — never needs the OS dialog) when the page has a file input; " +
+    "use action='fill' when the site opens a real native panel or a drag-onto-page widget is blocking the page.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      action: {
+        type: "string",
+        description:
+          "'probe' (read-only check), 'fill' (type path into the panel + accept) or 'cancel' (safe dismiss) — default 'probe'",
+      },
+      path: {
+        type: "string",
+        description: "Absolute path of the file to attach — required when action='fill'",
+      },
+    },
+  }),
+  execute: async (args) => execTool("file_dialog", args),
+};
+const findLocalFile = {
+  description:
+    "Resolve a local file the user mentioned to absolute path(s) using macOS Spotlight (mdfind). " +
+    "Returns ranked candidates (exact name match first, then most recent) with size and mtime. " +
+    "Call this BEFORE web_upload when you need a path you were not given — never guess a path. " +
+    "Pass 'in' to narrow the search to one folder.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      query: { type: "string", description: "File name or fragment, e.g. 'invoice march.pdf' or 'quote'" },
+      in: { type: "string", description: "Optional absolute folder to search inside" },
+      limit: { type: "number", description: "Max candidates to return (default 12, max 50)" },
+    },
+    required: ["query"],
+  }),
+  execute: async (args) => execTool("find_local_file", args),
+};
+
 module.exports = {
   pressKey,
+  findLocalFile,
   mouseClick,
   listActionRecipes,
   searchFailures,
@@ -239,4 +283,5 @@ module.exports = {
   editImage,
   createDocument,
   yoyHealthCheck,
+  fileDialog,
 };

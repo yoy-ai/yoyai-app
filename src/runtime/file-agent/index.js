@@ -653,14 +653,23 @@ class FileAgent extends FileManager {
    * @returns {{ brief, results, total }}
    */
   async queryKnowledge(question, opts = {}) {
-    const { results, total } = await this._kb.query(question, { limit: 8, ...opts });
+    // [KB-EFF 2026-12-21] `brief:false` = metadata-only caller (memory-keeper
+    // .getBrief). It only reads `results`, so skip building the ~5 x 1500-char
+    // brief string that gets thrown away on every turn.
+    const { brief: _briefFlag, ...kbOpts } = opts || {};
+    const _wantBrief = _briefFlag !== false;
+    const { results, total } = await this._kb.query(question, { limit: 8, ...kbOpts });
 
     if (!results.length) {
       return {
-        brief: `No relevant files found in your knowledge base for: "${question}"`,
+        brief: _wantBrief ? `No relevant files found in your knowledge base for: "${question}"` : "",
         results: [],
         total: 0,
       };
+    }
+
+    if (!_wantBrief) {
+      return { brief: "", results, total };
     }
 
     // Build a context brief for YAR injection

@@ -29,14 +29,19 @@ describe("P3-12 safari_control guidance", () => {
     expect(r.code).toBe("safari-not-running");
     expect(typeof r.message).toBe("string");
     expect(r.message).toMatch(/not running/i);
-    expect(r.message).toMatch(/open -a Safari/);
+    // [2026-12-24 re-anchor] LANE-WORKFLOW: guidance points at the backend Playwright lane
+    // (automate_browser) / control_user_browser — never "open -a Safari" (that launched Safari).
+    expect(r.message).toMatch(/automate_browser/);
+    expect(r.message).toMatch(/control_user_browser/);
+    expect(r.message).not.toMatch(/open -a Safari/);
     expect(r.message).toMatch(/Repeating this call/i);
   });
 
   test("get_state gets the same guidance (not just navigate)", async () => {
     const r = await ex._browserGovernance("safari_control", { action: "get_state" });
     expect(r.code).toBe("safari-not-running");
-    expect(r.message).toMatch(/open -a Safari/);
+    expect(r.message).toMatch(/automate_browser/);
+    expect(r.message).not.toMatch(/open -a Safari/);
   });
 
   test("unknown action lists the valid ones", async () => {
@@ -60,10 +65,12 @@ describe("P3-12 safari_control guidance", () => {
     expect(r.code).toBe("something-new");
   });
 
-  test("osascript -600 is translated to the launch-Safari guidance", async () => {
+  // [2026-12-24 re-anchor] -600 now points at the backend lane / user lane, not "open -a Safari".
+  test("osascript -600 is translated to the backend-lane guidance", async () => {
     safari.getState = async () => ({ ok: false, code: "jxa-failed", error: "Application isn't running. (-600)" });
     const r = await ex._browserGovernance("safari_control", { action: "get_state" });
     expect(r.code).toBe("jxa-failed");
-    expect(r.message).toMatch(/open -a Safari|Automation permission/);
+    expect(r.message).toMatch(/automate_browser|control_user_browser|Automation permission/);
+    expect(r.message).not.toMatch(/open -a Safari/);
   });
 });

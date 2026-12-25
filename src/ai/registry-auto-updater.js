@@ -53,8 +53,7 @@ const WORKSPACE_REGISTRY = path.join(WORKSPACE_DIR, "ai-model-registry.json"); /
 // Defaults now point at the PUBLIC official registry only. The old
 // default ('') meant production users NEVER received cloud updates — the
 // updater silently fell back to bundled + provider scan every week.
-const CLOUD_REGISTRY_URL =
-  process.env.YOY_REGISTRY_URL || "https://yoy-registry.pages.dev/ai-model-registry.json";
+const CLOUD_REGISTRY_URL = process.env.YOY_REGISTRY_URL || "https://yoy-registry.pages.dev/ai-model-registry.json";
 const CLOUD_REGISTRY_CN_URL = process.env.YOY_REGISTRY_CN_URL || "https://nindeai.cn/registry/ai-model-registry.json";
 
 // All providers we track for the fallback scan
@@ -123,19 +122,11 @@ const _dataPlane = createRegistryDataPlane({
   workspaceDirs: WORKSPACE_DIRS,
   bundledRegistryPath: BUNDLED_REGISTRY,
 });
-const {
-  fetchJSON,
-  mergeRegistries,
-  loadCurrentRegistry,
-  deriveTrackedProviders,
-  verifySpecialistModels,
-} = _dataPlane;
-
+const { fetchJSON, mergeRegistries, loadCurrentRegistry, deriveTrackedProviders, verifySpecialistModels } = _dataPlane;
 
 /**
  * Main: Fetch cloud registry, merge, save, report
  */
-
 
 async function main() {
   const now = new Date();
@@ -198,7 +189,8 @@ async function main() {
         return m ? [+m[1], +m[2], +m[3]] : null;
       };
       const _localV =
-        (currentRegistry && ((currentRegistry._meta && currentRegistry._meta.version) || currentRegistry.version)) || "0";
+        (currentRegistry && ((currentRegistry._meta && currentRegistry._meta.version) || currentRegistry.version)) ||
+        "0";
       const _cloudV = (cloudRegistry._meta && cloudRegistry._meta.version) || cloudRegistry.version || "0";
       const _aL = _verNum(_localV);
       const _aC = _verNum(_cloudV);
@@ -287,6 +279,8 @@ async function main() {
       report.summary.newModelsFound = merged.addedModels;
       report.summary.priceChanges = merged.updatedPricing;
       report.summary.contextChanges = merged.updatedContext;
+      report.summary.removedModels = merged.removedModels;
+      report.summary.removedProviders = merged.removedProviders;
       report.summary.merged = true;
 
       console.log(

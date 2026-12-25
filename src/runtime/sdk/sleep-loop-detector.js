@@ -1,4 +1,5 @@
 "use strict";
+const { toolCallArgs } = require("./stuck-loop-detector");
 /**
  * sleep-loop-detector.js — SLEEP-LOOP DETECTION
  *
@@ -26,7 +27,7 @@ function detectSleepLoopNudge({ steps, stepNumber }) {
       (s.toolCalls || [])
         .filter((tc) => tc.toolName === "shell_exec")
         .map((tc) => {
-          const inp = tc.input ?? tc.args ?? {};
+          const inp = toolCallArgs(tc) ?? {};
           return typeof inp.command === "string" ? inp.command : "";
         }),
     );

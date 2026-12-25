@@ -81,12 +81,17 @@ describe("p960-f4 stopWhen island wiring", () => {
     },
   ];
 
-  it("sets _st._stoppedByStuckLoop = true when nudges are exhausted (silent stop becomes honest)", () => {
+  // [2026-12-24 re-anchor — Boss directive] The run must never self-stop:
+  // "唔應該自己斷去除非佢自己個 LM 停低". After 2 nudges the stuck-loop guard
+  // now logs once and KEEPS STEPPING (repeat-guard already blocks identical
+  // failing calls). _stoppedByStuckLoop stays false; the hint builder stays for
+  // legacy history.
+  it("keeps stepping after nudges are exhausted (never self-stops the run)", () => {
     const ctx = baseCtx();
     const stop = makeStopWhen.call({}, ctx);
     const decision = stop.call(HOST, { steps: mkStep() });
-    expect(decision).toBe(true); // stops the run (pre-existing semantics)
-    expect(ctx._st._stoppedByStuckLoop).toBe(true); // NEW: honest-stop flag raised
+    expect(decision).toBe(false); // continues — Boss 2026-12-24
+    expect(ctx._st._stoppedByStuckLoop).toBe(false);
   });
 
   it("does NOT raise the flag while nudges remain (nudge branch keeps going, no hint)", () => {

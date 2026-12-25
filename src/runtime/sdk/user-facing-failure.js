@@ -22,7 +22,14 @@
 const RETRY = "That reply didn't come back. Send it again and I'll complete it.";
 
 /** A turn stopped part-way (loop guard / tool-error guard / internal). */
-const INCOMPLETE = "That task didn't finish. Send it again and I'll take a different route.";
+const INCOMPLETE = "I stopped part-way and this one didn't finish. Send it again and I'll take a different approach.";
+
+/** The request was larger than the model's context window (2026-12-24). */
+const TOO_LONG =
+  "This conversation got too long for the model's context window. I've trimmed the older part — send it again and I'll continue from here.";
+
+/** The steps ran, but no answer came back (tools-with-no-text guard). */
+const STALLED = "I ran the steps but didn't get an answer back. Send it again and I'll finish it off.";
 
 /** No usable key at all — only the user can fix this one. */
 const NEEDS_KEY = "Add your API key in Settings → API Keys and I'll get started.";
@@ -67,6 +74,8 @@ function leaksDiagnostic(text) {
 module.exports = {
   RETRY,
   INCOMPLETE,
+  STALLED,
+  TOO_LONG,
   NEEDS_KEY,
   BILLING,
   AUTH,

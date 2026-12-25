@@ -349,9 +349,7 @@ function registerQaZone(ipcMain, ctx) {
                 sinceMs: _turnStartedAt,
               });
               if (_streamed) {
-                logger.info(
-                  "[send-message] backfilled streamed local reply (" + _streamed.length + " chars)"
-                );
+                logger.info("[send-message] backfilled streamed local reply (" + _streamed.length + " chars)");
                 return Object.assign({}, relayResult, {
                   response: _streamed,
                   backfilledFromTopic: true,
@@ -359,10 +357,7 @@ function registerQaZone(ipcMain, ctx) {
               }
             }
           } catch (_backfillErr) {
-            logger.warn(
-              "[send-message] streamed reply backfill failed:",
-              _backfillErr && _backfillErr.message
-            );
+            logger.warn("[send-message] streamed reply backfill failed:", _backfillErr && _backfillErr.message);
           }
         }
         return relayResult || { success: true };
@@ -450,8 +445,13 @@ function registerQaZone(ipcMain, ctx) {
   let fileLinkServer = null;
   try {
     const { FileLinkServer } = require("../main/file-link-server");
+    // LAN exposure is opt-in via env ONLY: calling loadConfig() here would run
+    // config work at registration time, which the fail-closed contract
+    // (qa-nerve-zone-registration-ipc-smoke B1) forbids.
+    const _fileLinkLan = process.env.YOY_FILE_LINK_LAN === "1";
     fileLinkServer = new FileLinkServer({
       root: WORKSPACE_DIR,
+      allowLan: _fileLinkLan,
       log: (m) => logger.debug(m),
     });
     fileLinkServer

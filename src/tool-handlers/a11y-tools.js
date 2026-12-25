@@ -61,7 +61,6 @@ function _installAIAssistantModule(ToolExecutor) {
       draftEngine: global.draftEngine,
       calendarIntelligence: global.calendarIntelligence,
       approvalGateway: global.approvalGateway,
-      voiceLearning: global.voiceLearning,
     };
     const mod = modules[name];
     if (!mod) {
@@ -72,8 +71,8 @@ function _installAIAssistantModule(ToolExecutor) {
     return mod || null;
   };
 }
-  // A11Y BRIDGE METHODS — macOS Accessibility Tree
-  // ── Perception: Unified screen understanding ────────────────────────────
+// A11Y BRIDGE METHODS — macOS Accessibility Tree
+// ── Perception: Unified screen understanding ────────────────────────────
 
 function _installPerceive(ToolExecutor) {
   ToolExecutor.prototype._perceive = async function (args) {
@@ -185,11 +184,15 @@ function _installTccDoctor(ToolExecutor) {
 function _installA11ySnapshot(ToolExecutor) {
   ToolExecutor.prototype._a11ySnapshot = async function (args) {
     if (!this._a11yBridge) {
-      return _fail("A11y Bridge not available (requires macOS with Accessibility permissions).", { fallback: "Use take_screenshot + mouse_click for visual targeting." });
+      return _fail("A11y Bridge not available (requires macOS with Accessibility permissions).", {
+        fallback: "Use take_screenshot + mouse_click for visual targeting.",
+      });
     }
     const available = await this._a11yBridge.isAvailable();
     if (!available) {
-      return _fail("a11y-tree helper not found or not executable.", { fallback: "Use take_screenshot + mouse_click for visual targeting." });
+      return _fail("a11y-tree helper not found or not executable.", {
+        fallback: "Use take_screenshot + mouse_click for visual targeting.",
+      });
     }
     const tree = await this._a11yBridge.snapshot({
       app: args.app,
@@ -385,7 +388,10 @@ function _installA11yFind(ToolExecutor) {
           : null;
       const waited = waitMs > 0 ? " (waited " + (Date.now() - t0) + "ms)" : "";
       const measured = miss?.text ? ". On screen right now: " + miss.text : "";
-      return _fail('Element not found: "' + args.description + '"' + waited + measured, { hint: miss?.hint || "Try a11y_snapshot first to see all available elements.", fallback: "Use take_screenshot to visually locate the element." });
+      return _fail('Element not found: "' + args.description + '"' + waited + measured, {
+        hint: miss?.hint || "Try a11y_snapshot first to see all available elements.",
+        fallback: "Use take_screenshot to visually locate the element.",
+      });
     }
     const result = {
       success: true,
@@ -447,7 +453,10 @@ function _installA11yClick(ToolExecutor) {
       );
     }
 
-    return _fail(result.error || 'Could not find "' + args.description + '" via accessibility tree.', { fallback: "vision", hint: "Use take_screenshot to see the screen, then mouse_click at the right coordinates." });
+    return _fail(result.error || 'Could not find "' + args.description + '" via accessibility tree.', {
+      fallback: "vision",
+      hint: "Use take_screenshot to see the screen, then mouse_click at the right coordinates.",
+    });
   };
 }
 
@@ -516,11 +525,66 @@ function _installTreeFormatter(ToolExecutor) {
   };
 }
 
+// ── Desktop verify lane (P15-005 wiring) — window targeting + pixel-diff verify ──
+function _installDesktopVerify(ToolExecutor) {
+  ToolExecutor.prototype._desktopVerify = async function (args) {
+    const a = args || {};
+    const op = String(a.op || "verify").toLowerCase();
+    let lane;
+    try {
+      lane = require("../tools/desktop-lane");
+    } catch (e) {
+      return _fail("desktop-lane unavailable: " + (e && e.message));
+    }
+    if (op === "window") {
+      if (!a.window) return _fail('Provide "window" (title substring or pid) for op=window');
+      const t = await lane.windowTargeting(a.window);
+      return Object.assign({ success: !!t.found }, t);
+    }
+    const decode = async (b64) => {
+      const sharp = require("sharp");
+      const { data, info } = await sharp(Buffer.from(String(b64), "base64"))
+        .ensureAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      return { data, width: info.width, height: info.height };
+    };
+    if (op === "diff") {
+      if (!a.before || !a.after) return _fail('Provide "before" and "after" base64 PNGs for op=diff');
+      try {
+        const A = await decode(a.before);
+        const B = await decode(a.after);
+        const d = lane.pixelDiff(A, B, a.region || null, { threshold: a.threshold });
+        if (!d.ok) return Object.assign({ success: false }, d);
+        return Object.assign({ success: true }, d);
+      } catch (e) {
+        return _fail("diff failed: " + (e && e.message));
+      }
+    }
+    // default op: verify — capture -> wait -> capture -> pixel diff
+    const cap1 = await lane.captureRegion(a.region || null);
+    if (!cap1.ok) return _fail("before capture failed: " + (cap1.error || cap1.source));
+    await new Promise((r) => setTimeout(r, Number(a.waitMs) || 400));
+    const cap2 = await lane.captureRegion(a.region || null);
+    if (!cap2.ok) return _fail("after capture failed: " + (cap2.error || cap2.source));
+    try {
+      const A = await decode(cap1.base64);
+      const B = await decode(cap2.base64);
+      const d = lane.pixelDiff(A, B, a.region || null, { threshold: a.threshold });
+      if (!d.ok) return Object.assign({ success: false, source: cap1.source }, d);
+      return Object.assign({ success: true, source: cap1.source }, d);
+    } catch (e) {
+      return _fail("verify failed: " + (e && e.message));
+    }
+  };
+}
+
 function applyA11yMixin(ToolExecutor) {
   _installRunTool(ToolExecutor);
   _installAIAssistantModule(ToolExecutor);
   _installPerceive(ToolExecutor);
   _installDesktopAgent(ToolExecutor);
+  _installDesktopVerify(ToolExecutor);
   _installOpenAIKey(ToolExecutor);
   _installTccDoctor(ToolExecutor);
   _installA11ySnapshot(ToolExecutor);
@@ -534,6 +598,5 @@ function applyA11yMixin(ToolExecutor) {
   _installSystemOverview(ToolExecutor);
   _installTreeFormatter(ToolExecutor);
 }
-
 
 module.exports = { applyA11yMixin };

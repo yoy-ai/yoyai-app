@@ -235,8 +235,12 @@ async function _yoyEnumDevices() {
 
 function _yoyGetMicConstraints() {
   var deviceId = localStorage.getItem("_yoy_mic_device") || "";
-  if (!deviceId) return { audio: true };
-  return { audio: { deviceId: { exact: deviceId } } };
+  // [Boss 2026-12-23] Quiet-mic fix: capture is never left to browser defaults.
+  // autoGainControl lifts a quiet voice BEFORE it is encoded to opus; noise
+  // suppression + echo cancellation stop the AGC from amplifying room tone.
+  var audio = { autoGainControl: true, noiseSuppression: true, echoCancellation: true };
+  if (deviceId) audio.deviceId = { exact: deviceId };
+  return { audio: audio };
 }
 
 async function _yoyTestMic() {

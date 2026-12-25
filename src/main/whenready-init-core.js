@@ -59,6 +59,56 @@ module.exports = function createWhenreadyInitCore(ctx) {
     initToolExecutor();
 
     // ============================================
+    // CALENDAR INTELLIGENCE — expose on global
+    // The USER SETUP prompt block + the 8 calendar agent tools
+    // (calendar_today / calendar_upcoming / calendar_meeting_prep …)
+    // all read global.calendarIntelligence. It was never assigned at boot,
+    // so a user with 2 connected calendars still saw "not available".
+    // ============================================
+    try {
+      global.calendarIntelligence = require("../calendar/calendar-intelligence");
+      // [2026-12-23] BOOT HYDRATION — the secret ICS address (config.calendar.icsUrl)
+      // only reaches the module through initCalendarIntelligence()/updateConfig(),
+      // which previously ran lazily from the email IPC handlers. After every app
+      // restart _icsUrl stayed null → calendar_* tools fell back to OAuth and
+      // returned "fetch failed" for a user who pasted a secret ICS address.
+      try {
+        const _bootCfg = require("../config-store").loadConfig();
+        const _ci = global.calendarIntelligence;
+        if (_bootCfg && _ci && typeof _ci.initCalendarIntelligence === "function") {
+          _ci.initCalendarIntelligence({ config: _bootCfg, dataDir: ctx.DATA_DIR });
+        }
+        // [2026-12-24] ICS CACHE WARM — an ICS-only calendar has no connector, so the
+        // CalendarDriveSync warm below is a no-op (getCalendarSync() returns null) and
+        // the events cache stays empty after every restart. getCalendarSituation()
+        // answers "" on a cold cache, so the FIRST prompt / briefing after a restart
+        // showed no calendar at all. Warm the upcoming-events cache once at boot.
+        try {
+          const _warmCi = global.calendarIntelligence;
+          if (
+            _warmCi &&
+            typeof _warmCi.getUpcomingEvents === "function" &&
+            _warmCi.isConnected &&
+            _warmCi.isConnected()
+          ) {
+            setImmediate(() => {
+              const _p = _warmCi.getUpcomingEvents({ daysAhead: 14, maxResults: 5 });
+              if (_p && typeof _p.then === "function") {
+                _p.catch((e) => console.debug("[Calendar] boot cache warm skipped:", e && e.message));
+              }
+            });
+          }
+        } catch (warmErr) {
+          console.debug("[Calendar] boot cache warm skipped:", warmErr && warmErr.message);
+        }
+      } catch (hydrateErr) {
+        console.debug("[Calendar] boot hydration skipped:", hydrateErr && hydrateErr.message);
+      }
+    } catch (e) {
+      console.debug("[Calendar] global expose skipped:", e && e.message);
+    }
+
+    // ============================================
     // MCP MANAGER - Model Context Protocol
     // ============================================
     const { MCPManager: MCPManagerClass } = require("../mcp/mcp-manager");
@@ -97,8 +147,10 @@ module.exports = function createWhenreadyInitCore(ctx) {
     // PLUGIN SLOT MANAGER
     // ============================================
     const { PluginSlotManager } = require("../mcp/plugin-slot-manager");
-    // Edition-aware skill slots: HQ/sandbox builds = unlimited (0), public = 3
-    const _skillMaxSlots = ctx.HQ_CONFIG ? 0 : 3; // 0 = unlimited
+    // Skill slots: unlimited (0) for every edition (Boss directive 2026-12-21).
+    // The connector tab never had a cap; the real budget guard is
+    // maxContextChars (15K) enforced in PluginSlotManager.toggleSkill.
+    const _skillMaxSlots = 0; // 0 = unlimited
     const pluginSlotManager = new PluginSlotManager({
       mcpManager: ctx.mcpManager,
       configDir: ctx.getPath("mcpConfig", ctx.DATA_DIR),
@@ -196,5 +248,43 @@ module.exports = function createWhenreadyInitCore(ctx) {
         );
       }
     }
+    // ============================================
+    // CALENDAR / DRIVE CACHE WARM — fire-and-forget
+    // CalendarDriveSync (src/calendar/calendar-drive-sync.js) is only built
+    // lazily from a connector's calendarSyncProvider, i.e. the first time the
+    // LLM actually reads calendar/drive data. After any restart the cache state
+    // file (calendar-drive-sync-state.json) therefore does not exist yet, so the
+    // very first read pays a full API round-trip and the situation registry has
+    // no calendar/drive facts to report.
+    // Warm the incremental sync engine once at boot (background) so getUpcoming()
+    // and searchFiles() answer from cache and the user's calendar is visible to
+    // the LLM immediately. Non-fatal: every error is caught and logged at debug.
+    // ============================================
+    setImmediate(() => {
+      try {
+        const _im = ctx.integrationManager;
+        if (!_im || typeof _im.getCalendarSync !== "function") return;
+        const _engine = _im.getCalendarSync();
+        if (!_engine) return;
+        (async () => {
+          if (_engine.calendar && typeof _engine.syncCalendar === "function") {
+            try {
+              await _engine.syncCalendar({ lookbackDays: 30 });
+            } catch (e) {
+              logger.debug("[CalendarSync] boot warm (calendar) skipped:", e && e.message);
+            }
+          }
+          if (_engine.drive && typeof _engine.syncDrive === "function") {
+            try {
+              await _engine.syncDrive();
+            } catch (e) {
+              logger.debug("[CalendarSync] boot warm (drive) skipped:", e && e.message);
+            }
+          }
+        })().catch((e) => logger.debug("[CalendarSync] boot warm error:", e && e.message));
+      } catch (e) {
+        logger.debug("[CalendarSync] boot warm skipped:", e && e.message);
+      }
+    });
   };
 };

@@ -15,13 +15,26 @@ function buildSkillCatalog(currentMessage) {
   try {
     const slotMgr = global.pluginSlotManager;
     if (slotMgr && typeof slotMgr.getSkillCatalog === "function") {
-      const catalog = slotMgr.getSkillCatalog();
-      if (catalog && catalog.length > 0) {
+      // [usr-sync 2026-12-22] A PAUSED skill (enabled=false) must not be advertised.
+      // getSkillCatalog() returns every registered skill with availableToLLM=true
+      // only when it is actually enabled — before this filter the prompt listed
+      // paused skills as "available", so the UI said Paused while the LLM still
+      // called mcp_get_skill on it. Undefined = legacy shape → keep (fail-open).
+      const allSkills = slotMgr.getSkillCatalog() || [];
+      const catalog = allSkills.filter((s) => s && s.availableToLLM !== false);
+      if (catalog.length > 0) {
+        const pausedCount = allSkills.length - catalog.length;
         let catStr = "\n\n## 🗺️ INSTALLED SKILLS CATALOG\n";
         catStr +=
           "> " +
           catalog.length +
           " skill(s) available. These are domain-specific instruction sets you can activate on demand.\n";
+        if (pausedCount > 0) {
+          catStr +=
+            "> (" +
+            pausedCount +
+            " more paused by the user — do NOT load them; if a pause looks wrong, ask before re-enabling.)\n";
+        }
         catStr +=
           "> HOW TO USE: Review the list below. If any skill matches the current task, call mcp_get_skill(id) to load its full instructions BEFORE starting work.\n";
         catStr +=
@@ -54,17 +67,18 @@ function buildSkillCatalog(currentMessage) {
         // P2-3: Dynamic skill auto-suggest — match user's current message to skills
         try {
           if (currentMessage && currentMessage.trim().length > 5) {
-            const availIds = catalog.map(s => s.id);
+            const availIds = catalog.map((s) => s.id);
             const suggestion = buildSkillSuggestion(currentMessage, availIds);
             if (suggestion) out += suggestion;
           }
-        } catch (_) { /* non-fatal */ }
+        } catch (_) {
+          /* non-fatal */
+        }
       }
     }
   } catch (_) {
     /* non-fatal — skill catalog is optional */
   }
-
 
   return out;
 }

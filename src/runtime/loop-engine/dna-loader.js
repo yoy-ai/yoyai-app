@@ -38,8 +38,8 @@ const _warnOnce = makeWarnOnce("dna-loader");
 // Windows, where the full 6-titles-per-category index measured 11,814 chars, so it missed
 // the 11,500 working budget and EVERY category silently dropped to 5 titles. 12,500 fits
 // the full index on every platform (macOS: 11,411) with headroom to spare.
-const MAX_DNA_CHARS = 12500;
-const MAX_TITLES_PER_CAT = 6; // titles listed per category (all cats MUST fit the cap)
+const MAX_DNA_CHARS = 26000;
+const MAX_TITLES_PER_CAT = 40; // titles listed per category (all cats MUST fit the cap)
 
 /** Resolve the DNA pack dir — pack-aware (asar/resourcesPath safe). */
 function resolveDnaDir() {

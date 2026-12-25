@@ -39,7 +39,7 @@ function loadDom() {
 // The verify screen's live email slot.
 const EMAIL_ID = "acc-verify-email-text";
 
-const LABEL = "boss.probe@liteco.com.au";
+const LABEL = "user@example.com";
 
 // Build a pack from the hooks the document actually carries, so the sweep has
 // real copy to write for every one of them (a pack that matches nothing would

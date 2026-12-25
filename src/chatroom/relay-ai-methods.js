@@ -26,6 +26,8 @@ try {
 // rejects it with "unknown variant image_url, expected text". This strips
 // image_url from ALL messages in the array when the provider is non-vision.
 const visionDetector = require("../ai/vision-detector");
+// [2026-12-24] registry-driven default models (no hardcoded literals in the call path)
+const registryDefaults = require("../ai/registry-default-model");
 const { delegateVisionDescription } = require("./vision-delegation");
 const { buildRelayUserContent } = require("./relay-helpers"); // [FIX 2026-09-15] referenced undeclared
 const { makeProviderEndpoints, makeToolCallEndpoints } = require("./relay-endpoint-table-family"); // [AME C660/C661] verbatim table bands
@@ -92,8 +94,11 @@ function _clampZaiCodingModel(provider, model) {
     /^glm-/.test(model) &&
     !/flash/.test(model)
   ) {
-    logger.warn("[RELAY] zai-coding clamp: " + model + " not covered by coding plan — forcing glm-5.3-flash");
-    return "glm-5.3-flash";
+    // [2026-12-24] registry-driven: ask the registry for zai's economy/flash model
+    // instead of hardcoding an id that goes stale when Z.AI renames it.
+    const economy = registryDefaults.resolveLegacyDefault("zai", "glm-5.3-flash");
+    logger.warn("[RELAY] zai-coding clamp: " + model + " not covered by coding plan — forcing " + economy);
+    return economy;
   }
   return model;
 }
@@ -205,7 +210,9 @@ function _buildCallAIRequest(opts) {
   if (provider === "anthropic" || provider === "anthropic-claude") {
     headers = { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
     body = {
-      model: model || "claude-sonnet-4-20250514",
+      // [2026-12-24] was the dead literal "claude-sonnet-4-20250514" (registry removed it).
+      // resolveLegacyDefault heals only a dead id → same-family successor (claude-sonnet-5-5).
+      model: model || registryDefaults.resolveLegacyDefault("anthropic", "claude-sonnet-4-20250514"),
       max_tokens: 4096,
       system: systemPrompt,
       messages: [{ role: "user", content: _buildAnthropicUserContent(text, imageAttachments) }],
@@ -340,7 +347,8 @@ function _toolLoopVisionHead(provider, model, attachments, routePlan) {
   const imageMode = imageRoute?.mode || "raw";
   const imageAttachments = (attachments || []).filter((a) => a.type === "image" && a.url);
   const hasImages = imageAttachments.length > 0;
-  const modelToTest = model || "gpt-4o";
+  // [2026-12-24] probe with the registry default when no model was supplied
+  const modelToTest = model || registryDefaults.resolveLegacyDefault("openai", "gpt-4o");
   const supportsVision = visionDetector.detect(provider, modelToTest);
   logger.debug(
     "[callAIWithTools] Vision: images=" +
@@ -409,8 +417,10 @@ function _buildToolRoundRequest(opts) {
     /^glm-/.test(model) &&
     !/flash/.test(model)
   ) {
-    logger.warn("[RELAY-TOOLS] zai-coding clamp: " + model + " not covered by coding plan — forcing glm-5.3-flash");
-    model = "glm-5.3-flash";
+    // [2026-12-24] registry-driven economy pick (see _clampZaiCodingModel)
+    const _clamped = registryDefaults.resolveLegacyDefault("zai", "glm-5.3-flash");
+    logger.warn("[RELAY-TOOLS] zai-coding clamp: " + model + " not covered by coding plan — forcing " + _clamped);
+    model = _clamped;
   }
   logger.debug("[RELAY-TOOLS] Provider: " + provider + " | Model: " + model + " | Endpoint: " + endpoint);
 
@@ -470,7 +480,8 @@ function applyAIMethods(proto) {
     logger.debug("[RELAY] Provider: " + provider + " | Model: " + model + " | Endpoint: " + endpoint);
     const imageAttachments = (attachments || []).filter((a) => a.type === "image" && a.url);
     const hasImages = imageAttachments.length > 0;
-    const modelToTest = model || "gpt-4o";
+    // [2026-12-24] probe with the registry default when no model was supplied
+    const modelToTest = model || registryDefaults.resolveLegacyDefault("openai", "gpt-4o");
     const supportsVision = visionDetector.detect(provider, modelToTest);
     logger.debug(
       `[Chatroom] Vision check: provider=${provider} model=${modelToTest} supportsVision=${supportsVision} images=${hasImages}`,

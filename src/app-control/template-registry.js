@@ -168,6 +168,45 @@ const TEMPLATE_LIST_TIMEOUT_MS = 30000;
 const TEMPLATE_LIST_FAIL_COOLDOWN_MS = 60000;
 let _templateListFailedAt = 0;
 
+// [2026-12-19] MEASURED: `cli-hub list --json` costs 6.6 s cold (11.5 s worst)
+// and was paid by the FIRST probe of EVERY process start — i.e. on every YOY
+// launch, even when nothing changed. The catalogue is machine-wide state, so
+// persist it: a warm start reads the JSON off disk (~2 ms) and the in-memory
+// TTL refresh re-execs cli-hub exactly as before once it expires.
+const TEMPLATE_DISK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+let _templateDiskChecked = false;
+
+function _templateDiskCachePath() {
+  const override = process.env.YOY_TEMPLATE_CACHE_PATH;
+  if (override) return override;
+  return path.join(require("os").homedir(), ".yoy", "cache", "cli-hub-templates.json");
+}
+
+function _readTemplateDiskCache() {
+  try {
+    const p = _templateDiskCachePath();
+    const st = fs.statSync(p);
+    if (Date.now() - st.mtimeMs > TEMPLATE_DISK_CACHE_TTL_MS) return null;
+    const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
+    if (!Array.isArray(parsed) || !parsed.length) return null;
+    return parsed;
+  } catch (err) {
+    return null;
+  }
+}
+
+function _writeTemplateDiskCache(templates) {
+  try {
+    const p = _templateDiskCachePath();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(templates));
+    return true;
+  } catch (err) {
+    // disk cache is an optimisation only — never fail a lookup because of it
+    return false;
+  }
+}
+
 async function fetchTemplateList() {
   const now = Date.now();
   if (_templateCache && now - _templateCacheTime < CACHE_TTL) {
@@ -176,6 +215,17 @@ async function fetchTemplateList() {
   // Negative cache: a recent failure short-circuits every probe for a minute.
   if (_templateListFailedAt && now - _templateListFailedAt < TEMPLATE_LIST_FAIL_COOLDOWN_MS) {
     return [];
+  }
+
+  // Warm start: a previous process already paid the cli-hub list exec.
+  if (!_templateDiskChecked) {
+    _templateDiskChecked = true;
+    const onDisk = _readTemplateDiskCache();
+    if (onDisk) {
+      _templateCache = onDisk;
+      _templateCacheTime = now;
+      return onDisk;
+    }
   }
 
   try {
@@ -187,6 +237,7 @@ async function fetchTemplateList() {
     _templateCache = templates;
     _templateCacheTime = now;
     _templateListFailedAt = 0;
+    _writeTemplateDiskCache(templates);
     return templates;
   } catch (err) {
     _templateListFailedAt = Date.now();
@@ -399,6 +450,18 @@ async function isHubAvailable() {
   // 1,825 ms `--version` exec ran once per probed app (68 apps ≈ 124 s).
   if (_hubAvailableAt && now - _hubAvailableAt < CACHE_TTL) return true;
   if (_hubVersionFailedAt && now - _hubVersionFailedAt < HUB_VERSION_FAIL_COOLDOWN_MS) return false;
+  // [2026-12-19] MEASURED: a fresh process re-paid the 1,825 ms `--version`
+  // exec on its FIRST probe (probeApp(Canva) = 2,840 ms) even though a <24 h
+  // on-disk catalogue written by a successful `cli-hub list --json` already
+  // proves the hub works. Trust that proof: read the disk cache (~2 ms) and
+  // answer available without spawning python. A stale/missing cache still
+  // falls through to the exec below, so this can only remove a proven-redudant
+  // spawn — never add a false positive on a machine that never had the hub.
+  if (_readTemplateDiskCache()) {
+    _hubAvailableAt = now;
+    _hubVersionFailedAt = 0;
+    return true;
+  }
   try {
     await _ensureHubBin();
     await execAsync(`"${CLI_HUB_BIN}" --version 2>/dev/null`, { timeout: 3000 });
@@ -480,6 +543,34 @@ function _localTemplateMatch(templates, nq) {
 }
 
 /**
+ * Local catalogue scan [2026-12-19 perf#3] — the exec `cli-hub search` this
+ * replaces greps the SAME 103-row catalogue that fetchTemplateList() already
+ * holds in memory (MEASURED: search blender/gimp/jimeng → rows that are all in
+ * `cli-hub list --json`; search keynote/numbers → "No CLIs matching").
+ * So a subprocess can only re-find a row we already have. Same acceptance
+ * rule as the exec path (equal / prefix / containment on name + display
+ * name); a description hit must be a WHOLE TOKEN, so a mid-word substring
+ * (search "Notes" → "notebooklm") is still rejected.
+ */
+function _catalogueScan(templates, nq) {
+  if (!nq || !Array.isArray(templates)) return null;
+  for (const t of templates) {
+    const nn = normalizeAppName(t && t.name);
+    const dn = normalizeAppName(t && t.display_name);
+    const ok =
+      nn === nq ||
+      nn.startsWith(nq) ||
+      nq.startsWith(nn) ||
+      nq.includes(nn) ||
+      (dn && (dn === nq || dn.startsWith(nq) || nq.startsWith(dn)));
+    if (ok) return t;
+    const desc = normalizeAppName(t && t.description);
+    if (desc && desc.split(/[^a-z0-9]+/).includes(nq)) return t;
+  }
+  return null;
+}
+
+/**
  * Ask cli-hub for CLIs matching free-text appName, then verify the hit exists
  * in the template catalog. Returns a template entry or null.
  * cli-hub search output: "    <name> [<category>] <src> — <description>"
@@ -489,6 +580,25 @@ async function searchTemplate(appName) {
     .trim()
     .replace(/\.app$/i, "");
   if (!q) return null;
+
+  // LOCAL-FIRST (2026-12-19 perf#3): the catalogue is already in memory (the
+  // disk-cached `cli-hub list --json`, 103 rows incl. description) and
+  // `cli-hub search` only greps THAT SAME catalogue. MEASURED (build machine):
+  // search 1,070 ms per exec, and the 3 budgeted execs cost ~3.2 s of EVERY
+  // engine.init() (warm probe after #5243: Canva 3,144 ms, Keynote 1,028 ms,
+  // Numbers 1,193 ms). Answer from the catalogue with zero subprocess; when
+  // the catalogue is loaded and nothing correlates, the exec cannot add a hit.
+  try {
+    const catalogue = await fetchTemplateList();
+    if (catalogue.length) {
+      const local = _catalogueScan(catalogue, normalizeAppName(q));
+      if (local) return local;
+      return null;
+    }
+  } catch (err) {
+    const _t = _tregTrail("searchTemplate", err);
+    if (_t) logger.warn(_t);
+  }
 
   try {
     await _ensureHubBin();

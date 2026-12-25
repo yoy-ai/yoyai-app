@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21 — Charles, Rosetta guard] src/main/whenready-orchestrator.js touched (one delayed require('./rosetta-guard') call after createWindow); no assertion moved — suite re-run green.
 /**
  * [win-sync w1146] Three extractions shipped factories whose returned init was never invoked, so the bodies
  * have been dead since 2026-10-22: the system tray, the build-identity/auto-restart watcher, and the whole

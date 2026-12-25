@@ -190,7 +190,9 @@ async function _openInDesktopBrowser(safeUrl) {
 }
 
 function applyUrlMediaMixin(ToolExecutor) {
-  ToolExecutor.prototype._openUrl = async function (url, openBrowser = true) {
+  // [2026-12-24 LANE-WORKFLOW] default false — open_url is a READ tool. A desktop browser
+  // opens only inside the user lane (control_user_browser pinned this turn) and never headless.
+  ToolExecutor.prototype._openUrl = async function (url, openBrowser = false) {
     // ── Input validation (single owner: _validateOpenUrlInput) ────────────────
     const validation = _validateOpenUrlInput(url);
     if (!validation.ok) {
@@ -211,7 +213,9 @@ function applyUrlMediaMixin(ToolExecutor) {
     // 'isolated' → YOY's own Playwright sandbox — never open the user's real browser
     // 'off'      → no browser opening at all
     let opened = false;
-    if (openBrowser !== false) {
+    // [2026-12-24 HEADLESS LANE] a headless worker has no user and no screen — never
+    // launch the OS default browser (Safari) from open_url, even if browserMode is "user".
+    if (openBrowser !== false && !require("../runtime/headless-mode").isHeadless() && this._browserLanePin === "user") {
       const sec = (this.loadConfig ? this.loadConfig() : {})?.security || {};
       const browserMode = sec.browserMode || "isolated";
       if (browserMode === "user") {

@@ -29,7 +29,7 @@
           
           // Keyboard shortcut: Ctrl+Shift+T - u010: aligned with hamburger toggle button (same mismatch as Windows #129)
           document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.shiftKey && e.key === 'T') {
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'T') {
               e.preventDefault();
               if (window.HamburgerMenu) {
                 window.HamburgerMenu.toggle();

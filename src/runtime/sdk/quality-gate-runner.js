@@ -29,7 +29,7 @@ async function runQualityGate({
   // Inserted before the final return in agent.js run()
   // Runs enforced verification passes for thinkDepth >= 2
 
-  const _QUALITY_GATE_PASSES = thinkDepth >= 3 ? 2 : thinkDepth >= 2 ? 1 : 0;
+  const _QUALITY_GATE_PASSES = thinkDepth >= 2 ? 2 : 0; // Deep (2) now runs 2 passes — Ultra tier removed
 
   if (_QUALITY_GATE_PASSES > 0 && fullText && fullText.trim().length > 50 && !_fullTextIsError) {
     const _actionLedgerCheck = _actionLedger.getDeliveryCheck();
@@ -98,7 +98,7 @@ async function runQualityGate({
         // being killed before completion — silently degrading the quality gate.
         const _verifyAbort = new AbortController();
         const _VERIFY_STALL_MS = 45000; // 45s of silence → abort (stuck, not slow)
-        const _VERIFY_CEILING_MS = thinkDepth >= 3 ? 180000 : 120000; // Ultra 3min / Deep 2min
+        const _VERIFY_CEILING_MS = thinkDepth >= 2 ? 180000 : 120000; // Deep 3min (Ultra removed)
         _ceilingTimer = setTimeout(() => {
           try {
             _verifyAbort.abort(new Error("Quality gate ceiling (" + _VERIFY_CEILING_MS / 1000 + "s)"));

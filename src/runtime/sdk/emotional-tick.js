@@ -47,6 +47,14 @@ const generativeService = require("./generative-service");
 // the very message being analysed), and the trail itself can never throw.
 // ═══════════════════════════════════════════════════════════════════════════
 const EMOTION_TRAIL_CAP = 9;
+
+// [launch-2 2026-12-20] One tick per turn. The prompt-phase prime (emotional-prime.js,
+// called from agent-run-inner BEFORE buildSystemPrompt) and the intel-phase call carry
+// the SAME text milliseconds apart — the second is a no-op. A real next user turn is
+// always >2s later (model round-trip), so this window can never swallow a real message.
+let _lastTickText = null;
+let _lastTickAt = 0;
+const _TICK_DEDUPE_MS = 2000;
 const _emotionTrailSeen = new Set();
 let _emotionTrailFailures = 0; // trail/logger failures — counter capture, never rethrow
 
@@ -80,6 +88,12 @@ function _recordMilestones(site, _rel, text, events, sessionCount, rhythm) {
 function runEmotionalTick({ text, userDataPath } = {}) {
   try {
     const _rel = require("./memory/relationship-engine");
+
+    // [launch-2 2026-12-20] same-turn re-entry dedupe (see _TICK_DEDUPE_MS).
+    const _tickNow = Date.now();
+    if (_lastTickText === text && _tickNow - _lastTickAt < _TICK_DEDUPE_MS) return;
+    _lastTickText = text;
+    _lastTickAt = _tickNow;
 
     // [Wave 1 / E2 Fix] The session tick now runs BEFORE the session count is
     // read. Previously the tick ran after, so the emotional engine received the
@@ -116,16 +130,20 @@ function runEmotionalTick({ text, userDataPath } = {}) {
     } catch (e) {
       logError("rel_optout_intent", e);
     }
+    // [launch-2 2026-12-20] The primary pass is now SYNCHRONOUS: buildHint() reads
+    // emotional-state.md when the system prompt is built, which happens BEFORE this
+    // intel phase runs — so the EMOTIONAL STATE section always lagged the user by
+    // one message ("我好唔開心" → the prompt still said calm).
+    try {
+      const _emo = EmotionalEngine.processMessage(text, _sessionCount);
+      // [Wave 1 / A1] Bridge the detectors that just fired onto milestone
+      // templates — zero LLM cost, idempotent, I/O-guarded. See
+      // relationship-engine.recordMilestonesFromEvents().
+      _recordMilestones("milestones_primary", _rel, text, _emo?.events, _sessionCount, _emo?.rhythm);
+    } catch (e) {
+      logError("emotional_process", e);
+    }
     setImmediate(() => {
-      try {
-        const _emo = EmotionalEngine.processMessage(text, _sessionCount);
-        // [Wave 1 / A1] Bridge the detectors that just fired onto milestone
-        // templates — zero LLM cost, idempotent, I/O-guarded. See
-        // relationship-engine.recordMilestonesFromEvents().
-        _recordMilestones("milestones_primary", _rel, text, _emo?.events, _sessionCount, _emo?.rhythm);
-      } catch (e) {
-        logError("emotional_process", e);
-      }
       // [P1] AI fallback — only when heuristics found nothing and message is substantive.
       // detectEventsAI itself gates on length ≥ 60 chars, so short replies stay zero-cost.
       try {

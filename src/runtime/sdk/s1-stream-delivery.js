@@ -62,7 +62,9 @@ function applyS1StreamDelivery({ streamError, toolsUsed, fullText: _ftIn, fullTe
   } else {
     // Tools ran or text was generated — DELIVER, don't cascade
     // CHECK: Is this a user-initiated abort? Don't append error suffix if so.
-    const _s1_isAbort = /abort|smart.merge|user.stop|terminated|signal/i.test(_streamError || "");
+    // [2026-12-24] `terminated` is a dead upstream stream (undici), not a user abort —
+    // it must get the honest "stream interrupted" suffix, not the silent-delivery path.
+    const _s1_isAbort = /abort|smart.merge|user.stop|signal/i.test(_streamError || "");
     if (!_s1_isAbort && (_hasSubstantialText || (_networkClass && _hasPartialText))) {
       _out.fullText +=
         "\n\n\u26a0\ufe0f *(The AI stream was interrupted. Partial response shown above\u2014your task may be complete.)*";

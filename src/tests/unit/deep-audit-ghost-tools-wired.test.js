@@ -1,4 +1,4 @@
-// [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js —
+// [guard-drift re-anchor 2026-12-22] src/tool-executor.js + src/tool-handlers/executor-prelude-family.js + src/tool-handlers/tool-enabled-set.js touched by situation_record tool (user-situation registry write side) — this guard re-run green in the same change.
 // additive only (one new tool registration alongside web_agent_extract; no existing
 // behaviour changed). Pin re-verified green after the touch.
 // [re-anchor 2026-12-19 w1223] web_agent_extract (w1223) touched tool-executor.js — additive only
@@ -132,7 +132,6 @@ describe("classification of the tools that stay hidden", () => {
     "email_submit_draft",
     "email_approve_draft",
     "email_reject_draft",
-    "email_cancel_auto_send",
     "email_get_queued",
     "email_get_draft",
     "email_summary",

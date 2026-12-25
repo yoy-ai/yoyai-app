@@ -272,13 +272,7 @@ const _THINK_LEVELS = [
     depth: 2,
     icon: "🔥",
     label: " Deep",
-    tip: "Deep Think — extended reasoning, higher token use. Best for complex problems and code.",
-  },
-  {
-    depth: 3,
-    icon: "💎",
-    label: " Ultra",
-    tip: "Ultrathink — maximum reasoning. Very high token spend. For the hardest problems only.",
+    tip: "Deep — maximum reasoning, higher token use. Best for complex problems and code.",
   },
 ];
 
@@ -299,7 +293,7 @@ function _isThinkPremium() {
 function _getMaxThinkDepth() {
   const premium = _isThinkPremium();
   if (!premium) return 1; // Free: Fast + Think only
-  return 3; // Premium: always Ultra (ALL providers — Boss directive Aug 2026)
+  return 2; // 3 tiers max — Deep is the top tier (Ultra removed 2026-12-21)
 }
 
 // [Boss 2026-10-17] toolbar depth button removed from DOM (lives in hamburger
@@ -307,7 +301,8 @@ function _getMaxThinkDepth() {
 let _thinkDepthState = (() => {
   try {
     const v = parseInt(localStorage.getItem("yoy-think-depth") || "0", 10);
-    return isNaN(v) ? 0 : v;
+    // Clamp to 0..2 — depth 3 (Ultra) was removed 2026-12-21. Old saved value 3 → 2.
+    return isNaN(v) ? 0 : Math.max(0, Math.min(v, 2));
   } catch (e) {
     return 0;
   }
@@ -496,19 +491,19 @@ const _CONTEXT_PROFILES = [
     profile: "light",
     icon: "🪶",
     label: " Light",
-    tip: "Light (45%) — smaller memory footprint, aggressive tail cutting. Best for quick tasks.",
+    tip: "Light — smaller memory footprint, aggressive tail cutting. Best for quick tasks.",
   },
   {
     profile: "balanced",
     icon: "⚖️",
     label: " Balanced",
-    tip: "Balanced (55%) — smart trade-off. Best for most conversations.",
+    tip: "Balanced — smart trade-off. Best for most conversations.",
   },
   {
     profile: "heavy",
     icon: "🧠",
     label: " Heavy",
-    tip: "Heavy (65%) — maximum memory retention. Best for deep work sessions.",
+    tip: "Heavy — maximum memory retention. Best for deep work sessions.",
   },
 ];
 
@@ -552,9 +547,23 @@ function _setContextProfile(profile, silent) {
 }
 
 // [P0 FIX] Defer init to ensure showToast and all dependencies are loaded
-setTimeout(function initContextProfile() {
+// [CTX-PROFILE-HONOUR 2026-12-21] config.context.profile is the single source
+// of truth (written by save-context-profile, read by Chat Link / Telegram).
+// Boot read ONLY localStorage, so a stale mirror silently reverted the user's
+// choice to "balanced" — and the saveContextProfile() inside _setContextProfile
+// then wrote that "balanced" back into config. Prefer config on boot; fall back
+// to the localStorage mirror, then the default.
+setTimeout(async function initContextProfile() {
   try {
-    const saved = localStorage.getItem("yoy-context-profile") || "balanced";
+    let saved = null;
+    try {
+      const cfg = (await window.YOY?.loadConfig?.()) || {};
+      const fromCfg = cfg?.context?.profile;
+      if (fromCfg === "light" || fromCfg === "balanced" || fromCfg === "heavy") saved = fromCfg;
+    } catch (e) {
+      console.warn("[initContextProfile] config read failed, using localStorage mirror:", e && e.message);
+    }
+    if (!saved) saved = localStorage.getItem("yoy-context-profile") || "balanced";
     _setContextProfile(saved);
   } catch (e) {
     console.warn("[initContextProfile] deferred init:", e.message);
@@ -703,6 +712,32 @@ window._getThinkDepthEntry = () => _THINK_LEVELS[_thinkDepthState] || _THINK_LEV
 window._getContextProfileEntry = () =>
   _CONTEXT_PROFILES.find((x) => x.profile === _contextProfileState) || _CONTEXT_PROFILES[1];
 window._getResearchModeEntry = () => _RESEARCH_MODES.find((m) => m.mode === _researchModeState) || _RESEARCH_MODES[1];
+
+// ── Advanced tab inline controls (Boss 2026-12-21) ──────────────────────────
+// Same underlying setters as the hamburger quick-toggles → one source of truth
+// (localStorage + config), so both surfaces always show the same state.
+function _advMarkButtons(attr, activeVal) {
+  document.querySelectorAll("[data-" + attr + "]").forEach((b) => {
+    const on = b.getAttribute("data-" + attr) === String(activeVal);
+    b.style.borderColor = on ? "var(--brand-teal, #008080)" : "var(--border)";
+    b.style.background = on ? "rgba(0,128,128,0.10)" : "var(--bg, #fff)";
+    b.style.fontWeight = on ? "700" : "400";
+  });
+}
+function _syncAdvSettingsUI() {
+  try {
+    _advMarkButtons("adv-cp", window._getContextProfileEntry().profile);
+    _advMarkButtons("adv-td", window._getThinkDepthEntry().depth);
+    _advMarkButtons("adv-rm", window._getResearchModeEntry().mode);
+  } catch (e) {
+    console.warn("[renderer:hardware-mlx:adv] sync skipped:", e && e.message);
+  }
+}
+// NOTE: the three advSet* wrappers live in advanced-tab.js so the inline
+// on*="adv…()" handlers resolve wherever the Advanced tab markup is mounted
+// (the SET-09 jsdom harness evaluates only that module). They delegate here
+// through window._setContextProfile / _setThinkDepth / _setResearchMode.
+window._syncAdvSettingsUI = _syncAdvSettingsUI;
 
 // ── Auto-export to window (for cross-file scope sharing) ──
 window._detectActiveProvider = _detectActiveProvider;

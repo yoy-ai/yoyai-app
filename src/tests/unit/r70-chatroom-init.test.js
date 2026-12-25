@@ -114,6 +114,150 @@ function reverseOffForLaunch(src) {
     .join("\n");
 }
 
+// [2026-12-21 re-pin, David] RESTART_POLICY_DELTAS — the declared byte moves from the
+// Boss restart policy (PR: "NEVER auto-resume a crashed turn — wait for the user").
+// Three hunks, each declared as live(from) -> pinned(to) and reverse-applied before the
+// G1 byte compare: (1) appendCrashedTurnNotice header comment, (2) notice Action line
+// rewritten to "do NOT auto-run / do NOT ask" + one-shot per-taskId dedupe marker,
+// (3) recoverCrashedTurn console.warn wording. Any OTHER edit to chatroom-init.js still
+// trips G1. Declared, not dodged. Guarded by
+// src/tests/unit/restart-no-autoresume.test.js (behaviour of the notice + dedupe).
+const RESTART_POLICY_DELTAS = [
+  {
+    from: [
+      "  // [2026-12-21 Boss policy] A restart must NEVER look like an automatic re-run.",
+      '  // The old comment said the assistant "can ask whether to re-run" — but this',
+      "  // notice is re-injected EVERY turn, so that instruction turned into the",
+      "  // assistant re-raising (and re-running) the dead task on its own. Policy:",
+      "  // the turn stays dead until the USER sends a message. Never ask unprompted.",
+    ],
+    to: [
+      '  // [P1] Surface to the user — design intent is a one-shot "re-run?" question.',
+      "  // The session-close snapshot proves the daily log is the startup-brief",
+      "  // channel, so append the interruption there: the next turn's DAILY LOG",
+      "  // context shows it and the assistant can ask whether to re-run.",
+    ],
+  },
+  {
+    from: [
+      '      "**Policy (do NOT auto-run):** DO NOT re-run or resume this task, and DO NOT ask the user about it. It was cut off by a restart and the user may have stopped it on purpose. Wait — only continue if the user explicitly sends a message asking to continue, and then resume from the last completed step (never redo verified steps). Before regenerating any document, check ~/YOY/shared-knowledge/deliverable-manifests/ for an existing deliverable on this topic and update it in place.",',
+    ],
+    to: [
+      '      "**Action:** confirm with the user whether to re-run (never auto-replay side effects). Resume from the last completed step — do NOT redo verified steps. Before regenerating any document, check ~/YOY/shared-knowledge/deliverable-manifests/ for an existing deliverable on this topic and update it in place.",',
+    ],
+  },
+  {
+    from: [
+      "    // One-shot per task: the same taskId must never be noted twice. Without",
+      "    // this, every restart appends another copy — and since the daily log is",
+      "    // injected on every turn, the notice is then re-paid for forever.",
+      "    const _marker = `<!-- turn-interrupted:${crashed.taskId} -->`;",
+      "    const _logPath = _path.join(_dailyDir, `${_today}.md`);",
+      '    let _existing = "";',
+      "    try {",
+      '      _existing = _fs.existsSync(_logPath) ? _fs.readFileSync(_logPath, "utf8") : "";',
+      "    } catch (_readErr) {",
+      '      _existing = "";',
+      "    }",
+      "    if (_existing.includes(_marker) || _existing.includes(`**Task:** ${crashed.taskId}`)) {",
+      '      logger.debug("[TaskState] interruption notice already present for this task — skipped (no duplicate)");',
+      "      return;",
+      "    }",
+      '    _fs.appendFileSync(_logPath, _notice + "\\n" + _marker + "\\n", "utf8");',
+    ],
+    to: ['    _fs.appendFileSync(_path.join(_dailyDir, `${_today}.md`), _notice + "\\n", "utf8");'],
+  },
+  {
+    from: [
+      "        `[TaskState] ⚠️ Recovered crashed turn: ${crashed.taskId} (${nSteps} steps in flight). NOT re-running — waiting for the user to send a message.`,",
+    ],
+    to: [
+      "        `[TaskState] ⚠️ Recovered crashed turn: ${crashed.taskId} (${nSteps} steps in flight). Ask user whether to re-run — never auto-replay.`,",
+    ],
+  },
+];
+
+// [2026-12-23 re-pin, David] CHANNEL_CONFIG_KEYS_DELTAS — buildChannelConfigured() must read
+// the key names the RENDERER actually saves (renderer/js/channel-save-functions.js:
+// saveDiscord→botToken/channelId, saveSlack→botToken/appToken, saveMatrix→homeserverUrl,
+// saveLINE→accessToken/channelSecret, saveQQ→appId/appSecret/token). The pinned part read
+// legacy keys only, so 5 channels (discord, slack, matrix, line, qq) registered
+// {active:false} → silent noop → YOY never replied and showed NO error (user saw
+// "connected" and got silence). Canonical renderer keys are read FIRST with the legacy
+// keys kept as fallback (no config migration needed). No ctx.NAME literal added → G5
+// census unchanged (77). Guarded by src/tests/unit/anywhere-channel-configured.test.js
+// (8 parity assertions on the exact renderer payload shapes).
+const CHANNEL_CONFIG_KEYS_DELTAS = [
+  {
+    from: [
+      "    discord: !!(ch.discord?.botToken || ch.discord?.token || ch.discord?.clientId),",
+      "    whatsapp: !!(ch.whatsapp?.accessToken || ch.whatsapp?.accountSid || ch.whatsapp?.testNumber),",
+      "    slack: !!(ch.slack?.botToken || ch.slack?.token),",
+      "    matrix: !!(ch.matrix?.homeserverUrl || ch.matrix?.homeserver || ch.matrix?.accessToken),",
+      "    dingtalk: !!ch.dingtalk?.appKey,",
+      "    line: !!(ch.line?.accessToken || ch.line?.channelAccessToken),",
+      "    messenger: !!ch.messenger?.pageAccessToken,",
+      "    lark: !!ch.lark?.appId,",
+      "    wecom: !!ch.wecom?.corpId,",
+      "    zalo: !!ch.zalo?.appId,",
+      "    qq: !!(ch.qq?.appId || ch.qq?.channelId || ch.qq?.token),",
+      "    weixin: !!(ch.weixin?.token || ch.weixin?.accountId),",
+    ],
+    to: [
+      "    discord: !!(ch.discord?.token || ch.discord?.clientId),",
+      "    whatsapp: !!(ch.whatsapp?.accessToken || ch.whatsapp?.accountSid || ch.whatsapp?.testNumber),",
+      "    slack: !!ch.slack?.token,",
+      "    matrix: !!ch.matrix?.homeserver,",
+      "    dingtalk: !!ch.dingtalk?.appKey,",
+      "    line: !!ch.line?.channelAccessToken,",
+      "    messenger: !!ch.messenger?.pageAccessToken,",
+      "    lark: !!ch.lark?.appId,",
+      "    wecom: !!ch.wecom?.corpId,",
+      "    zalo: !!ch.zalo?.appId,",
+      "    qq: !!ch.qq?.channelId,",
+      "    weixin: !!(ch.weixin?.token || ch.weixin?.accountId),",
+    ],
+  },
+  {
+    from: [
+      "module.exports = { initChatroomRelay };",
+      "// [2026-12-23] extra export for the channel-key parity test",
+      "// (src/tests/unit/anywhere-channel-configured.test.js). G8 contract line above is untouched.",
+      "module.exports.buildChannelConfigured = buildChannelConfigured;",
+    ],
+    to: ["module.exports = { initChatroomRelay };"],
+  },
+];
+
+function reverseDeclaredDelta(src, delta, name) {
+  const lines = src.split("\n");
+  const f = delta.from;
+  const hits = [];
+  for (let i = 0; i + f.length <= lines.length; i++) {
+    let same = true;
+    for (let j = 0; j < f.length; j++)
+      if (lines[i + j] !== f[j]) {
+        same = false;
+        break;
+      }
+    if (same) hits.push(i);
+  }
+  if (hits.length !== 1)
+    throw new Error(
+      "[r70 G1] " +
+        name +
+        " matched " +
+        hits.length +
+        " times (want exactly 1) — " +
+        "chatroom-init.js changed shape; re-declare the delta deliberately.",
+    );
+  const i = hits[0];
+  return lines
+    .slice(0, i)
+    .concat(delta.to, lines.slice(i + f.length))
+    .join("\n");
+}
+
 describe("r70: AME C68 chatroom-init extraction", () => {
   test("G1 lineage: live part byte-equal vs pinned part commit (drift guard)", () => {
     // [2026-11-07 re-pin] main.js zone no longer exists (extraction complete); the
@@ -122,7 +266,12 @@ describe("r70: AME C68 chatroom-init extraction", () => {
     // [2026-12-08 re-pin] the live part now carries one declared delta (Chat Link OFF for
     // launch); reverse-apply it first, then byte-compare against the UNCHANGED pin.
     const live = fs.readFileSync(PART, "utf8");
-    expect(reverseOffForLaunch(live)).toBe(pinnedPart());
+    // [2026-12-21] also reverse-apply the declared restart-policy deltas before the byte compare.
+    let _mid = reverseOffForLaunch(live);
+    for (const _d of RESTART_POLICY_DELTAS) _mid = reverseDeclaredDelta(_mid, _d, "RESTART_POLICY_DELTAS");
+    // [2026-12-23] also reverse-apply the declared channel-configured-key deltas.
+    for (const _d of CHANNEL_CONFIG_KEYS_DELTAS) _mid = reverseDeclaredDelta(_mid, _d, "CHANNEL_CONFIG_KEYS_DELTAS");
+    expect(_mid).toBe(pinnedPart());
   });
 
   test("G2 wiring: main requires part + ctx accessors complete + call sites pass ctx", () => {

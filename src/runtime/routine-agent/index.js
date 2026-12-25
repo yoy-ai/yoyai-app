@@ -30,8 +30,12 @@ const { TaskScheduler } = require("../scheduler");
  * the caller's defaults when the require throws.
  */
 function loadOptional(relPath, defaults) {
+  // G13 (2026-12-23) — require() inside optional-module.js resolves against THAT file's dir
+  // (src/runtime/util), not this caller, so a bare "./morning-briefing" never resolved and every
+  // briefing/monitor feature silently degraded to no-ops. Resolve against THIS file's directory.
+  const absPath = require("path").resolve(__dirname, relPath);
   // One owner decides what "optional" means (runtime/util/optional-module) — the caller still gets its defaults.
-  const mod = tryRequire(relPath, undefined);
+  const mod = tryRequire(absPath, undefined);
   if (mod === undefined) {
     logger.warn(`[RoutineAgent] optional module ${relPath} unavailable — feature disabled`);
     return defaults;
@@ -163,8 +167,10 @@ class RoutineAgent {
     this._attachMissionSupport(executionFn, resolvedDataDir);
     this._attachNightShift(resolvedDataDir);
     this._wireMorningBriefing(executionFn);
+    require("./meeting-reminder").initFromAgent(this);
     this._wireWeeklyBriefing(executionFn, dataDir);
     this._wireSmartMonitor(executionFn);
+    this._wireEnquiryWatch();
 
     logger.debug("[RoutineAgent] ✅ Always-on scheduler started");
   }
@@ -268,6 +274,21 @@ class RoutineAgent {
       logger.debug("[RoutineAgent] ✅ Smart Monitor runner initialized");
     } catch (e) {
       console.warn("[RoutineAgent] Smart Monitor init error (non-fatal):", e.message);
+    }
+  }
+
+  /**
+   * Wire Enquiry Watch — hourly background check for new SALES ENQUIRIES.
+   * Silent when there is nothing; one reply-card per new enquiry thread.
+   * [Boss directive 2026-12-23]
+   */
+  _wireEnquiryWatch() {
+    try {
+      const ew = require("../../email/enquiry-watch");
+      ew.initEnquiryWatch({ config: this._config });
+      logger.debug("[RoutineAgent] ✅ Enquiry Watch initialized");
+    } catch (e) {
+      console.warn("[RoutineAgent] Enquiry Watch init error (non-fatal):", e.message);
     }
   }
 

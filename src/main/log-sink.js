@@ -10,6 +10,11 @@ const { getPath } = require("../runtime/paths");
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 3;
+// Ceiling for the launcher's stdout/stderr redirect file (keep-alive.out).
+// Nothing rotates it: on 2026-12-21 it had grown to 801 MB (~3.4 GB/day) and
+// needed a manual truncate. Checked at boot and every 5 minutes after that.
+const REDIRECT_MAX_BYTES = 64 * 1024 * 1024;
+const REDIRECT_CHECK_MS = 5 * 60 * 1000;
 
 // Single owner for every path-derived fs call in this sink. All paths are
 // getPath("logs", dataDir) + a literal suffix — canonical, never user input —
@@ -38,6 +43,7 @@ class MainLogSink {
     this._stream = null;
     this._ok = false;
     this._file = null;
+    this._guardTimer = null; // idempotent handle for the stdout-redirect guard
     // Installed-once guards. Without them a second init() (hot restart /
     // re-require / test harness / a second boot path) stacked ANOTHER pair of
     // process listeners and ANOTHER console.log wrapper on top of the first:
@@ -56,6 +62,8 @@ class MainLogSink {
       this._rotateIfNeeded();
       this._openStream();
       this._teeConsole();
+      this._guardRedirectSize();
+      this._armRedirectGuard();
     } catch (_e) {
       // best-effort: sink init is optional — logging must never break boot
       this._ok = false;
@@ -112,6 +120,41 @@ class MainLogSink {
     } catch (_e) {
       _sinkTrail("best-effort: rotation is optional housekeeping — next boot rotates again", _e);
     }
+  }
+  // Self-guard for the launcher's stdout/stderr redirect file (keep-alive.out).
+  // Nothing rotates it, so it grew to 801 MB before this existed. Truncate IN
+  // PLACE (ftruncate) — never rename — so the launcher's fd stays valid. No-op
+  // when stdout/stderr is a tty or a pipe: fstat says "not a regular file".
+  _guardRedirectSize() {
+    try {
+      for (const fd of [1, 2]) {
+        const st = _fsCall(fs.fstatSync, fd);
+        if (!st.isFile() || st.size <= REDIRECT_MAX_BYTES) continue;
+        _fsCall(fs.ftruncateSync, fd, 0);
+        _fsCall(
+          fs.writeSync,
+          fd,
+          "[" +
+            new Date().toISOString() +
+            "] [log-sink] truncated own redirect fd " +
+            fd +
+            " (" +
+            st.size +
+            " bytes)\n",
+        );
+      }
+    } catch (_e) {
+      return; // best-effort: the guard must never crash the logger
+    }
+  }
+  // Re-check on a timer: the app can run for days without a restart, so a
+  // boot-only check would not have prevented the 801 MB file. unref'd so the
+  // timer never holds the process open; installed once.
+  _armRedirectGuard() {
+    if (this._guardTimer) return false;
+    this._guardTimer = setInterval(() => this._guardRedirectSize(), REDIRECT_CHECK_MS);
+    if (this._guardTimer.unref) this._guardTimer.unref();
+    return true;
   }
   _fmt(level, args) {
     const ts = new Date().toISOString();
@@ -189,6 +232,10 @@ class MainLogSink {
   // released, so a shutdown sequence can call it unconditionally and a second
   // call is a clean no-op (false) — never a double-restore of console.*.
   shutdown() {
+    if (this._guardTimer) {
+      clearInterval(this._guardTimer);
+      this._guardTimer = null;
+    }
     let released = false;
     if (this._onUncaught) {
       try {

@@ -181,22 +181,35 @@ Return a compact JSON array. Each entry: { "type": "decision|lesson|fact|prefere
  *
  * Philosophy: Give the LLM a MAP, not the territory.
  */
-async function getBrief(taskIntent, limit = 4, excludeSources = []) {
+async function getBrief(taskIntent, limit = 6, excludeSources = []) {
   if (!_fileManager || typeof _fileManager.queryKnowledge !== "function") {
     return "";
   }
+  // [KB-EFF 2026-12-21] the `limit` arg used to be silently ignored (hardcoded 5).
+  // Honour it, clamped to 1..10 so a bad caller cannot blow up the prompt.
+  const maxHits = Math.max(1, Math.min(Number.isFinite(limit) ? limit : 6, 10));
   try {
-    const kbResult = await _fileManager.queryKnowledge(taskIntent, { limit: 5 });
+    // brief:false — getBrief only consumes `results`; skips a ~7.5KB brief build
+    const kbResult = await _fileManager.queryKnowledge(taskIntent, { limit: maxHits, brief: false });
     if (!kbResult?.results || kbResult.results.length === 0) {
       return "";
     }
 
-    // Build metadata-only hint — titles + types, NO content snippets
-    const hints = kbResult.results.slice(0, 5).map((r, i) => {
+    // [KB-EFF 2026-12-21] one-line content preview per hit. Previously the hint
+    // carried title+type+score only, so the LLM decided blind: ignore the map,
+    // or pay an extra query_knowledge round-trip. Preview is capped at 140 chars
+    // and flattened to a single line — still a MAP, not the territory.
+    const _kbPreview = (r) => {
+      const raw = r.snippet || r.rawText || r.summary || r.what_about || "";
+      const flat = String(raw).replace(/\s+/g, " ").trim();
+      return flat ? flat.slice(0, 140) : "";
+    };
+    const hints = kbResult.results.slice(0, maxHits).map((r, i) => {
       const title = (r.title || r.filename || r.id || "unknown").slice(0, 80);
       const type = r.type || r.fileType || "doc";
       const score = r.score ? " (score: " + Math.round(r.score * 100) + "%)" : "";
-      return "[" + (i + 1) + "] " + title + " [" + type + "]" + score;
+      const pv = _kbPreview(r);
+      return "[" + (i + 1) + "] " + title + " [" + type + "]" + score + (pv ? "\n    \u21b3 " + pv : "");
     });
 
     const hint =

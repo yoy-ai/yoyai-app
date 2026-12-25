@@ -20,6 +20,13 @@ import os from "os";
 import path from "path";
 import fs from "fs";
 
+// Hermetic: card labels read config.personality.langPrimary via readConfig(),
+// which otherwise falls back to the REAL user data dir — a developer whose own
+// language is zh-HK would flip the byte-identical keyboard assertions. Point it
+// at an empty sandbox before the module is required.
+const _CARD_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "siteconsent-ot-data-"));
+process.env.YOY_DATA_DIR = _CARD_DATA;
+
 const consent = require("../../chatroom/telegram-consent.js");
 const store = require("../../tools/site-consent-store.js");
 

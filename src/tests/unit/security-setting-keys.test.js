@@ -66,3 +66,8 @@ describe("security setting vocabulary", () => {
 
 // [guard-drift re-anchor 2026-12-19] pinned source touched by the mcp toggle/enable fix;
 // no byte/geometry assertion in this file moved — verified by running the suite.
+// [guard-drift re-anchor 2026-12-22] pinned source touched by the USR cache-invalidation
+// wiring (_usrInvalidate added to integration-connect / integration-disconnect, both
+// ABOVE the save-security-setting handler this test slices). No assertion here moved —
+// the slice is handler-relative, verified by running this suite green.
+// [guard-drift re-anchor 2026-12-22b — PR #5417] pinned source touched again (USR invalidateSafe on MCP toggle/set-enabled/add/remove) — slice still handler-relative; suite green.

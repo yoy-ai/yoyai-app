@@ -101,31 +101,6 @@ function _registerLearningEventListener() {
 
 }
 
-function _registerAutoLoopProgressListener() {
-  // ── AutoLoop Live Progress Card ─────────────────────────────────────────
-  // Receives autoloop-progress IPC events from the relay.
-  // Creates a SINGLE card that updates in-place as iterations run.
-  // States: scanning | fixing | verifying | converged | aborted | error
-
-  // Register IPC listener for autoloop-progress events
-  if (window.YOY && window.YOY.onAutoLoopProgress) {
-    window.YOY.onAutoLoopProgress((data) => {
-      log("AutoLoop progress: " + JSON.stringify(data).substring(0, 200));
-      _renderAutoLoopCard(data);
-      if (data.state === "converged" || data.state === "aborted" || data.state === "error") {
-        // Final state — reset for next autoloop
-        setTimeout(() => {
-          _resetAutoLoopCard();
-        }, 2000);
-        // Also unlock the send gate
-        _sendMessageInFlight = false;
-      }
-    });
-    log("Registered autoloop-progress listener");
-  }
-
-}
-
 function _registerToolRunningListener() {
   // ── Tool running status — show what the AI is doing inside the typing indicator ──
   // Fires from tool-executor.js whenever a tool starts executing.
@@ -334,7 +309,6 @@ function _signalRelayRendererReady() {
 function _yoyRegisterRelayListeners() {
   _registerSmartMergeListener();
   _registerLearningEventListener();
-  _registerAutoLoopProgressListener();
   _registerToolRunningListener();
   _registerStreamThinkingListener();
   _registerStreamStepListener();

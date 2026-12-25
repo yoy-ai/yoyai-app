@@ -67,6 +67,7 @@ const {
   recallContext,
   recallOriginal,
   reportBug,
+  credentialLookup,
   researchTopic,
   reviewCode,
   runTests,
@@ -232,6 +233,10 @@ const controlUserBrowser = {
     required: ["reason"],
   }),
   execute: async ({ reason }) => {
+    // [2026-12-24 LANE-PIN] symmetric with automate_browser: declare the user lane.
+    if (S._executor && typeof S._executor.setBrowserLanePin === "function") {
+      S._executor.setBrowserLanePin("user");
+    }
     // Use App Control to launch/drive the user's browser
     try {
       const { dynamicRegistry } = require("../dynamic-registry");
@@ -439,6 +444,7 @@ const TOOLS_CORE = {
   mcp_setup: mcpSetup,
   skill_setup: skillSetup,
   report_bug: reportBug,
+  credential_lookup: credentialLookup,
   clipboard_read: clipboardRead,
   clipboard_write: clipboardWrite,
   // Meta-tools (inject browser/desktop/app/email/calendar on demand)

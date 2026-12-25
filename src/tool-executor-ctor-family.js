@@ -111,6 +111,7 @@ function _initExecutorState(self, options) {
   self.browserAgentGetProfile = options.browserAgentGetProfile || null; // fn() => Promise<object> — returns saved profile
   self.browserAgentGetMonitors = options.browserAgentGetMonitors || null; // fn() => Promise<array>
   self.browserAgentSaveMonitors = options.browserAgentSaveMonitors || null; // fn(monitors) => Promise<void>
+  self.browserAgentLiveCardCallback = options.browserAgentLiveCardCallback || null; // fn(channel, payload) => void — chatroom live card
   self.onFileSaved = null; // async (filePath, fileName, buffer) => void — wired by relay.js to push files to phone + desktop
   self.auditLog = []; // Security audit log (in-memory + file)
   self.isProactiveTurn = false;

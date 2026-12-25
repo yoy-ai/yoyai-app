@@ -178,19 +178,19 @@ beforeEach(() => {
 describe("W126 RULE 1 — identity switch needs an explicit second tap", () => {
   it("first tap with an existing identity only warns, never calls the provider", async () => {
     const { calls } = boot();
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(providerButton(host, "google"));
 
     expect(calls).toEqual([]); // provider NOT invoked
     expect(mod.state.pendingSwitch).toBe("google");
-    expect(host.querySelector(".acc-sm-status").textContent).toContain("boss@liteco.com.au");
+    expect(host.querySelector(".acc-sm-status").textContent).toContain("user@example.com");
     expect(host.querySelector(".acc-sm-status").textContent).toContain("REPLACES");
   });
 
   it("second tap on the same provider performs the switch", async () => {
     const { calls } = boot();
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(providerButton(host, "google"));
     await click(providerButton(host, "google"));
@@ -201,7 +201,7 @@ describe("W126 RULE 1 — identity switch needs an explicit second tap", () => {
 
   it("tapping a DIFFERENT provider re-arms the warning instead of switching", async () => {
     const { calls } = boot();
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(providerButton(host, "google"));
     await click(providerButton(host, "apple"));
@@ -221,7 +221,7 @@ describe("W126 RULE 1 — identity switch needs an explicit second tap", () => {
 
   it("names the provider that will take over, in the confirm label", async () => {
     boot();
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     await click(providerButton(host, "apple"));
 
     const btn = providerButton(host, "apple");
@@ -231,7 +231,7 @@ describe("W126 RULE 1 — identity switch needs an explicit second tap", () => {
 
   it("cancel clears the pending switch without calling any provider", async () => {
     const { calls } = boot();
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     await click(providerButton(host, "google"));
 
     const cancel = allByClass(host, "acc-sm-cancel")[0];
@@ -247,7 +247,7 @@ describe("W126 RULE 1 — identity switch needs an explicit second tap", () => {
 describe("W126 RULE 2 — real reasons only", () => {
   it("surfaces the bridge's own error text verbatim", async () => {
     boot({ googleResult: () => ({ ok: false, error: "provider not enabled in Supabase" }) });
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(providerButton(host, "google"));
     await click(providerButton(host, "google"));
@@ -264,7 +264,7 @@ describe("W126 RULE 2 — real reasons only", () => {
 
   it("a missing reason falls back to an honest 'did not say why'", async () => {
     boot({ googleResult: () => ({ ok: false }) });
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     await click(providerButton(host, "google"));
     await click(providerButton(host, "google"));
 
@@ -312,7 +312,7 @@ describe("W126 RULE 5 — a throw becomes a sentence", () => {
         throw new Error("loopback port busy");
       },
     });
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(providerButton(host, "google"));
     await click(providerButton(host, "google"));
@@ -327,7 +327,7 @@ describe("W126 RULE 5 — a throw becomes a sentence", () => {
         throw new Error("session store locked");
       },
     });
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(allByClass(host, "acc-sm-signout")[0]);
     expect(host.querySelector(".acc-sm-status").textContent).toContain("session store locked");
@@ -336,7 +336,7 @@ describe("W126 RULE 5 — a throw becomes a sentence", () => {
   it("a missing renderer helper says so instead of a dead button", async () => {
     boot();
     delete globalThis.accGoogleSignIn;
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(providerButton(host, "google"));
     await click(providerButton(host, "google"));
@@ -347,7 +347,7 @@ describe("W126 RULE 5 — a throw becomes a sentence", () => {
   it("a missing account bridge says so instead of rendering dead buttons", () => {
     boot({ account: null });
     globalThis.YOY = {};
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     const status = host.querySelector(".acc-sm-status");
     expect(status).toBeTruthy();
@@ -365,7 +365,7 @@ describe("W126 sign-out — the only way back to the email form", () => {
         return { success: true };
       },
     });
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(allByClass(host, "acc-sm-signout")[0]);
 
@@ -376,7 +376,7 @@ describe("W126 sign-out — the only way back to the email form", () => {
   it("a missing signOut bridge is reported, not silently ignored", async () => {
     boot();
     globalThis.YOY = { account: {} };
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
 
     await click(allByClass(host, "acc-sm-signout")[0]);
     expect(host.querySelector(".acc-sm-status").textContent).toContain("Sign-out is unavailable in this build");
@@ -386,7 +386,7 @@ describe("W126 sign-out — the only way back to the email form", () => {
 // ── provider coverage ─────────────────────────────────────────────────────
 describe("W126 providers — all four, wired to the verified chain", () => {
   it("renders exactly the four supported providers", () => {
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     const ids = allByClass(host, "acc-sm-provider").map((b) => b.getAttribute("data-provider"));
     expect(ids).toEqual(["google", "apple", "microsoft", "facebook"]);
   });
@@ -410,17 +410,17 @@ describe("W126 providers — all four, wired to the verified chain", () => {
 describe("W126 mount hygiene", () => {
   it("a fresh mount clears a stale pending switch", async () => {
     boot();
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     await click(providerButton(host, "google"));
     expect(mod.state.pendingSwitch).toBe("google");
 
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     expect(mod.state.pendingSwitch).toBe(null);
   });
 
   it("re-rendering does not duplicate the block", () => {
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
-    mod.mount({ loggedIn: true, email: "boss@liteco.com.au" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
+    mod.mount({ loggedIn: true, email: "user@example.com" });
     expect(allByClass(host, "acc-sm").length).toBe(1);
   });
 

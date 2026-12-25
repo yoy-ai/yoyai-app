@@ -171,9 +171,9 @@ describe("r64: relay-pm-dispatch.js Z2 dispatch pipeline migration (C62)", () =>
 
   test("G5: geometry pins exact (relay 197,856B / 3,973L; part 21,605B / 408L)", () => {
     assertRelayHostGeometry(RELAY_F, rLines); // single owner: helpers/relay-host-geometry.js — do NOT re-pin per-suite
-    expect(fs.statSync(PART_F).size).toBe(22283); // [2026-11-23 00:38 Charles] 21,715 -> 22,283 (+568B): b733a6027/e6698631a (blank assistant bubble) added the empty-message guard in the dispatch path. Declared; both suites carry the same number, so both move together. // [2026-11-18 re-pin: CC64->0 debt beat, 6 single-owner helpers below the zone + biome useConst fix (let->const in-zone, +2B); 21947/21713 were mid-refactor figures; sha256 pin r64 G1 owns drift]
+    expect(fs.statSync(PART_F).size).toBe(22711); // [2026-12-24] 22283 -> 22711 (+428B): Gap A — _pmOrderRoutingKeys now threads taskText into SmartRouter.resolve() so content-aware tier ranking runs on PM/background dispatch. Declared in the same commit as the part edit; sha256 zone pin re-pinned via YOY_PIN_UPDATE=1. // [2026-11-23 00:38 Charles] 21,715 -> 22,283 (+568B): b733a6027/e6698631a (blank assistant bubble) added the empty-message guard in the dispatch path. Declared; both suites carry the same number, so both move together. // [2026-11-18 re-pin: CC64->0 debt beat, 6 single-owner helpers below the zone + biome useConst fix (let->const in-zone, +2B); 21947/21713 were mid-refactor figures; sha256 pin r64 G1 owns drift]
     // [2026-11-23 00:40 Charles] 432 -> 441 (+9L): same blank-bubble commit added the empty-message guard here too.
-    expect(pLines.length - 1).toBe(441); // [2026-11-18 re-pin: +54L helper block (378->432); 434 was a mid-refactor figure]
+    expect(pLines.length - 1).toBe(446); // [2026-12-24] 441 -> 446 (+5L): Gap A — taskText threaded into SmartRouter.resolve (+4L comment/sig + 1L call-site comment). Declared in the same commit as the part edit. // [2026-11-18 re-pin: +54L helper block (378->432); 434 was a mid-refactor figure]
   });
 
   test("G6: post-cut Z2 window census (r61 P6-P8 row 6/2/0/1/0 now lives part-side; window = 6/13/6/6/7)", () => {

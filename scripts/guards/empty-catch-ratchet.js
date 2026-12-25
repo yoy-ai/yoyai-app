@@ -57,7 +57,10 @@ const RATCHET_TEST = path.join(SRC_ROOT, "src/tests/unit/w1116-empty-catch-ratch
 
 // Not production source: test trees, vendored code, and fixture corpora. A
 // catch in a fixture is test data, not swallowed production failure.
-const EXCLUDED_DIRS = new Set(["node_modules", "tests", "__tests__", "fixtures"]);
+// [2026-12-24] "vendor" added — the comment above already declared vendored code
+// out of scope, but the set omitted it: three.min.js (vendored third-party, MIT)
+// ships one upstream empty catch we cannot edit. Kept in sync with the ratchet test.
+const EXCLUDED_DIRS = new Set(["node_modules", "tests", "__tests__", "fixtures", "vendor"]);
 
 /**
  * Read the ceiling table out of the ratchet test.

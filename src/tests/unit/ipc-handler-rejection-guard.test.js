@@ -41,7 +41,6 @@ const SRC = path.resolve(__dirname, "../..");
 
 /** Channels with an unguarded (no try/catch) async handler — audited, callers guarded. */
 const BASELINE_UNGUARDED_ASYNC = new Set([
-  "ai:learn-voice",
   "api-health:check-all",
   "cliany.scan",
   "consolidation-daily",

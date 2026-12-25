@@ -242,7 +242,6 @@ const _pushUserProfile = (lines) => {
     lines.push(
       "### User Profile",
       "Path: " + profilePath,
-      "Size: " + _sizeOf(profilePath),
       "Content: Full user identity, preferences, business context",
       'Action: read_file("user profile") for complete user context',
       "",
@@ -251,13 +250,13 @@ const _pushUserProfile = (lines) => {
 };
 
 const _pushLongTermKnowledge = (lines) => {
-  const ltFiles = listFiles(DCI_DIRS.longTerm);
+  const ltFiles = listFiles(DCI_DIRS.longTerm).sort();
   if (ltFiles.length > 0) {
-    lines.push("### Long-Term Knowledge (" + ltFiles.length + " files)", "Path: " + DCI_DIRS.longTerm);
+    lines.push("### Long-Term Knowledge", "Path: " + DCI_DIRS.longTerm);
     for (const f of ltFiles) {
       const name = _mdName(f);
       lines.push(
-        "- **" + name + "** (" + _sizeOf(path.join(DCI_DIRS.longTerm, f)) + ') -> read_file("' + name + ' long-term")',
+        '- **' + name + '** -> read_file("' + name + ' long-term")',
       );
     }
     lines.push("");
@@ -270,7 +269,6 @@ const _pushTodayLog = (lines) => {
     lines.push(
       "### Today's Activity Log",
       "Path: " + todayFile,
-      "Size: " + _sizeOf(todayFile),
       "Content: Every task, decision, and conversation from today",
       'Action: read_file("today daily log") for today\'s full context',
       "",
@@ -285,11 +283,11 @@ const _pushRecentLogs = (lines) => {
     .filter((f) => f !== todayStr() + ".md")
     .slice(0, 6);
   if (logs.length > 0) {
-    lines.push("### Previous Daily Logs (" + logs.length + " days)", "Path: " + DCI_DIRS.dailyLog);
+    lines.push("### Previous Daily Logs", "Path: " + DCI_DIRS.dailyLog);
     for (const log of logs) {
       const date = log.replace(".md", "");
       lines.push(
-        "- " + date + " (" + _sizeOf(path.join(DCI_DIRS.dailyLog, log)) + ') -> read_file("' + date + ' daily log")',
+        '- ' + date + ' -> read_file("' + date + ' daily log")',
       );
     }
     lines.push("");
@@ -297,43 +295,42 @@ const _pushRecentLogs = (lines) => {
 };
 
 const _pushAttachments = (lines) => {
-  const attFiles = listFiles(DCI_DIRS.attachments);
+  const attFiles = listFiles(DCI_DIRS.attachments).sort();
   if (attFiles.length > 0) {
     lines.push(
-      "### User Attachments (" + attFiles.length + " files)",
+      "### User Attachments",
       "Path: " + DCI_DIRS.attachments,
       "Content: Files the user has shared in conversation — full originals",
     );
     for (const f of attFiles.slice(0, 20)) {
       // Show up to 20
       lines.push(
-        "- " + f + " (" + _sizeOf(path.join(DCI_DIRS.attachments, f)) + ') -> read_file("attachment ' + f + '")',
+        '- ' + f + ' -> read_file("attachment ' + f + '")',
       );
     }
     if (attFiles.length > 20) {
-      lines.push("  ... and " + (attFiles.length - 20) + " more files in " + DCI_DIRS.attachments);
+      lines.push("  (more files in " + DCI_DIRS.attachments + ")");
     }
     lines.push("");
   }
 };
 
 const _pushProjects = (lines) => {
-  const projectDirs = listDirs(DCI_DIRS.projects);
+  const projectDirs = listDirs(DCI_DIRS.projects).sort();
   if (projectDirs.length > 0) {
-    lines.push("### Projects (" + projectDirs.length + ")", "Path: " + DCI_DIRS.projects);
+    lines.push("### Projects", "Path: " + DCI_DIRS.projects);
     for (const p of projectDirs) {
-      const files = listFiles(path.join(DCI_DIRS.projects, p));
-      lines.push("- **" + p + "** (" + files.length + ' files) -> read_file("' + p + ' project")');
+      lines.push('- **' + p + '** -> read_file("' + p + ' project")');
     }
     lines.push("");
   }
 };
 
 const _pushLearningRepository = (lines) => {
-  const learnFiles = listFiles(DCI_DIRS.learning);
+  const learnFiles = listFiles(DCI_DIRS.learning).sort();
   if (learnFiles.length > 0) {
     lines.push(
-      "### Learning Repository (" + learnFiles.length + " entries)",
+      "### Learning Repository",
       "Path: " + DCI_DIRS.learning,
       "Content: Lessons learned, patterns, and knowledge extracted from experience",
     );
@@ -342,7 +339,7 @@ const _pushLearningRepository = (lines) => {
       lines.push("- " + name + ' -> read_file("' + name + ' lesson")');
     }
     if (learnFiles.length > 15) {
-      lines.push("  ... and " + (learnFiles.length - 15) + " more in " + DCI_DIRS.learning);
+      lines.push("  (more in " + DCI_DIRS.learning + ")");
     }
     lines.push("");
   }
@@ -362,18 +359,12 @@ const _pushSharedTeamLearnings = (lines) => {
     const sharedFiles = _fsReaddirApp(SHARED_LEARN_DIR).filter((f) => f.endsWith(".md"));
     if (sharedFiles.length <= 0) return;
     // Sort by mtime — newest lessons first (most relevant for catch-up)
-    const withMtime = sharedFiles
-      .map((f) => {
-        try {
-          return { f, m: _fsStatApp(path.join(SHARED_LEARN_DIR, f)).mtimeMs };
-        } catch (e) {
-          _warnSilentFsOnce("shared-hub stat " + f, e && e.message);
-          return { f, m: 0 };
-        }
-      })
-      .sort((a, b) => b.m - a.m);
+    // [cache-stability 2026-12-21] name-sorted (deterministic) instead of mtime-sorted:
+    // the newest-first slice changed whenever ANY HQ agent wrote a lesson, which
+    // rewrote the cached prefix and busted the provider prompt cache.
+    const withMtime = sharedFiles.sort().map((f) => ({ f }));
     lines.push(
-      "### 🤝 Shared Team Learnings (" + sharedFiles.length + " lessons from ALL agents)",
+      "### 🤝 Shared Team Learnings",
       "Path: " + SHARED_LEARN_DIR,
       "These are lessons learned by OTHER HQ agents. Before starting a task, scan these titles — if another agent already did similar work, read their lesson first.",
     );
@@ -382,7 +373,7 @@ const _pushSharedTeamLearnings = (lines) => {
       lines.push("- " + name + ' -> read_file("' + name + ' lesson")');
     }
     if (withMtime.length > 15) {
-      lines.push("  ... and " + (withMtime.length - 15) + " more — browse " + SHARED_LEARN_DIR + " or search it");
+      lines.push("  (browse " + SHARED_LEARN_DIR + " or search it)");
     }
     lines.push("");
   } catch (e) {
@@ -391,9 +382,9 @@ const _pushSharedTeamLearnings = (lines) => {
 };
 
 const _pushBriefings = (lines) => {
-  const briefingFiles = listFiles(DCI_DIRS.briefings);
+  const briefingFiles = listFiles(DCI_DIRS.briefings).sort();
   if (briefingFiles.length > 0) {
-    lines.push("### Intelligence Briefings (" + briefingFiles.length + ")", "Path: " + DCI_DIRS.briefings);
+    lines.push("### Intelligence Briefings", "Path: " + DCI_DIRS.briefings);
     for (const f of briefingFiles.slice(0, 10)) {
       const name = _mdName(f);
       lines.push("- " + name + ' -> read_file("' + name + ' briefing")');
@@ -405,7 +396,7 @@ const _pushBriefings = (lines) => {
 const _pushSensors = (lines) => {
   const sensorFiles = listFiles(DCI_DIRS.sensors);
   if (sensorFiles.length > 0) {
-    lines.push("### Desktop State (" + sensorFiles.length + " sensors)", "Path: " + DCI_DIRS.sensors);
+    lines.push("### Desktop State", "Path: " + DCI_DIRS.sensors);
     for (const f of sensorFiles) {
       const name = f.replace(".md", "");
       lines.push("- " + name + ' -> read_file("' + name + ' sensor")');
@@ -417,10 +408,10 @@ const _pushSensors = (lines) => {
 const _pushConversationArchive = (lines) => {
   const convDays = listDirs(DCI_DIRS.conversations).sort().reverse().slice(0, 7);
   if (convDays.length > 0) {
-    lines.push("### Conversation Archive (" + convDays.length + " days)", "Path: " + DCI_DIRS.conversations);
+    lines.push("### Conversation Archive", "Path: " + DCI_DIRS.conversations);
     for (const day of convDays) {
       const sessions = listFiles(path.join(DCI_DIRS.conversations, day));
-      lines.push("- " + day + ": " + sessions.length + ' sessions -> read_file("' + day + ' conversations")');
+      lines.push("- " + day + ' -> read_file("' + day + ' conversations")');
     }
     lines.push("");
   }

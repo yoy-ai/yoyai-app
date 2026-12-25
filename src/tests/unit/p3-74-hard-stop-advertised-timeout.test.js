@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-23 — fix/rootcause-exec-env-1223] src/tool-handlers/shell-exec-engine-family.js touched (exec-env failure classes blocked); no byte/geometry assertion in this file moved — suite re-run green.
 /**
  * p3-74-hard-stop-advertised-timeout.test.js — [P3-74 2026-10-29]
  *

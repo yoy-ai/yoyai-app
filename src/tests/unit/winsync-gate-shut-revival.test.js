@@ -1,3 +1,5 @@
+// [launch-2 re-anchor 2026-12-20] agent-run-inner.js +10L (primeEmotionalTick() call before buildSystemPrompt — EMOTIONAL STATE section no longer lags one message) — pin re-verified green same-change per C771 刀3; no assertion flips.
+// [w1219 re-anchor 2026-12-19] agent-run-inner.js +10L (setLastModelUsed() recorder right before the provider call) — pin re-verified green same-change per C771 刀3; no assertion flips.
 /**
  * [win-sync w1130c] P3-146 (gate-shut guard) had been silently dead since the seam-10 extraction: the island was
  * moved to module scope, so `this.toolExecutor` read undefined and the guard could never fire. A dead safety guard

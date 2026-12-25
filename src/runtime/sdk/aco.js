@@ -25,33 +25,37 @@ const logger = require("../logger.js");
 
 const { detectTopicShift, buildTopicCard } = require("./topic-detector");
 
-// ── User-selectable context profiles (BASE — scaled by context window range) ──
-// Hard cap on history tokens for ANY window size. 850K = 85% of a 1M window,
-// which is exactly what the Heavy profile asks for, while still protecting
-// quality on 2M+ windows where 85% would mean 1.7M tokens.
-const ABSOLUTE_HISTORY_CEILING = 520_000;
+// ── User-selectable context profiles ──
+// [CTX-V3 2026-12-21] Boss directive: the profile % IS the budget target.
+// The old per-profile caps (240K / 400K / 520K) silently cut a 1M window to
+// 21.6% / 37.6% / 49.6%, and the compression trigger (pct > profile %) could
+// never fire because the budget sat far below the trigger. New scheme:
+// 50 / 65 / 80 % of the window. One absolute ceiling guards only 2M+ windows
+// (quality tracks absolute tokens — Chroma 2025 / RULER) and it sits at 80%
+// of a 1M window, so no <=1M profile is ever clipped.
+const ABSOLUTE_HISTORY_CEILING = 800_000;
 
 const CONTEXT_PROFILES = {
   light: {
     label: "Light",
     icon: "☀️",
-    description: "Quick tasks — aggressive budget",
-    targetUtilization: 0.45,
-    maxHistoryTokens: 240_000,
+    description: "Quick tasks — half the window",
+    targetUtilization: 0.5,
+    maxHistoryTokens: null,
   },
   balanced: {
     label: "Balanced",
     icon: "⚖️",
     description: "Default — smart trade-off",
-    targetUtilization: 0.55,
-    maxHistoryTokens: 400_000,
+    targetUtilization: 0.65,
+    maxHistoryTokens: null,
   },
   heavy: {
     label: "Heavy",
     icon: "🔋",
     description: "Deep work — maximum retention",
-    targetUtilization: 0.65,
-    maxHistoryTokens: 520_000,
+    targetUtilization: 0.8,
+    maxHistoryTokens: null,
   },
 };
 
@@ -93,6 +97,11 @@ const CHARS_PER_TOKEN = 5.0;
 
 // Auto-reset threshold — ONLY fire at true emergency (95%)
 const AUTO_RESET_THRESHOLD = 0.95;
+
+// [CTX-V3 W3-1] Two-tier safety net. S1 (soft) at 90% of the window sheds
+// Zone-3 (summary/topic) messages only — it NEVER folds. S2 (hard) at 95% is
+// the existing structured emergency fold (keep last 10 verbatim).
+const SAFETY_NET_S1_THRESHOLD = 0.9;
 
 /**
  * Resolve profile name to profile object. Falls back to 'balanced'.
@@ -136,7 +145,13 @@ function calculateBudget(contextWindow, profileName = "balanced") {
   //   128K heavy   -> 108,800 tokens (unchanged)
   //   1M   heavy   -> 850,000 tokens (85% honoured)
   //   2M   heavy   -> 850,000 tokens (absolute ceiling protects quality)
-  const targetTokens = contextWindow * profile.targetUtilization;
+  // [CTX-V3 W1-3 2026-12-21] The % applies to the USABLE window (window − fixed
+  // overhead), not to the raw window. Subtracting 23.5K AFTER the % pushed every
+  // profile down a flat 23.5K (200K balanced 106.5K -> 114.7K; 1M heavy
+  // 776.5K -> 781.2K) and made the trigger disagree with the budget.
+  const overhead = CONTEXT_OVERHEAD.systemPrompt + CONTEXT_OVERHEAD.toolSchemas + CONTEXT_OVERHEAD.outputReserve;
+  const usableWindow = Math.max(contextWindow - overhead, 0);
+  const targetTokens = usableWindow * profile.targetUtilization;
   // [CTX-CAP v2.4 2026-12-03] Boss directive: lower the base % AND cap each
   // profile's ABSOLUTE history tokens. Reason (Chroma Context Rot 2025 /
   // RULER): quality tracks ABSOLUTE token count, and the EFFECTIVE context of
@@ -149,10 +164,27 @@ function calculateBudget(contextWindow, profileName = "balanced") {
   //   1M   balanced   -> 400,000 (profile cap) = 376,500 history  <- 400K optimum
   //   1M   heavy      -> 520,000 (profile cap) = 496,500 history
   //   2M   heavy      -> 520,000 (absolute ceiling protects quality)
-  const profileCap = profile.maxHistoryTokens || ABSOLUTE_HISTORY_CEILING;
-  const cappedTokens = Math.min(targetTokens, profileCap, ABSOLUTE_HISTORY_CEILING);
+  // [CTX-V3 2026-12-21] No per-profile absolute cap: the % is the spec.
+  // Only the single quality ceiling applies (2M+ windows).
+  const cappedTokens = Math.min(targetTokens, ABSOLUTE_HISTORY_CEILING);
+  return Math.max(Math.floor(cappedTokens), 1000); // Floor of 1000 tokens
+}
+
+/**
+ * [CTX-V3 W1-3 2026-12-21] Window utilisation at which compression should fire.
+ *
+ * Defect A: `didCompress` compared contextUtilization (a fraction of the WHOLE
+ * window) against the profile %. But the profile % is a budget on HISTORY tokens,
+ * while 23.5K of fixed overhead is always spent as well — so the two disagreed:
+ * a session at "80%" on a 1M window was still inside budget, and on 128K light
+ * the trigger fired at 64K TOTAL (only 40.5K of history against a 52.25K budget).
+ *
+ * Trigger = (history budget + fixed overhead) / window.
+ */
+function calculateCompressionTrigger(contextWindow, profileName = "balanced") {
+  const budget = calculateBudget(contextWindow, profileName);
   const overhead = CONTEXT_OVERHEAD.systemPrompt + CONTEXT_OVERHEAD.toolSchemas + CONTEXT_OVERHEAD.outputReserve;
-  return Math.max(Math.floor(cappedTokens - overhead), 1000); // Floor of 1000 tokens
+  return (budget + overhead) / contextWindow;
 }
 
 /**
@@ -189,9 +221,98 @@ function _weightedChars(str) {
   return require("./script-weights").weightedChars(str);
 }
 
+// [CTX-V3 W2-2] Zone-1 floor + continuous Zone-3-only trim (defect D).
+//
+// BEFORE: trimToFitBudget() dropped the oldest messages one by one with NO
+// zone awareness and NO floor. Under a tight budget it would happily eat the
+// NEWEST verbatim (Zone 1) messages — the part of the conversation the user
+// just had — and it had no notion of "the summary zone is the only zone a
+// budget trim may touch".
+//
+// Contract locked here (see trimZone3Only):
+//   - a budget trim may ONLY remove Zone-3 messages (summary / topic tiers)
+//   - removal is CONTINUOUS from the oldest end (always a prefix → no holes)
+//   - Zone 1 (verbatim "_tier === full") is NEVER removed
+//   - at least ZONE1_FLOOR messages always survive
+//   - when Zone 3 alone is not enough the trim STOPS and reports
+//     zone3Exhausted: true — the two-layer safety net (S1 90% / S2 95%) owns
+//     the rest, never this silent path.
+const ZONE1_FLOOR = 10;
+const ZONE3_TIERS = new Set(["summary", "topic"]);
+
+function _isZone3(m) {
+  return !!(m && typeof m._tier === "string" && ZONE3_TIERS.has(m._tier));
+}
+
+function _msgWeight(m) {
+  return _weightedChars((m && (m.content || m.text)) || "") + 40;
+}
+
+function trimZone3Only(messages, maxChars, opts = {}) {
+  if (!messages || messages.length === 0) {
+    return {
+      trimmed: [],
+      removedCount: 0,
+      totalChars: 0,
+      zone3Removed: 0,
+      zone3Exhausted: false,
+    };
+  }
+
+  const n = messages.length;
+  const floor = Math.min(Number.isFinite(opts.floor) ? Math.max(0, Math.floor(opts.floor)) : ZONE1_FLOOR, n);
+
+  let totalChars = 0;
+  for (const m of messages) totalChars += _msgWeight(m);
+
+  if (totalChars <= maxChars) {
+    return {
+      trimmed: messages,
+      removedCount: 0,
+      totalChars,
+      zone3Removed: 0,
+      zone3Exhausted: false,
+    };
+  }
+
+  // Continuous from the oldest end: stop at the first non Zone-3 message,
+  // at the floor, or as soon as the budget is met.
+  let idx = 0;
+  while (idx < n - floor && totalChars > maxChars && _isZone3(messages[idx])) {
+    totalChars -= _msgWeight(messages[idx]);
+    idx++;
+  }
+
+  const trimmed = messages.slice(idx);
+  const zone3Exhausted = totalChars > maxChars;
+
+  if (idx > 0) {
+    logger.debug(
+      `[ACO] Zone-3 trim: removed ${idx} oldest summary/topic messages, ` +
+        `${totalChars.toLocaleString()} chars remaining (budget: ${maxChars.toLocaleString()})` +
+        (zone3Exhausted ? " — Zone 3 exhausted, deferring to safety net" : ""),
+    );
+  }
+
+  return {
+    trimmed,
+    removedCount: idx,
+    totalChars,
+    zone3Removed: idx,
+    zone3Exhausted,
+  };
+}
+
 function trimToFitBudget(messages, maxChars) {
   if (!messages || messages.length === 0) {
     return { trimmed: [], removedCount: 0, totalChars: 0 };
+  }
+
+  // [CTX-V3 W2-2] Zone-tagged history (the real GS pipeline tags every message
+  // with _tier) takes the zone-aware path. Untagged arrays keep the original
+  // oldest-first behaviour below, byte-for-byte — they carry no zone contract.
+  if (messages.some((m) => m && typeof m._tier === "string")) {
+    return trimZone3Only(messages, maxChars);
   }
 
   let totalChars = 0;
@@ -276,6 +397,8 @@ function acoProcess({
 
   // ── Layer 2: Adaptive Budget Governor ────────────────────────────────────
   const budget = calculateBudget(contextWindow, contextProfile);
+  // [CTX-V3 W1-3] trigger = (budget + overhead) / window — see calculateCompressionTrigger
+  const triggerUtil = calculateCompressionTrigger(contextWindow, contextProfile);
   const budgetChars = estimateChars(budget);
   const maxHistoryChars = budgetChars;
 
@@ -289,6 +412,11 @@ function acoProcess({
 
   // ── Emergency auto-reset at 95% (true crisis only) ──
   const needsReset = pct >= AUTO_RESET_THRESHOLD;
+
+  // [CTX-V3 W3-1] Two-tier safety net — S1 (soft, ≥90%) trims Zone-3 only;
+  // S2 (hard, ≥95%) is the existing structured emergency fold (needsReset).
+  const safetyNetTier = needsReset ? "s2" : pct >= SAFETY_NET_S1_THRESHOLD ? "s1" : null;
+  const needsZone3Trim = safetyNetTier === "s1";
   if (needsReset) {
     logger.warn(`[ACO] ⚠️ EMERGENCY: Context at ${pctDisplay}% — auto-reset triggered`);
   }
@@ -296,12 +424,12 @@ function acoProcess({
   // ── B5: ACO decision observability — one INFO line per tier decision ────────
   // Emitted at INFO (visible WITHOUT YOY_DEBUG) so main.log always records WHY
   // ACO acted and which effective window source it trusted (registry/probe/learned).
-  const acoAction = needsReset ? "reset" : pct > effectiveUtil ? "compress" : "no-op";
+  const acoAction = needsReset ? "reset" : pct > triggerUtil ? "compress" : "no-op";
   try {
     logger.info(
       `[ACO] decision topic=${topicId || "?"} util=${pctDisplay}% ` +
         `tier=${tier.label} window=${ctxDisplay}K windowSource=${windowSource} ` +
-        `budget=${budgetDisplay}K effUtil=${Math.round(effectiveUtil * 100)}% action=${acoAction}`,
+        `budget=${budgetDisplay}K effUtil=${Math.round(effectiveUtil * 100)}% trigger=${Math.round(triggerUtil * 1000) / 10}% net=${safetyNetTier || "none"} action=${acoAction}`,
     );
   } catch (_) {
     /* logging must never break the turn */
@@ -317,14 +445,17 @@ function acoProcess({
     maxHistoryChars: maxHistoryChars,
     topicCards: updatedCards,
     topicShift,
-    didCompress: pct > effectiveUtil,
+    didCompress: pct > triggerUtil,
     compressionSummary: `${pctDisplay}% used, ${budgetDisplay}K token budget (${tier.label} ${ctxDisplay}K window)`,
     profile,
     budget,
     budgetChars,
     contextWindowTier: tier.label, // V2.2: expose tier for logging/UI
     effectiveUtilization: effectiveUtil, // V2.3: profile target; ceiling is token-based
+    triggerUtilization: triggerUtil, // CTX-V3 W1-3: (budget + overhead) / window — what didCompress compares against
     needsReset, // NEW: emergency auto-reset signal for agent.js
+    safetyNetTier, // CTX-V3 W3-1: "s1" (90% Zone-3-only trim) | "s2" (95% fold) | null
+    needsZone3Trim, // CTX-V3 W3-1: S1 — shed Zone-3 messages only, never fold
     action: acoAction, // B5: tier decision (reset/compress/no-op)
     windowSource, // B5: which window source ACO trusted
     resetReason: needsReset ? `Context saturated at ${pctDisplay}%` : null,
@@ -511,12 +642,17 @@ module.exports = {
 
   // V2.2
   calculateBudget,
+  calculateCompressionTrigger,
   // [CTX-CAP v2.4] exported so graduated-summarizer can ask instead of copying
   resolveProfile,
 
   // V2.2
   estimateTokens,
   trimToFitBudget,
+  // [CTX-V3 W2-2] zone-aware trim + floor
+  trimZone3Only,
+  ZONE1_FLOOR,
+  SAFETY_NET_S1_THRESHOLD,
   _weightedChars,
   buildTopicCardsBlock,
   // V2.2

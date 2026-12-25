@@ -153,5 +153,10 @@ describe("P0 刀3 — relay/engine default tiers AGREE (no more stamp wars)", ()
     // 3. and exactly one resolver owns the decision, on load
     expect(tbm).toMatch(/async _reconcileTier\(\)/);
     expect(tbm).toMatch(/await this\._reconcileTier\(\);/);
+    // [2026-12-21 re-anchor after null-tier defer fix] token-budget-manager.js was
+    // touched (getBudgetByTier(null) is a DEFERRED resolution, not an unknown tier;
+    // it no longer warns). The tier-identity invariant above is unchanged; an
+    // explicit unknown tier still warns + falls back to pro_basic.
+    expect(tbm).toMatch(/if \(tier == null\) return this\.tierBudgets\.pro_basic;/);
   });
 });

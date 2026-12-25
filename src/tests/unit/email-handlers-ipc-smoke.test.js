@@ -83,17 +83,24 @@ Module._load = function (request, parent, isMain) {
     };
   }
   if (request === "../email/email-intelligence") {
-    return Object.assign(mocks.mk("emailIntelligence", ["init", "getSmartSummary", "classifyEmail", "setSemanticSearchFn"]), {
-      _emailArchiveDir: "/tmp/archive",
-    });
+    return Object.assign(
+      mocks.mk("emailIntelligence", ["init", "getSmartSummary", "classifyEmail", "setSemanticSearchFn"]),
+      {
+        _emailArchiveDir: "/tmp/archive",
+      },
+    );
   }
-  if (request === "../email/voice-learning") return mocks.mk("voiceLearning", ["init", "learnVoice", "getVoiceProfile"]);
   if (request === "../email/draft-engine") return mocks.mk("draftEngine", ["init", "draftReply", "refineDraft"]);
   if (request === "../email/approval-gateway")
     return mocks.mk("approvalGateway", ["init", "submitDraft", "approveDraft", "rejectDraft", "getQueuedDrafts"]);
   if (request === "../email/account-manager") return mocks.mk("accountManager", ["tagFor"]);
   if (request === "../calendar/calendar-intelligence")
-    return mocks.mk("calendarIntelligence", ["initCalendarIntelligence", "findFreeSlots", "checkConflicts", "createEvent"]);
+    return mocks.mk("calendarIntelligence", [
+      "initCalendarIntelligence",
+      "findFreeSlots",
+      "checkConflicts",
+      "createEvent",
+    ]);
   if (request === "../email/followup-engine") {
     return {
       FollowupEngine: class {
@@ -147,11 +154,13 @@ Module._load = function (request, parent, isMain) {
           state.cleanupEngineOpts = opts;
         }
         scanUnsubscribes() {
-          if (state.throwOn.has("cleanupEngine.scanUnsubscribes")) throw new Error("cleanupEngine.scanUnsubscribes boom");
+          if (state.throwOn.has("cleanupEngine.scanUnsubscribes"))
+            throw new Error("cleanupEngine.scanUnsubscribes boom");
           return { success: true };
         }
         executeUnsubscribe() {
-          if (state.throwOn.has("cleanupEngine.executeUnsubscribe")) throw new Error("cleanupEngine.executeUnsubscribe boom");
+          if (state.throwOn.has("cleanupEngine.executeUnsubscribe"))
+            throw new Error("cleanupEngine.executeUnsubscribe boom");
           return { success: true };
         }
         planBulkArchive() {
@@ -159,7 +168,8 @@ Module._load = function (request, parent, isMain) {
           return { success: true };
         }
         executeBulkArchive() {
-          if (state.throwOn.has("cleanupEngine.executeBulkArchive")) throw new Error("cleanupEngine.executeBulkArchive boom");
+          if (state.throwOn.has("cleanupEngine.executeBulkArchive"))
+            throw new Error("cleanupEngine.executeBulkArchive boom");
           state.bulkArchiveCalled = true;
           return { success: true };
         }
@@ -287,26 +297,17 @@ const EXPECTED_CHANNELS = [
   "ai:extract-actions",
   "ai:search-emails",
   "ai:get-contact-insights",
-  "ai:learn-voice",
   "ai:draft-reply",
   "ai:draft-new-email",
   "ai:refine-draft",
   "ai:submit-draft",
   "ai:approve-draft",
   "ai:reject-draft",
-  "ai:cancel-auto-send",
   "ai:get-queued-drafts",
   "ai:trigger-morning-briefing",
   "ai:get-settings",
   "ai:save-settings",
-  "ai:get-voice-profile",
-  "ai:get-style-prompt",
   "ai:get-draft",
-  "ai:get-trust-level",
-  "ai:set-trust-level",
-  "ai:get-trusted-senders",
-  "ai:add-trusted-sender",
-  "ai:remove-trusted-sender",
   "ai:get-activity-log",
   "ai:get-upcoming-events",
   "ai:get-today-schedule",
@@ -549,7 +550,7 @@ describe("email-handlers — digest broadcast isolation (G6)", () => {
           },
         },
       },
-      { webContents: { send: (ch, payload) => state.windows[1].sent = { ch, payload } }, sent: null },
+      { webContents: { send: (ch, payload) => (state.windows[1].sent = { ch, payload }) }, sent: null },
     ];
     boot();
     expect(state.digestHandlers.length).toBe(1);
@@ -560,7 +561,7 @@ describe("email-handlers — digest broadcast isolation (G6)", () => {
   });
 
   it("broadcast payload carries text/count/at", () => {
-    state.windows = [{ webContents: { send: (ch, payload) => state.windows[0].sent = { ch, payload } }, sent: null }];
+    state.windows = [{ webContents: { send: (ch, payload) => (state.windows[0].sent = { ch, payload }) }, sent: null }];
     boot();
     state.digestHandlers[0]("hello", { count: 2 });
     const sent = state.windows[0].sent;

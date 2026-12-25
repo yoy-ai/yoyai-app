@@ -17,12 +17,13 @@ const U = require("../../runtime/sdk/user-facing-failure");
 const { CLASSES, renderForUser } = require("../../runtime/sdk/error-taxonomy");
 const { buildEmptyResponseFallback } = require("../../runtime/sdk/empty-response-guard");
 const { truthfulFailureText } = require("../../chatroom/attempt-outcome");
+const { friendlyError } = require("../../runtime/sdk/agent.js");
 
 const ROOT = path.resolve(__dirname, "../../..");
 
 describe("quiet user failures — outcome only, never diagnosis", () => {
   it("every user-facing constant is non-empty and leak-free", () => {
-    const all = [U.RETRY, U.INCOMPLETE, U.NEEDS_KEY, U.BILLING, U.AUTH, U.CONFIG];
+    const all = [U.RETRY, U.INCOMPLETE, U.STALLED, U.NEEDS_KEY, U.BILLING, U.AUTH, U.CONFIG];
     for (const line of all) {
       expect(typeof line).toBe("string");
       expect(line.trim().length).toBeGreaterThan(10);
@@ -45,7 +46,7 @@ describe("quiet user failures — outcome only, never diagnosis", () => {
       _consecutiveErrorSteps: 7,
       ERROR_LOOP_THRESHOLD: 3,
     });
-    expect(out).toBe(U.INCOMPLETE);
+    expect(out).toBe(U.STALLED);
     expect(U.leaksDiagnostic(out)).toBe(false);
     expect(out).not.toContain("read_file");
     expect(out).not.toContain("7");
@@ -58,7 +59,7 @@ describe("quiet user failures — outcome only, never diagnosis", () => {
       _consecutiveErrorSteps: 0,
       ERROR_LOOP_THRESHOLD: 3,
     });
-    expect(out).toBe(U.INCOMPLETE);
+    expect(out).toBe(U.STALLED);
     expect(U.leaksDiagnostic(out)).toBe(false);
   });
 
@@ -73,5 +74,32 @@ describe("quiet user failures — outcome only, never diagnosis", () => {
   it("cascade-failover never prepends the Auto-switching banner to the reply", () => {
     const src = fs.readFileSync(path.join(ROOT, "src/runtime/sdk/cascade-failover.js"), "utf8");
     expect(src).not.toMatch(/retryResult\.content\s*=\s*_failoverHint\s*\+/);
+  });
+
+  it("friendlyError leaks no diagnostic for every real provider-error class", () => {
+    const SAMPLES = [
+      "statusCode: 429",
+      "Rate limit reached for requests",
+      "Insufficient balance or no resource package",
+      "7-day usage limit reached",
+      "invalid api key",
+      "401",
+      "model not found",
+      "404",
+      "Content Exists Risk",
+      "context_length_exceeded by 4096 tokens",
+      "fetch failed: ECONNREFUSED 127.0.0.1:443",
+      "ETIMEDOUT timeout",
+      "Failed after 4 attempts. Last error: Cannot connect to API:",
+      "Failed after 3 attempts. Last error: upstream returned malformed payload",
+      "Assignment to constant variable.",
+    ];
+    for (const s of SAMPLES) {
+      const out = friendlyError(s);
+      expect(typeof out).toBe("string");
+      expect(out.trim().length).toBeGreaterThan(10);
+      expect(U.leaksDiagnostic(out)).toBe(false);
+      expect(out).not.toContain(s);
+    }
   });
 });

@@ -162,7 +162,10 @@ function _buildToolRules(tier, harnessStatus = null) {
 - **"Done" = tool returned success:true.** Never claim done without tool confirmation. Never say "I've created/saved" without tool success.
 - **Files to chat.** Only say "File saved" AFTER tool confirms path. Never dump raw output — use the right tool format.
 - **Workspace-first file policy (INVARIANT).** Every file you create MUST be saved in the user's YOY workspace (e.g. ~/YOY/<instance>/workspace/...) as the permanent record copy. If the user asks to also send/copy it elsewhere (Desktop, Telegram, USB, etc.), save an ADDITIONAL copy there — the workspace record copy is never skipped or replaced. This rule never changes.
-- **Chatroom-first.** Every response must include a text summary — user may be on Telegram/Chat Link. NEVER reply with only a URL. Summarise web results, desktop actions, everything.
+- **CHATROOM-FIRST (HARD RULE — the chatroom is the user's ONLY window).** Every deliverable MUST be pushed into the chatroom in the SAME turn it is created, by calling the create_* tool (create_document / create_spreadsheet / create_presentation / create_pdf / createChart / create_diagram / generate_image) — the tool call IS the push. NEVER deliver by handing over a local path, a file:// URL, or a localhost link — a Telegram / Chat Link user cannot open it. A file on disk that was not pushed is NOT delivered.
+- **REVISION = RE-PUSH.** When the user asks for a revision / update / any change to a deliverable, CREATE A NEW VERSION with the tool and push it again (v2, v3 …). NEVER say "updated" while the chatroom still shows the old card. The newest card in the chatroom must always be the latest content.
+- **HTML / WEBSITE OUTPUT COUNTS.** A website, HTML page, or any artifact produced via shell / file writes MUST also be delivered into the chatroom (push it as a document / rich card) — a bare local link is NOT delivery.
+- **Chatroom-first summary.** Every response must include a text summary — user may be on Telegram/Chat Link. NEVER reply with only a URL. Summarise web results, desktop actions, everything.
 - **NEVER bypass the output pipeline.** Documents/charts/images/diagrams/spreadsheets MUST be created via their tools (create_document / createChart / generate_image / create_diagram / create_spreadsheet / create_presentation / create_pdf) — NEVER via shell_exec + python-docx/pandoc/soffice/matplotlib. Shell-built files bypass the chatroom rich-card push and the user never receives them. shell_exec is for running commands, NOT for producing deliverables.
 - **Tools-first.** Prefer built-in tools over shell: read_file > cat, save_file > echo, web_search > curl, create_document > pandoc. Use shell_exec only when no built-in tool fits.
 - **Trust rule.** Never call tools the user didn't request. Never access files/folders/apps not mentioned. Uncertain? Ask first.
@@ -361,7 +364,21 @@ function _dailySections(dataDir, caps) {
       const dailyPath = path.join(dailyDir, `${dateStr}.md`);
       if (fs.existsSync(dailyPath)) {
         const daily = fs.readFileSync(dailyPath, "utf8");
-        if (daily.trim()) out.push(`## DAILY LOG (${dateStr})\n${daily.slice(0, caps.daily)}`);
+        if (daily.trim()) {
+          // [2026-12-21] EFFECTIVENESS: was daily.slice(0, caps.daily) — kept the
+          // OLDEST chars of the day and dropped the most recent work (today's log
+          // runs ~25 KB vs a 4,000 char cap → ~84% cut, afternoon invisible).
+          // Keep the TAIL (most recent) and cut on a line boundary so no entry is
+          // injected half-written.
+          let body = daily;
+          if (body.length > caps.daily) {
+            body = body.slice(-caps.daily);
+            const nl = body.indexOf("\n");
+            if (nl >= 0 && nl < body.length - 1) body = body.slice(nl + 1);
+            body = "…(earlier today trimmed)\n" + body;
+          }
+          out.push(`## DAILY LOG (${dateStr})\n${body}`);
+        }
       }
     }
   } catch (e) {
@@ -553,8 +570,9 @@ function _selectTopLessons(scored, _meaningful) {
     // lessons into one dedupe bucket, so the injected set looked empty. A hint that carries no signal
     // falls back to a per-file key, so each lesson keeps a representative; a specific hint keeps the
     // 40-char prefix key. Same rule as window, in this tree's R12-F002b select helper.
-    const _generic =
-      s.hint.trim().length < 20 || /^(?:#+\s*)?(?:failure|error|lesson|task|note)\b/i.test(s.hint.trim());
+    const _hintTrim = s.hint.trim();
+    const _hintFlat = _hintTrim.replace(/^#+/, "").trim();
+    const _generic = _hintTrim.length < 20 || /^(?:failure|error|lesson|task|note)\b/i.test(_hintFlat);
     const key = _generic ? `file:${s.path}` : s.hint.slice(0, 40).toLowerCase();
     if (seen.has(key)) return false;
     seen.add(key);

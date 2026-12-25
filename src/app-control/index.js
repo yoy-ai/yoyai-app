@@ -246,7 +246,10 @@ async function _tryLadderClick(appName, params) {
   if (!desc) return null;
   try {
     const { routeThroughLadder } = require("./ladder-bridge");
-    const r = await routeThroughLadder({ action: "click", target: desc, app: appName });
+    const req = { action: "click", target: desc, app: appName };
+    // W1222: opt-in goal — enables the completion judge for this click.
+    if (params && typeof params.goal === "string" && params.goal.trim()) req.goal = params.goal.trim();
+    const r = await routeThroughLadder(req);
     if (!r || !r.success) return null;
     return `✅ ${appName} clicked "${desc}" via ${r.rung && r.rung.key ? r.rung.key : "ladder"} ladder`;
   } catch (_) {
@@ -505,6 +508,11 @@ class AppControlEngine {
             text: { type: "string", description: "Text to type or append" },
             level: { type: "number", description: "Volume level 0-100" },
             duration: { type: "number", description: "Duration in minutes" },
+            goal: {
+              type: "string",
+              description:
+                "Optional: the user goal this action is part of. When set, a completion judge verifies the action advanced it (extra LLM call).",
+            },
           },
           required: [],
         },

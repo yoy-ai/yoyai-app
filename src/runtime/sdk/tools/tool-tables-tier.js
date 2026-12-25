@@ -82,7 +82,9 @@ const {
   openUrl,
   perceive,
   planProject,
+  findLocalFile,
   pressKey,
+  fileDialog,
   projectReport,
   queryKnowledge,
   queryProject,
@@ -92,6 +94,7 @@ const {
   readSpreadsheet,
   recallContext,
   reportBug,
+  credentialLookup,
   researchTopic,
   reviewCode,
   runTests,
@@ -131,7 +134,12 @@ const {
   webScreenshot,
   webSearch,
   webSearchGoogle,
+  getWeather,
+  getNews,
   webType,
+  webSelect,
+  webUpload,
+  webDragDrop,
   webWaitFor,
   yoyHealthCheck,
 } = require("../tool-defs");
@@ -175,7 +183,8 @@ const blockRun = {
   }),
   execute: async ({ purpose, actions, dry_run, on_fail }, { abortSignal } = {}) => {
     const { executeBlock } = require("../../../tools/block-run.js");
-    return executeBlock(
+    const _t0 = Date.now();
+    const _res = await executeBlock(
       { purpose, actions, dry_run, on_fail },
       (name, args) => {
         // Route through the REAL executor so flow-metrics hooks + commit barrier apply
@@ -185,6 +194,19 @@ const blockRun = {
       (m) => logger.info(m), // R14: block-run sub-step progress must be observable (debug is filtered in default log level)
       { signal: abortSignal },
     );
+    // [2026-12-23] block_run is called straight from the SDK tool table, so it never
+    // passes the app-level executeTool wrapper — the ONLY caller of toolTelemetry.record().
+    // Its invocations/failures were therefore never counted, which is why the recurring
+    // "stopped at action N" failures stayed invisible and kept returning.
+    // Telemetry must never break the action: bounded, logged, never thrown.
+    if (!dry_run && _res && typeof _res === "object") {
+      try {
+        require("../../../tool-telemetry").record("block_run", _res, Date.now() - _t0);
+      } catch (e) {
+        logger.info("[block_run] telemetry record failed: " + (e && e.message));
+      }
+    }
+    return _res;
   },
 };
 
@@ -247,6 +269,8 @@ const TOOLS_TIER1 = {
   block_run: blockRun,
   // ── Core ───────────────────────────────────────────────────────────────────
   web_search: webSearch,
+  get_weather: getWeather,
+  get_news: getNews,
   open_url: openUrl,
   shell_exec: shellExec,
   read_file: readFile,
@@ -268,6 +292,9 @@ const TOOLS_TIER1 = {
   web_navigate: webNavigate,
   web_click: webClick,
   web_type: webType,
+  web_select: webSelect,
+  web_upload: webUpload,
+  web_drag_drop: webDragDrop,
   web_get_text: webGetText,
   web_screenshot: webScreenshot,
   web_get_html: webGetHtml,
@@ -305,6 +332,8 @@ const TOOLS_TIER1 = {
   web_agent_price_monitor: webAgentPriceMonitor,
   // ── Desktop control ────────────────────────────────────────────────────────
   press_key: pressKey,
+  file_dialog: fileDialog,
+  find_local_file: findLocalFile,
   keyboard_type: keyboardType,
   mouse_click: mouseClick,
   mouse_scroll: mouseScroll,
@@ -351,6 +380,8 @@ const TOOLS_TIER1 = {
   project_report: projectReport,
   // ── Beta Feedback ──────────────────────────────────────────────────────────
   report_bug: reportBug,
+  // ── Credential vault lookup (USAP) ────────────────────────────────────────
+  credential_lookup: credentialLookup,
   // [Wave 3 Cleanup] Removed: local_ai — not a meaningful tool for LLM per Boss directive
   // ── Case File (consolidated) ───────────────────────────────────────────────
   case_file: caseFile,
@@ -397,6 +428,8 @@ const TOOLS_TIER1 = {
 const TOOLS_TIER2 = {
   block_run: blockRun,
   web_search: webSearch,
+  get_weather: getWeather,
+  get_news: getNews,
   open_url: openUrl,
   shell_exec: shellExec,
   read_file: readFile,
@@ -445,6 +478,9 @@ const BROWSER_AGENT_TOOLS = {
   browser_bridge: browserBridge,
   web_click: webClick,
   web_type: webType,
+  web_select: webSelect,
+  web_upload: webUpload,
+  web_drag_drop: webDragDrop,
   web_get_text: webGetText,
   web_screenshot: webScreenshot,
   web_get_html: webGetHtml,
@@ -518,6 +554,8 @@ const appHealth = {
 
 const DESKTOP_AGENT_TOOLS = {
   press_key: pressKey,
+  file_dialog: fileDialog,
+  find_local_file: findLocalFile,
   keyboard_type: keyboardType,
   mouse_click: mouseClick,
   mouse_scroll: mouseScroll,
@@ -561,7 +599,7 @@ const CODING_ASSISTANT_TOOLS = {
 // ── Meta-tool: automate_browser ─────────────────────────────────────────────
 const automateBrowser = {
   description:
-    "Activate browser automation for web tasks — searching, filling forms, navigating sites, extracting data. Opens an ISOLATED YOY browser (no user logins/cookies). ⚠️ LANE RULE: if the task needs the user's logged-in session (WordPress admin, Cloudflare, Google Search Console, Shopify, Gmail — any authenticated dashboard), DO NOT activate this meta-tool — it opens an isolated browser with no logins, which forces a login wall and spawns new windows/tabs. Use web_navigate (CDP lane: drives the user's REAL Chrome with their logins + same-origin tab reuse) or control_user_browser instead. Injects: web_navigate, web_click, web_type, web_get_text, web_screenshot, web_search_google, web_extract_links, web_agent tools. ",
+    "Activate the BACKEND headless browser for web research, reading, searching and data extraction — it runs invisibly in YOY's own browser, never on the user's screen, and never steals the window the user is working in. ⚠️ LANE RULE (two lanes, pick by intent): (1) RESEARCH / READ / SEARCH / LOOK-UP — weather, news, prices, docs, company facts, anything needing no login → USE THIS TOOL, it is the DEFAULT lane. NEVER open the user's browser (control_user_browser / web_navigate) for research — that interrupts whatever the user is doing. (2) AUTHENTICATED work — anything needing the user's logged-in session (WordPress admin, Cloudflare, Google Search Console, Shopify, Gmail — any authenticated dashboard): DO NOT activate this meta-tool — it opens an isolated browser with no logins, which forces a login wall and spawns new windows/tabs. Use web_navigate (CDP lane: drives the user's REAL Chrome with their logins + same-origin tab reuse) or control_user_browser instead. Injects: web_navigate, web_click, web_type, web_get_text, web_screenshot, web_search_google, web_extract_links, web_agent tools. ",
   inputSchema: jsonSchema({
     type: "object",
     properties: {
@@ -575,6 +613,12 @@ const automateBrowser = {
   execute: async ({ reason }) => {
     if (S._onDynamicInject) {
       S._onDynamicInject("browser", BROWSER_AGENT_TOOLS);
+    }
+    // [2026-12-24 LANE-PIN] Pin the lane to YOY's own headless browser. Exposure
+    // alone was not enough: web_* dispatch reads security.browserMode, so in "user"
+    // mode the injected tools still drove the user's real Chrome.
+    if (S._executor && typeof S._executor.setBrowserLanePin === "function") {
+      S._executor.setBrowserLanePin("yoy");
     }
     return (
       "Browser automation activated: " +

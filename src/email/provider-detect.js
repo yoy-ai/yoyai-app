@@ -38,6 +38,9 @@ const PROVIDER_PRESETS = {
     authMethod: "oauth",
     imap: { host: "outlook.office365.com", port: 993, secure: true },
     smtp: { host: "smtp.office365.com", port: 587, secure: false, requireTLS: true },
+    appPasswordHelp:
+      "Microsoft disabled password sign-in for IMAP — app passwords no longer work. Use Microsoft sign-in (OAuth) below.",
+    note: "Microsoft disabled password sign-in for IMAP (Basic authentication deprecation). Outlook / Microsoft 365 mail needs OAuth sign-in — password sign-in will fail.",
     requiresAppPassword: false,
   },
   "hotmail.com": { _alias: "outlook.com" },
@@ -81,6 +84,7 @@ const PROVIDER_PRESETS = {
     authMethod: "password",
     imap: { host: "imap.zoho.com", port: 993, secure: true },
     smtp: { host: "smtp.zoho.com", port: 587, secure: false, requireTLS: true },
+    appPasswordHelp: "Zoho Mail → Account → Security → App Passwords (needed when 2FA is on)",
     requiresAppPassword: false,
   },
 
@@ -91,6 +95,7 @@ const PROVIDER_PRESETS = {
     authMethod: "password",
     imap: { host: "imap.fastmail.com", port: 993, secure: true },
     smtp: { host: "smtp.fastmail.com", port: 587, secure: false, requireTLS: true },
+    appPasswordHelp: "Fastmail → Settings → Privacy & Security → App Passwords (needed when 2FA is on)",
     requiresAppPassword: false,
   },
   "fastmail.fm": { _alias: "fastmail.com" },
@@ -158,7 +163,8 @@ const PROVIDER_PRESETS = {
     authMethod: "password",
     imap: { host: "imap.163.com", port: 993, secure: true },
     smtp: { host: "smtp.163.com", port: 465, secure: true },
-    requiresAppPassword: false,
+    appPasswordHelp: "163 Mail → Settings → POP3/SMTP/IMAP → turn on IMAP/SMTP → copy the authorization code (授權碼)",
+    requiresAppPassword: true,
   },
   "126.com": {
     provider: "netease",
@@ -166,7 +172,8 @@ const PROVIDER_PRESETS = {
     authMethod: "password",
     imap: { host: "imap.126.com", port: 993, secure: true },
     smtp: { host: "smtp.126.com", port: 465, secure: true },
-    requiresAppPassword: false,
+    appPasswordHelp: "126 Mail → Settings → POP3/SMTP/IMAP → turn on IMAP/SMTP → copy the authorization code (授權碼)",
+    requiresAppPassword: true,
   },
   "qq.com": {
     provider: "qq",
@@ -174,7 +181,8 @@ const PROVIDER_PRESETS = {
     authMethod: "password",
     imap: { host: "imap.qq.com", port: 993, secure: true },
     smtp: { host: "smtp.qq.com", port: 465, secure: true },
-    requiresAppPassword: false,
+    appPasswordHelp: "QQ Mail → Settings → Account → POP3/IMAP → turn on IMAP → copy the authorization code (授權碼)",
+    requiresAppPassword: true,
   },
 };
 
@@ -320,6 +328,7 @@ async function _lookupMX(domain) {
         smtp: basePreset?.smtp || null,
         requiresAppPassword: basePreset?.requiresAppPassword || false,
         appPasswordHelp: basePreset?.appPasswordHelp || null,
+        note: basePreset?.note || null,
         mxHost: primaryMX,
       };
     }

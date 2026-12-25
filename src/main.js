@@ -617,6 +617,7 @@ require("./ipc/memory-skill-handlers").register(ipcMain, {
 require("./ipc/topic-handlers").registerTopicHandlers(ipcMain, {
   getChatroomRelay: () => relayState.chatroomRelay,
 });
+require("./ipc/card-tap-handlers").registerCardTapHandlers(ipcMain);
 
 // ============================================
 // SIMPLE CHATROOM RELAY - All channels go through Desktop

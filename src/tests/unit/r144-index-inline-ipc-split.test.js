@@ -223,6 +223,28 @@ function reverseCxSplit(lines) {
   return out;
 }
 
+// [2026-12-24] reverse the kind-carrying rich-card gate delta (media-preview
+// branch): the onRichCardReady gate now also accepts data.kind so browser-live /
+// browser-login-ask / interactive cards reach the chatroom (previously dropped).
+// Stripped here so G1 keeps measuring the split lineage, not this sanctioned fix.
+function reverseKindGate(lines) {
+  const out = lines.slice();
+  const mi = out.findIndex((l) => l.includes("kind-carrying cards"));
+  if (mi === -1) return out; // delta 唔在 → 唔還原（drift 可見）
+  const ifi = out.findIndex(
+    (l, i) => i > mi && l.includes("if (data && (data.kind || data.html || data.text || data.filePath)) {"),
+  );
+  if (ifi === -1) return out;
+  const logi = out.findIndex(
+    (l, i) => i > ifi && l.includes('log("Rich card rendered: " + (data.fileName || data.kind || ""));'),
+  );
+  if (logi === -1) return out;
+  out.splice(logi, 1, '          log("Rich card rendered: " + data.fileName);');
+  out.splice(ifi, 1, "        if (data && (data.html || data.text || data.filePath)) {");
+  out.splice(mi, ifi - mi); // drop the 4 comment lines
+  return out;
+}
+
 describe("R144 index-inline-ipc-listeners split lineage (u243 seam-1)", () => {
   const pin = pinnedSource(REPO, PIN).split("\n");
   const pzs = _s4find(pin, "Tool file delivery");
@@ -268,7 +290,7 @@ describe("R144 index-inline-ipc-listeners split lineage (u243 seam-1)", () => {
     expect(w).toBeGreaterThan(-1);
     // W1109 delta + [2026-11-18] CC 拆臂 delta 反向剝走後再比對 pin zone
     // （洋蔥順序：最新 delta 先剝 — reverseCxSplit 在內層）
-    const body = reverseW1109(reverseCxSplit(reversePlistFormat(pl.slice(w + 1, pl.length))));
+    const body = reverseW1109(reverseCxSplit(reversePlistFormat(reverseKindGate(pl.slice(w + 1, pl.length)))));
     expectPinSnapshot("r144-ipc-listeners-part-zone", snapshotOf(body.slice(0, pinZone.length).join("\n")), {
       context: { pin_commit: PIN, note: "part zone body = pinned zone byte-verbatim (W1109 reverse-applied)" },
     });

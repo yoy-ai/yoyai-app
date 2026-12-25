@@ -549,4 +549,96 @@ module.exports = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "situation_record",
+      description:
+        "Record work you COMPLETED for this user (what you did, where, outcome) into the persistent user-situation ledger so future sessions know what was already done and never redo it or re-ask for the same access.",
+      parameters: {
+        type: "object",
+        properties: {
+          summary: {
+            type: "string",
+            description: "One line: what you did (e.g. 'configured SMTP app password')",
+          },
+          site: { type: "string", description: "Site or app (e.g. liteco.com.au)" },
+          account: { type: "string", description: "Account used (email/username), never a password" },
+          outcome: {
+            type: "string",
+            enum: ["ok", "partial", "failed"],
+            description: "What happened",
+          },
+          type: { type: "string", description: "Category: action | config | credential | other" },
+        },
+        required: ["summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "request_secure_login",
+      description:
+        "Ask the user to enter a website login WITHOUT the agent ever seeing it. Sends a card with a one-time local form; what the user types goes straight into the encrypted credential vault. Use this instead of asking for a password in chat.",
+      parameters: {
+        type: "object",
+        properties: {
+          site: { type: "string", description: "Site or app the login is for (e.g. liteco.com.au)" },
+          account: { type: "string", description: "Account / email, if known (never a password)" },
+          url: { type: "string", description: "Login page URL, optional" },
+          purpose: { type: "string", description: "One line: why you need it" },
+        },
+        required: ["site"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "request_secure_code",
+      description:
+        "Ask the user to enter a ONE-TIME verification code (SMS / email 2FA) WITHOUT the agent ever seeing it in chat. Sends a card with a one-time local form; the code goes straight into the encrypted credential vault (secretType token). Use this at a 2FA prompt instead of asking for the code in chat.",
+      parameters: {
+        type: "object",
+        properties: {
+          site: { type: "string", description: "Site or app the code is for (e.g. liteco.com.au)" },
+          account: { type: "string", description: "Account / email, if known (never a secret)" },
+          url: { type: "string", description: "Page URL, optional" },
+          purpose: {
+            type: "string",
+            description: "One line: why you need it (e.g. '2FA code just sent to your phone')",
+          },
+        },
+        required: ["site"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "request_secure_details",
+      description:
+        "Ask the user to enter personal details (name, phone, address, company/ABN…) WITHOUT the agent ever seeing them in chat. Sends a card with a one-time local form; what the user types goes straight into the encrypted credential vault as one record (secretType detail, JSON of the fields). Reuse later with credential_lookup(site).",
+      parameters: {
+        type: "object",
+        properties: {
+          site: {
+            type: "string",
+            description: "What these details are for (e.g. 'profile', 'delivery address', 'liteco.com.au')",
+          },
+          fields: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Field labels the user should fill in, e.g. ['Full name','Phone','Address']. Omit for the default set (Full name, Phone, Email, Address, Company / ABN). Max 8.",
+          },
+          account: { type: "string", description: "Account / email, if known (never a secret)" },
+          url: { type: "string", description: "Page URL, optional" },
+          purpose: { type: "string", description: "One line: why you need it" },
+        },
+        required: ["site"],
+      },
+    },
+  },
 ];

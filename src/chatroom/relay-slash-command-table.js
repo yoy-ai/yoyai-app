@@ -98,9 +98,11 @@ function applySlashCommandTable(proto) {
       `\`/renametopic <old> <new>\` — Rename a topic\n\n` +
       `**Quick Controls:**\n` +
       `\`/stop\` — Abort current task\n` +
+      `\`/regenerate\` — Re-run your previous question\n` +
       `\`/nextkey\` — Switch to next API key\n` +
       `\`/sync\` — Force save memory\n` +
-      `\`/voice on|off\` — Toggle voice output\n\n` +
+      `\`/voice on|off\` — Toggle voice output\n` +
+      `\`/restart\` — Restart YOY (remote needs confirm)\n\n` +
       `**Settings:**\n` +
       `\`/safe\` — Toggle safe mode\n` +
       `\`/language\` — Show/switch response language\n` +
@@ -111,6 +113,7 @@ function applySlashCommandTable(proto) {
       `**Info:**\n` +
       `\`/status\` — System status\n` +
       `\`/memory\` — Memory status\n` +
+      `\`/tokenstats\` — Token usage statistics\n` +
       `\`/help\` — Show this message`;
     const _helpDesktop =
       `\n\n**Desktop Only:**\n` +
@@ -555,12 +558,18 @@ async function _respond(relay, channelName, message) {
   return { success: true, response: message };
 }
 // Single owner for the 3 hand-copied "❌ Voice toggle error" catch envelopes above.
-function _voiceFail(e) { return `❌ Voice toggle error: ${e.message}`; }
+function _voiceFail(e) {
+  return `❌ Voice toggle error: ${e.message}`;
+}
 // Single owner for the 5 hand-copied getPath+readJsonOrDefault config-read preambles above.
-function _readCfg(relay) { return readJsonOrDefault(getPath("config", relay.dataDir || "."), {}); }
+function _readCfg(relay) {
+  return readJsonOrDefault(getPath("config", relay.dataDir || "."), {});
+}
 // Single owner for the 3 config writes above (/nextkey /safe /voice), and the write-side
 // twin of _readCfg: same derivation, so the path has exactly one owner per direction.
 // Fixes the P1 runtime bug (debt row 8.0): those sites referenced an out-of-scope
 // `configPath` and threw `ReferenceError: configPath is not defined` — a user typing
 // the command got a crash instead of a switch.
-function _writeCfg(relay, cfg) { writeJsonSync(getPath("config", relay.dataDir || "."), cfg); }
+function _writeCfg(relay, cfg) {
+  writeJsonSync(getPath("config", relay.dataDir || "."), cfg);
+}

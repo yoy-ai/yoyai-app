@@ -52,6 +52,18 @@ function extractFn(file, name) {
   throw new Error("unbalanced function body for " + name);
 }
 
+/** The wizard's REAL state block (P2 single owner) — seeded into the vm so this harness
+    drives the same state object the app does instead of hand-mirroring loose globals. */
+function stateBlockSource() {
+  const start = WIZ_SRC.indexOf("var _obwState = {");
+  assert.ok(start > -1, "onboarding-wizard.js must define the _obwState single owner");
+  // [P2 Phase 3, 2026-12-23] the legacy window._obw* accessor IIFE — the "})();" terminator this
+  // slice used to cut at — is gone. The state block now ends where the provider tutorial data starts.
+  const end = WIZ_SRC.indexOf("var OBW_PROV = {", start);
+  assert.ok(end > start, "the _obwState block must be closed by the next top-level block");
+  return WIZ_SRC.slice(start, end);
+}
+
 /* ── the rule, loaded from the real source ── */
 const ruleCtx = vm.createContext({});
 for (const fn of ["_bvTierOf", "_bvCtxKOf", "_bvOutCostOf", "pickBestValueModel"]) {
@@ -324,11 +336,12 @@ function runPopulate(registryList) {
   const dom = makeFakeDom();
   const ctx = vm.createContext({
     document: dom.document,
-    _obwProv: "openai",
     pickBestValueModel,
     getSurfaceModels: registryList ? () => registryList : undefined,
     DEFAULT_MODELS: { openai: FALLBACK_OPENAI },
   });
+  vm.runInContext(stateBlockSource(), ctx); // P2: the real single state owner
+  ctx._obwState.prov = "openai";
   vm.runInContext(
     extractFn(WIZ_SRC, "obwModelsFor") +
       "\n" +

@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-22] src/tool-executor.js + src/tool-handlers/executor-prelude-family.js + src/tool-handlers/tool-enabled-set.js touched by situation_record tool (user-situation registry write side) — this guard re-run green in the same change.
 // [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched executor-prelude-family.js —
 // additive only (one new tool registration alongside web_agent_extract; no existing
 // behaviour changed). Pin re-verified green after the touch.
@@ -41,33 +42,39 @@ const path = require("path");
 const REPO = path.join(__dirname, "..", "..", "..");
 const TE = path.join(REPO, "src", "tool-executor.js");
 const MIXIN = path.join(REPO, "src", "tool-handlers", "executor-dynamic-default.js");
-const BAK = path.join(REPO, "backups", "tool-executor.js.pre-c520-default-20261101.bak");
-
 const te = fs.readFileSync(TE, "utf8");
 const mixin = fs.readFileSync(MIXIN, "utf8");
-const HAS_BAK = fs.existsSync(BAK);
-const bak = HAS_BAK ? fs.readFileSync(BAK, "utf8") : "";
-const testBak = HAS_BAK ? test : test.skip;
 
-// Arm markers — valid in BOTH pre-split TE and mixin.
-const ARM_HEAD = "        // \u2500\u2500 MCP: check MCP Manager for external tools";
-const ARM_TAIL = "        return { success: false, error: `Tool not implemented: ${toolName}` };";
+// [re-anchor 2026-12-19] G1 used to compare the mixin arm byte-exact against
+// backups/tool-executor.js.pre-c520-default-20261101.bak — but backups/ is NOT
+// tracked by git, so the pin was silently SKIPPED on CI (testBak) and only ever
+// ran on dev machines. Two things then drifted it: the arm moved one indent
+// level shallower into the mixin method (C520), and commit 3eacb693c removed
+// the mcpPlugins gate (2026-12-19, MCP always on). G1 now pins the arm against
+// a CHECKED-IN fixture so the guard runs everywhere and keeps its teeth.
+const ARM_FIXTURE = path.join(__dirname, "..", "fixtures", "r126-default-arm-20261219.txt");
+
+// Arm markers in the mixin (4-space indent: the arm body lives inside the
+// _caseDynamicDefault method, one level shallower than the pre-split switch).
+const ARM_HEAD = "    // \u2500\u2500 MCP: check MCP Manager for external tools";
+const ARM_TAIL = "    return { success: false, error: `Tool not implemented: ${toolName}` };";
 
 function sliceArm(src) {
-  const i = src.indexOf(ARM_HEAD);
+  const i = src.indexOf("\n" + ARM_HEAD);
   if (i < 0) return null;
-  const j = src.indexOf(ARM_TAIL, i);
+  const start = i + 1;
+  const j = src.indexOf("\n" + ARM_TAIL, start);
   if (j < 0) return null;
-  return src.slice(i, j + ARM_TAIL.length);
+  return src.slice(start, j + 1 + ARM_TAIL.length);
 }
 
-// \u2500\u2500 G1: byte-identity of the moved arm \u2500\u2500
-testBak("G1: mixin embeds the default-arm text byte-exact (zero substitutions)", () => {
-  const armBak = sliceArm(bak);
+// \u2500\u2500 G1: byte-identity of the moved arm (checked-in fixture) \u2500\u2500
+test("G1: mixin default arm matches the checked-in fixture byte-exact (zero substitutions)", () => {
   const armMix = sliceArm(mixin);
-  expect(armBak).toBeTruthy();
+  const armFixture = fs.readFileSync(ARM_FIXTURE, "utf8");
   expect(armMix).toBeTruthy();
-  expect(armMix).toBe(armBak); // zero substitutions permitted
+  expect(armMix).toBe(armFixture); // zero substitutions permitted
+  expect(armMix.includes("mcpPlugins")).toBe(false); // gate removed 2026-12-19 (3eacb693c)
 });
 
 // \u2500\u2500 G2: dispatch parity \u2500\u2500

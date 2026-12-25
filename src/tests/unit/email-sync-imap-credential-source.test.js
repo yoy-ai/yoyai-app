@@ -47,6 +47,19 @@ function fakeGmailSync(calls) {
       calls.sync.push(o);
       return { processed: 1, mode: o.mode };
     },
+    // [email-sync-wiring] IMAP sync gates on this._credentials — only configure() sets it.
+    // OAuth mode is syncViaAPI() fed by setAccessToken(); sync() is IMAP-only.
+    configure(creds) {
+      calls.configure = creds;
+      return true;
+    },
+    setAccessToken(t) {
+      calls.token = t;
+    },
+    syncViaAPI: async (o) => {
+      calls.api.push(o);
+      return { processed: 1, mode: "oauth" };
+    },
     cancel() {},
     getStatus: () => ({}),
     listFolders: async () => [],
@@ -55,7 +68,7 @@ function fakeGmailSync(calls) {
 }
 
 function mount(cfgOverrides, extraCtx) {
-  const calls = { sync: [] };
+  const calls = { sync: [], api: [] };
   const cfg = Object.assign({ emailMemory: {}, connectors: { email: {} } }, cfgOverrides);
   const ctx = Object.assign(
     {
@@ -180,7 +193,9 @@ describe("email-sync-start — IMAP credential source (zone, injected bridge)", 
     );
     const out = await handlers["email-sync-start"]({}, {});
     expect(out.mode).toBe("oauth");
-    expect(calls.sync[0]).toMatchObject({ mode: "oauth", accessToken: "at" });
+    // [email-sync-wiring] OAuth mode is setAccessToken() + syncViaAPI(), not sync(mode:oauth).
+    expect(calls.token).toBe("at");
+    expect(calls.api).toHaveLength(1);
     expect(consulted).toBe(0);
   });
 });
@@ -275,7 +290,7 @@ describe("email-sync-start — IMAP server resolution (one owner: the connector 
 // hand-listed ctx. This mounts the two REAL modules (electron + every unrelated register
 // family stubbed) and proves the bridge survives both hops.
 function mountRealChain(managerRef, cfg) {
-  const calls = { sync: [] };
+  const calls = { sync: [], api: [] };
   const handlers = {};
   const ipcMain = {
     handle: (ch, fn) => {

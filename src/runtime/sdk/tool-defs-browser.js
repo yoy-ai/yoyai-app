@@ -74,6 +74,92 @@ const webType = {
   }),
   execute: async (args) => execTool("web_type", args),
 };
+
+const webSelect = {
+  description:
+    "Choose an option in a dropdown (<select>, combobox, or custom listbox) on the current page. " +
+    "Pass value, label, or index — the best match is committed and verified. " +
+    "Works in both Your Browser and YOY Browser modes; use it instead of web_click on dropdowns.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      selector: { type: "string", description: "CSS selector for the <select>/combobox element" },
+      value: { type: "string", description: "Option value to commit" },
+      label: { type: "string", description: "Visible option text (exact or partial)" },
+      index: { type: "number", description: "Zero-based option index" },
+    },
+    required: ["selector"],
+  }),
+  execute: async (args) => execTool("web_select", args),
+};
+// [2026-12-24 WEB-UPLOAD] attach local files to a file input — no OS dialog,
+// works in the backend headless browser and the CDP (real Chrome) lane.
+const webUpload = {
+  description:
+    'Attach local files to a file input (<input type="file">) on the current page. ' +
+    "Pass absolute local file paths. The input is found either by the optional CSS " +
+    "selector, or — when selector is omitted — by auto-discovery (document, open " +
+    "shadow roots and same-origin iframes). The files are set directly on the input " +
+    "(no OS file-chooser dialog), then input/change events are fired and the " +
+    "attachment is verified. Use this instead of web_click on an upload button.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      selector: {
+        type: "string",
+        description: "Optional CSS selector for the <input type=file>. Omit to auto-discover the page's file input.",
+      },
+      filePaths: {
+        type: "array",
+        items: { type: "string" },
+        description: "Absolute paths of local files to attach (max 20)",
+      },
+    },
+    required: ["filePaths"],
+  }),
+  execute: async (args) => execTool("web_upload", args),
+};
+// [2026-12-24 WEB-DRAGDROP] trusted drag & drop between two viewport points.
+// The engine (cdp-browser.dragDropTo -> drag-drop.js, with a JS-synthesis
+// fallback) already existed but NO tool exposed it, so every "drag this onto
+// that" step (file drop zones, kanban, sliders, sortable lists) had no primitive.
+const webDragDrop = {
+  description:
+    "Drag from one viewport point to another using trusted mouse events " +
+    "(DragEvent/Input.dispatchDragEvent). Works on drag-and-drop widgets: file " +
+    "drop zones, kanban boards, sliders, sortable lists. Coordinates are CSS " +
+    "pixels in the viewport. To carry data, pass data as [{ mimeType, data }].",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      fromX: { type: "number", description: "Start X, viewport CSS pixels" },
+      fromY: { type: "number", description: "Start Y, viewport CSS pixels" },
+      toX: { type: "number", description: "End X, viewport CSS pixels" },
+      toY: { type: "number", description: "End Y, viewport CSS pixels" },
+      step: { type: "number", description: "Interpolation steps (default 8)" },
+      dwell: { type: "number", description: "Hover dwell before drop, ms (default 80)" },
+      data: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            mimeType: { type: "string" },
+            data: { type: "string" },
+          },
+        },
+        description: "Optional drag payload items [{ mimeType, data }]",
+      },
+      filePaths: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "Optional absolute local file paths carried in the drag (CDP dragData.files) — use this to drop a real file on a file drop zone.",
+      },
+    },
+    required: ["fromX", "fromY", "toX", "toY"],
+  }),
+  execute: async (args) => execTool("web_drag_drop", args),
+};
 const webGetText = {
   description: "Extract readable text from current browser page or a CSS section.",
   inputSchema: jsonSchema({
@@ -353,6 +439,9 @@ module.exports = {
   webNavigate,
   webClick,
   webType,
+  webSelect,
+  webUpload,
+  webDragDrop,
   webGetText,
   webScreenshot,
   webGetHtml,

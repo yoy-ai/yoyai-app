@@ -170,6 +170,9 @@ describe("W114 — schema parity: live snapshot ⊆ migrations", () => {
       "submitted_at",
       "reviewed_at",
       "reviewer_note",
+      "diagnostics",
+      "app_version",
+      "platform",
     ];
     const have = migrated["beta_reports"] || new Set();
     expect(cols.filter((c) => !have.has(c))).toEqual([]);

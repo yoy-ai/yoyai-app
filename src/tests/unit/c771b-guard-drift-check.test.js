@@ -34,6 +34,9 @@ function sh(repo, cmd, opts = {}) {
 }
 
 function makeRepo() {
+  // NOTE: the byte/char literals below MUST equal the real values of the
+  // source on main — guard-drift PROVES staleness (C780), so a made-up number
+  // pins nothing and the fixture would assert an already-broken guard.
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "c771b-drift-"));
   sh(repo, "git init -q && git config user.email t@t && git config user.name t");
   fs.mkdirSync(path.join(repo, "src"), { recursive: true });
@@ -46,7 +49,7 @@ function makeRepo() {
       'import { it, expect } from "vitest";',
       'const src = readFileSync(new URL("../widget.js", import.meta.url), "utf8");',
       'it("pins widget.js bytes", () => {',
-      "  expect(Buffer.byteLength(src)).toBe(23);",
+      "  expect(Buffer.byteLength(src)).toBe(21);",
       "});",
     ].join("\n"),
   );
@@ -104,14 +107,14 @@ describe("[C771b] guard-drift-check detector (e2e temp repo)", () => {
     fs.writeFileSync(path.join(repo, "src", "widget.js"), "export const v4 = 4;\n");
     fs.writeFileSync(
       path.join(repo, "src", "tests", "unit", "r99-widget-pin.test.js"),
-      'import { readFileSync } from "node:fs";\nimport { it, expect } from "vitest";\nconst src = readFileSync(new URL("../widget.js", import.meta.url), "utf8");\nit("pins new bytes", () => { expect(Buffer.byteLength(src)).toBe(24); });\n',
+      'import { readFileSync } from "node:fs";\nimport { it, expect } from "vitest";\nconst src = readFileSync(new URL("../widget.js", import.meta.url), "utf8");\nit("pins new bytes", () => { expect(Buffer.byteLength(src)).toBe(32); });\n',
     );
     sh(repo, "git add -A && git commit -qm src+guard-together");
     expect(runDetector(repo).status).toBe(0);
   });
 
   it("GUARD_DRIFT_WARN=1 → drift reported but exit 0 (rollout mode)", () => {
-    fs.writeFileSync(path.join(repo, "src", "widget.js"), "export const v5 = 5;\n");
+    fs.writeFileSync(path.join(repo, "src", "widget.js"), "export const v5 = 5; // warn-mode\n");
     sh(repo, "git add -A && git commit -qm drift-again");
     const r = runDetector(repo, { GUARD_DRIFT_WARN: "1" });
     expect(r.status).toBe(0);
@@ -165,13 +168,13 @@ describe("[C771b] guard-drift-check detector (e2e temp repo)", () => {
         ...IMPORTS,
         DECLARE,
         READ_WIDGET,
-        'it("pins widget.js bytes", () => { expect(Buffer.byteLength(src)).toBe(23); });',
+        'it("pins widget.js bytes", () => { expect(Buffer.byteLength(src)).toBe(21); });',
       ],
       "r95-lenpin.test.js": [
         ...IMPORTS,
         DECLARE,
         READ_WIDGET,
-        'it("pins widget.js length", () => { expect(src.length).toBe(23); });',
+        'it("pins widget.js length", () => { expect(src.length).toBe(21); });',
       ],
     });
     const r = runDetector(repo);

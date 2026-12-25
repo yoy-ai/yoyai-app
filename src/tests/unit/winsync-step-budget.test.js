@@ -1,3 +1,5 @@
+// [launch-2 re-anchor 2026-12-20] agent-run-inner.js +10L (primeEmotionalTick() call before buildSystemPrompt — EMOTIONAL STATE section no longer lags one message) — pin re-verified green same-change per C771 刀3; no assertion flips.
+// [w1219 re-anchor 2026-12-19] agent-run-inner.js +10L (setLastModelUsed() recorder right before the provider call) — pin re-verified green same-change per C771 刀3; no assertion flips.
 /**
  * [win-sync w1130b] Per-turn step budget.
  *
@@ -32,15 +34,22 @@ describe("resolveStepBudget", () => {
     expect(SB.resolveStepBudget(Infinity)).toEqual({ maxSteps: 50, capped: true });
   });
 
-  it("no env → the DEFAULT bound applies (a bound by default is the point)", () => {
+  // [2026-12-24 re-anchor — Boss directive] the per-turn cap is OPT-IN now:
+  // no env = no cap (long research jobs must not be cut at 120 steps by us).
+  it("no env → NO cap (unlimited tier stays unlimited)", () => {
     const r = SB.resolveStepBudget(Infinity);
-    expect(r.maxSteps).toBe(SB.DEFAULT_STEP_BUDGET);
-    expect(r.capped).toBe(true);
+    expect(r.maxSteps).toBe(Infinity);
+    expect(r.capped).toBe(false);
   });
 
   it("0 is an explicit kill switch", () => {
     process.env.YOY_MAX_STEPS_PER_TURN = "0";
     expect(SB.resolveStepBudget(Infinity).maxSteps).toBe(Infinity);
+  });
+
+  it("explicit env still caps (opt-in)", () => {
+    process.env.YOY_MAX_STEPS_PER_TURN = "300";
+    expect(SB.resolveStepBudget(Infinity)).toEqual({ maxSteps: 300, capped: true });
   });
 });
 

@@ -1,3 +1,5 @@
+// [launch-2 re-anchor 2026-12-20] agent-run-inner.js +10L (primeEmotionalTick() call before buildSystemPrompt — EMOTIONAL STATE section no longer lags one message) — pin re-verified green same-change per C771 刀3; no assertion flips.
+// [w1219 re-anchor 2026-12-19] agent-run-inner.js +10L (setLastModelUsed() recorder right before the provider call) — pin re-verified green same-change per C771 刀3; no assertion flips.
 // r47 — [AME C42] tools.js agent-tool-schema zone split guard
 // Zone L487-925 (EMAIL_AGENT_TOOLS 16 tools + CALENDAR_AGENT_TOOLS 8 tools
 // + banner comments) extracted byte-verbatim → tools-agent-defs.js @ pin 01ed812f.

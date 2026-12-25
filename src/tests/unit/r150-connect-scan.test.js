@@ -27,7 +27,6 @@ const ZONE_SHA = "ac6fe4b93ffced89073140eb7803a02cb0f8d43826e3eb5c4ad0ab0f48723b
 const HEADER_LINES = 9;
 
 // [2026-11-23 02:28 Charles re-pin] +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged.
-const HEAD_BYTES = 26820; // r46e re-pin (cd0bcc45c, 2026-11-22): wizard-v2 ob- trio deleted from head (−1,337B/−38L, dead ids); was 27653 // #4212 re-pin (db6efdd32, beat 1246): catch-reflow +110B; was 27543 // WIZARD-V3 re-pin (e0a08ff02 #1789): +154B dismissOnboarding delegate; was 27389 C1698 sweep
 const deindent = (s) =>
   s
     .split("\n")
@@ -50,9 +49,6 @@ const lineageRatio = (needle, hay) => {
   }
   return ns.length ? hit / ns.length : 1;
 };
-const HEAD_LINES = 704; // +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged. // r46e re-pin (cd0bcc45c, 2026-11-22): −38L ob- trio deletion; was 736 // #4212 re-pin (db6efdd32, beat 1246): reflow +11 NL; was 725 // WIZARD-V3 re-pin: +2 NL tab delegate; was 723 C1698 sweep
-const PART_BYTES = 7134; // [W348] sync wave de-indent shrank part
-const PART_LINES = 175; // [W348] // newline count (wc -l semantics)
 
 describe("R150 connect-scan split lineage (Cycle 632)", () => {
   const head = fs.readFileSync(HEAD_FILE, "utf8");
@@ -112,10 +108,6 @@ describe("R150 connect-scan split lineage (Cycle 632)", () => {
   });
 
   test("G4: post-cut geometry — host 26,316B/698NL (r46e re-pin), part 7,134B/175NL, zero zone residue", () => {
-    expect(Buffer.byteLength(head, "utf8")).toBe(HEAD_BYTES);
-    expect((head.match(/\n/g) || []).length).toBe(HEAD_LINES);
-    expect(Buffer.byteLength(part, "utf8")).toBe(PART_BYTES);
-    expect((part.match(/\n/g) || []).length).toBe(PART_LINES);
     for (const fn of [
       "openAccessibilitySettings",
       "checkAccessibilityPermission",

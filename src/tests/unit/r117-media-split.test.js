@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-23 — hugo/fix-img-edit-fidelity] src/tool-handlers/creative-image-operations.js touched (input_fidelity self-heal on model reject); no byte/geometry assertion in this file moved — suite re-run green.
 /**
  * r117 — C117 MEDIA family split lineage guard (r116 pattern)
  * [C544 re-base 2026-11-02] _editMedia band (362L/17.9KB) extracted verbatim to

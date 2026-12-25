@@ -6,7 +6,7 @@
  * Root cause proven by live probe, not by reading code:
  *   $ curl -H "apikey: <anon>" .../auth/v1/settings
  *     -> disable_signup:false   mailer_autoconfirm:false
- *   $ curl -X POST .../auth/v1/signup -d '{"email":"andy+certtest...@liteco.com.au",...}'
+ *   $ curl -X POST .../auth/v1/signup -d '{"email":"user@example.com",...}'
  *     -> 200, user object with confirmation_sent_at, and **no access_token**
  *
  * With mailer_autoconfirm=false, a created account is NOT a signed-in session.

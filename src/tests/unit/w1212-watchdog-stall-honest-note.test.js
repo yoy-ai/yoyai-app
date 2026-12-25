@@ -69,11 +69,13 @@ describe("classifyUserAbort — watchdog stall with work (unit)", () => {
     expect(r.response.model).toBe("glm-5.4");
   });
 
+  // [2026-12-24 re-anchor] idle threshold 10 min → 30 min (Boss: never self-stop a
+  // working run; long thinking/prompt upload). The note quotes the constant.
   it("states the real idle threshold, not 10 minutes", () => {
     const r = classifyUserAbort(base());
     expect(r.response.content).not.toMatch(/10 minutes/);
-    expect(String(DEFAULT_IDLE_NO_PROGRESS_MS / 1000)).toBe("600");
-    expect(r.response.content).toContain("600 seconds");
+    expect(String(DEFAULT_IDLE_NO_PROGRESS_MS / 1000)).toBe("1800");
+    expect(r.response.content).toContain("1800 seconds");
   });
 
   it("carries no developer language in a user-facing note", () => {

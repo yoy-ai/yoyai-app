@@ -144,6 +144,17 @@ function _writeVault(vault, opts = {}) {
  * @param {object} [opts]        { dir }
  * @returns {{ok:boolean, site:string, path:string, encrypted:boolean, error?:string}}
  */
+/* Lazy, fail-open: drop the cached user-situation halves after a vault write.
+ * [usr 2026-12-22] a saved key must be visible to KNOWN ACCESS on the very
+ * next turn, not up to 60s later. */
+function _invalidateUserSituation() {
+  try {
+    require("./sdk/user-situation-registry").invalidate();
+  } catch (e) {
+    console.debug("[usr] vault invalidate skipped:", (e && e.message) || e); // fail-open
+  }
+}
+
 function captureCredential(rec, opts = {}) {
   if (!rec || typeof rec !== "object") return { ok: false, error: "record required" };
   const secret = rec.secret == null ? "" : String(rec.secret);
@@ -179,6 +190,20 @@ function captureCredential(rec, opts = {}) {
   };
 
   const p = _writeVault(vault, opts);
+  _invalidateUserSituation();
+  // [usr 2026-12-22] WRITE side: record that this login now exists, so the next
+  // session does not re-ask for it. Labels only — the secret never leaves the vault.
+  try {
+    require("./sdk/user-situation-registry").recordAction({
+      type: "credential",
+      site,
+      account: (vault.records[site] && vault.records[site].account) || "",
+      summary: "login saved to credential vault",
+      outcome: "ok",
+    });
+  } catch (e) {
+    console.debug("[credential-vault] record action skipped:", (e && e.message) || e); // fail-open
+  }
   return { ok: true, site, path: p, encrypted: true };
 }
 
@@ -239,6 +264,7 @@ function deleteCredential(siteOrUrl, opts = {}) {
   if (!vault.records[site]) return { ok: false, error: "not-found" };
   delete vault.records[site];
   _writeVault(vault, opts);
+  _invalidateUserSituation();
   return { ok: true, site };
 }
 
@@ -306,76 +332,6 @@ function describeMatch(match) {
   return `${match.kind}: ${masked}`;
 }
 
-/* ── 遷移：明文 → 加密 ────────────────────────────────────────────────────── */
-
-/**
- * Seal a legacy plaintext vault (the one built 2026-10-27 with raw passwords
- * inside `notes`). Extracts password lines, stores sealed, rewrites notes
- * with the secret redacted.
- *
- * @returns {{ok:boolean, migrated:string[], skipped:string[], error?:string}}
- */
-function migratePlaintextVault(opts = {}) {
-  const srcPath = opts.srcPath;
-  if (!srcPath || !fs.existsSync(srcPath)) return { ok: false, migrated: [], skipped: [], error: "src not found" };
-
-  let legacy;
-  try {
-    legacy = JSON.parse(fs.readFileSync(srcPath, "utf8"));
-  } catch (e) {
-    return { ok: false, migrated: [], skipped: [], error: "parse: " + e.message };
-  }
-
-  const migrated = [];
-  const skipped = [];
-
-  const PW = /(?:密碼|密码|password|pwd|pass)\s*[:：=]\s*([^\n\r`]{4,120})/i;
-  const USER = /(?:用戶名|用户名|帳號|账号|username|user|login|account)\s*[:：=]\s*([^\n\r`]{2,120})/i;
-  const URL = /(https?:\/\/[^\s`"'）)]+)/i;
-
-  for (const key of Object.keys(legacy || {})) {
-    const rec = legacy[key] || {};
-    const text = [].concat(rec.notes || []).join("\n");
-    const pwM = text.match(PW);
-    if (!pwM) {
-      skipped.push(key);
-      continue;
-    }
-    const secret = pwM[1].trim().replace(/[）)]+$/, "");
-    const userM = text.match(USER);
-    const urlM = text.match(URL);
-
-    // DEFECT-2026-10-27: naive capture dragged the rest of the notes line into
-    // `account`, which leaked the password into a PLAINTEXT metadata field.
-    // Sanitise: cut at any password-ish marker, cap length, strip trailing punctuation.
-    let account = userM ? String(userM[1]) : "";
-    account = account.split(/\b(?:password|passwd|pwd|pass|密碼|密码)\b|密碼|密码/i)[0];
-    account = account.split(/\b(?:login\s*method|登入方式)\b/i)[0];
-    account = account
-      .replace(/[\s.。;；,，:：\-]+$/, "")
-      .trim()
-      .slice(0, 80);
-
-    const res = captureCredential(
-      {
-        site: rec.site || key,
-        account,
-        secret,
-        url: urlM ? urlM[1] : "",
-        platform: rec.platform || "other",
-        notes: "[migrated from plaintext vault — secret sealed]",
-        secretType: "password",
-      },
-      opts,
-    );
-
-    if (res.ok) migrated.push(res.site);
-    else skipped.push(key);
-  }
-
-  return { ok: true, migrated, skipped };
-}
-
 /* ── 自檢 ─────────────────────────────────────────────────────────────────── */
 
 /**
@@ -411,7 +367,6 @@ module.exports = {
   deleteCredential,
   detectCredentials,
   describeMatch,
-  migratePlaintextVault,
   verifyNoPlaintext,
   normaliseSite,
   vaultPath,

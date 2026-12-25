@@ -27,9 +27,10 @@ test("file-shell-handlers.js: zero unacknowledged catch sites (census pin, mirro
   expect(unhandled.length).toBe(0);
 });
 
-test("re-register guard: ONE owner, 9 channels registered through it", () => {
+test("re-register guard: ONE owner, 10 channels registered through it", () => {
   expect((src.match(/ipcMain\.removeHandler\(channel\)/g) || []).length).toBe(1);
-  expect((src.match(/_handle\("/g) || []).length).toBe(9);
+  // 10 = original 9 + read-file-b64 (binary-safe read for 3D/STL/GLB rich-card preview)
+  expect((src.match(/_handle\("/g) || []).length).toBe(10);
 });
 
 test("audit-log probe: fullTrustShell trail acknowledged as best-effort", () => {

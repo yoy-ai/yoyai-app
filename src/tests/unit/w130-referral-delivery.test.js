@@ -38,7 +38,7 @@ const { ReferralNotifier } = require("../../account/referral-notifier.js");
 const ALL_CREDS = Object.freeze({
   YOY_EMAIL_API_KEY: "re_test_key",
   YOY_EMAIL_FROM: "yoy@yoy.ai",
-  YOY_EMAIL_TO: "andy@example.com",
+  YOY_EMAIL_TO: "user@example.com",
   YOY_TELEGRAM_BOT_TOKEN: "123:abc",
   YOY_TELEGRAM_CHAT_ID: "555",
 });
@@ -255,7 +255,7 @@ describe("W130 email transport", () => {
     const send = T.createEmailTransport({ env: ALL_CREDS, fetchImpl });
     const out = await send(msg, {});
 
-    expect(out).toMatchObject({ ok: true, via: "api", to: "andy@example.com" });
+    expect(out).toMatchObject({ ok: true, via: "api", to: "user@example.com" });
     expect(fetchImpl.calls).toHaveLength(1);
 
     const { url, options } = fetchImpl.calls[0];
@@ -264,7 +264,7 @@ describe("W130 email transport", () => {
     expect(options.headers.Authorization).toBe("Bearer re_test_key");
     const body = JSON.parse(options.body);
     expect(body.from).toBe("yoy@yoy.ai");
-    expect(body.to).toEqual(["andy@example.com"]);
+    expect(body.to).toEqual(["user@example.com"]);
     expect(body.subject).toBe("推薦成功 +14 日");
     expect(body.text).toContain("你同佢都多咗 14 日。");
   });

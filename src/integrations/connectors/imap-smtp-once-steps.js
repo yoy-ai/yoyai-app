@@ -37,7 +37,9 @@ const _smtpFailFactory = (mach) => {
     mach.clearTimeout();
     try {
       if (mach.getSock()) mach.getSock().destroy();
-    } catch (_) { if (global.YOY_DEBUG) console.warn("[IMAP] socket destroy during fail skipped: " + (_ && _.message)); }
+    } catch (_) {
+      if (global.YOY_DEBUG) console.warn("[IMAP] socket destroy during fail skipped: " + (_ && _.message));
+    }
     mach.reject(e);
   };
   return fail;
@@ -69,18 +71,21 @@ const _smtpBufferDrain = (buf, chunk, onLine) => {
 const _smtpHandleStarttlsLine = (mach, line, code) => {
   if (mach.getPhase() === "starttls" && code === 220) {
     // Upgrade to TLS
-    const tlsSock = tls.connect({ socket: mach.getSock(), servername: mach.smtpHost, rejectUnauthorized: false }, () => {
-      mach.setPhase("ehlo2");
-      tlsSock.write("EHLO yoy.ai\r\n");
-      // Replace sock reference — redirect writes to the TLS socket
-      Object.defineProperty(mach.getSock(), "write", {
-        value: (d) => tlsSock.write(d),
-        configurable: true,
-      });
-      tlsSock.on("data", (d) => {
-        mach.setBuf(_smtpBufferDrain(mach.getBuf(), d, mach.handleLine));
-      });
-    });
+    const tlsSock = tls.connect(
+      { socket: mach.getSock(), servername: mach.smtpHost, rejectUnauthorized: false },
+      () => {
+        mach.setPhase("ehlo2");
+        tlsSock.write("EHLO yoy.ai\r\n");
+        // Replace sock reference — redirect writes to the TLS socket
+        Object.defineProperty(mach.getSock(), "write", {
+          value: (d) => tlsSock.write(d),
+          configurable: true,
+        });
+        tlsSock.on("data", (d) => {
+          mach.setBuf(_smtpBufferDrain(mach.getBuf(), d, mach.handleLine));
+        });
+      },
+    );
     tlsSock.on("error", (e) => mach.fail("", e));
     return true;
   }
@@ -164,6 +169,13 @@ const _smtpBuildHeaders = (email, message) => {
     `Date: ${date}`,
     `Message-ID: ${msgId}`,
     message.inReplyTo ? `In-Reply-To: ${message.inReplyTo}` : null,
+    // [THREAD 2026-12-22 Hugo] RFC 5322 3.6.4 — References carries the WHOLE
+    // chain (parent's References + its Message-ID), so Gmail/Outlook pin the
+    // reply inside the original conversation. In-Reply-To alone names only
+    // the direct parent; some clients drop a reply whose References is absent.
+    Array.isArray(message.references) && message.references.length
+      ? `References: ${message.references.join(" ")}`
+      : null,
     `MIME-Version: 1.0`,
     `Content-Type: text/plain; charset=UTF-8`,
     `Content-Transfer-Encoding: 7bit`,
@@ -176,6 +188,8 @@ const _smtpBuildHeaders = (email, message) => {
 
 // zone L133-151 verbatim: socket open (secure ? TLS : plain).
 const _smtpOpenSocket = (mach) => {
+  // [FIX 2026-12-21] IPv4-first dial — same reason as imap.js _dialTls: on networks that
+  // advertise IPv6 but cannot route it, the default dial hung and SMTP send failed.
   if (mach.secure) {
     return tls.connect(
       {
@@ -183,11 +197,12 @@ const _smtpOpenSocket = (mach) => {
         port: mach.smtpPort,
         servername: mach.smtpHost,
         rejectUnauthorized: false,
+        family: 4,
       },
       mach.onConnect,
     );
   }
-  return net.connect({ host: mach.smtpHost, port: mach.smtpPort }, mach.onConnect);
+  return net.connect({ host: mach.smtpHost, port: mach.smtpPort, family: 4 }, mach.onConnect);
 };
 
 module.exports = {

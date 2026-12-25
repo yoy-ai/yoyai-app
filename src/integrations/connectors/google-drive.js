@@ -8,6 +8,7 @@
 
 const BaseConnector = require("../base-connector");
 const oauth = require("../oauth");
+const calendarCache = require("../../calendar/calendar-sync-cache");
 
 class GoogleDriveConnector extends BaseConnector {
   constructor() {
@@ -143,6 +144,18 @@ class GoogleDriveConnector extends BaseConnector {
             },
             required: ["fileId", "newParentId"],
           },
+        },
+        {
+          name: "sync_now",
+          description:
+            "Refresh the local Drive mirror now using incremental sync (Drive changes API), then read from cache. Call this when the user needs the freshest file list.",
+          parameters: { type: "object", properties: {} },
+        },
+        {
+          name: "sync_status",
+          description:
+            "Report the freshness of the local Drive mirror: files cached, last sync time, sync mode and whether an incremental token is held. Read-only. Call before sync_now to decide whether a refresh is actually needed.",
+          parameters: { type: "object", properties: {} },
         },
       ],
     });
@@ -347,6 +360,10 @@ class GoogleDriveConnector extends BaseConnector {
             message: `File moved.`,
           };
         }
+        case "sync_now":
+          return await this._syncNow();
+        case "sync_status":
+          return await this._syncStatus();
         default:
           return { error: `Unknown Google Drive tool: ${toolName}` };
       }
@@ -355,8 +372,84 @@ class GoogleDriveConnector extends BaseConnector {
     }
   }
 
+  /** Lazy handle on the shared Calendar/Drive sync engine (cache-first reads). */
+  _calendarSyncEngine() {
+    try {
+      return typeof this.calendarSyncProvider === "function" ? this.calendarSyncProvider() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Incremental Drive sync into the local mirror (agent-callable). */
+  async _syncNow() {
+    const sync = this._calendarSyncEngine();
+    if (!sync) return { success: false, error: "Drive sync engine unavailable." };
+    try {
+      const r = await sync.syncDrive({});
+      return {
+        success: true,
+        mode: r.mode,
+        added: r.added,
+        updated: r.updated,
+        removed: r.removed,
+        total: r.total,
+        message:
+          "Drive mirror refreshed (" +
+          r.mode +
+          ") - " +
+          r.added +
+          " added, " +
+          r.updated +
+          " updated, " +
+          r.removed +
+          " removed, " +
+          r.total +
+          " cached.",
+      };
+    } catch (e) {
+      return { success: false, error: "Drive sync failed: " + e.message };
+    }
+  }
+
+  /** Report mirror freshness without touching the network (read-only). */
+  async _syncStatus() {
+    const sync = this._calendarSyncEngine();
+    if (!sync || typeof sync.getStats !== "function") {
+      return { success: false, error: "Drive sync engine unavailable." };
+    }
+    try {
+      const stats = sync.getStats();
+      const src = (stats.sources || []).find((s) => s.key === "drive:changes") || null;
+      const lastSyncAt = src && src.lastSyncAt ? src.lastSyncAt : null;
+      const ageMinutes = lastSyncAt ? Math.round((Date.now() - lastSyncAt) / 60000) : null;
+      return {
+        success: true,
+        source: "drive:changes",
+        files: stats.files,
+        lastSyncAt,
+        ageMinutes,
+        mode: src ? src.mode : null,
+        hasToken: !!(src && src.hasToken),
+        stale: lastSyncAt ? ageMinutes > 180 : true,
+        message: lastSyncAt
+          ? "Drive mirror: " + stats.files + " files, last synced " + ageMinutes + " min ago."
+          : "Drive mirror: " + stats.files + " files, never synced.",
+      };
+    } catch (e) {
+      return { success: false, error: "Drive sync status failed: " + e.message };
+    }
+  }
+
   async _searchFiles({ query, limit = 10, fileType = "" }) {
     if (!query) return { success: false, error: "Search query is required." };
+
+    const sync = this._calendarSyncEngine();
+    // The mirror indexes file NAMES only (no fullText) → skip when a mime filter is applied.
+    const cached = fileType
+      ? null
+      : calendarCache.cachedDriveFiles(sync, { query, limit, friendlyMime: (m) => this._friendlyMime(m) });
+    if (cached) return cached;
 
     // Build Drive query string
     let q = `name contains '${query.replace(/'/g, "\\'")}' or fullText contains '${query.replace(/'/g, "\\'")}'`;
@@ -379,6 +472,7 @@ class GoogleDriveConnector extends BaseConnector {
       orderBy: "modifiedTime desc",
     });
 
+    calendarCache.scheduleRefresh(sync, "drive", {});
     return {
       success: true,
       query,

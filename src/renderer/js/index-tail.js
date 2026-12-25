@@ -206,7 +206,13 @@ async function sendMessage() {
       message: outgoingMsg,
       thinkDepth: thinkDepthVal,
       deepThinking: thinkDepthVal >= 2, // [Smart Clarify] — activates Deep Think clarification at Think Depth 2+
-      contextProfile: document.getElementById("context-profile-btn")?.dataset.profile || "balanced",
+      // [CTX-V3 BUG-E 2026-12-21] One source of truth for the context profile:
+      // the same state the Settings → Advanced control writes (hardware-mlx.js
+      // _contextProfileState + localStorage "yoy-context-profile").
+      // The previous code read #context-profile-btn.dataset.profile — that element
+      // no longer exists in index.html, so every send silently fell back to
+      // "balanced" and the user's light/heavy choice was never honoured.
+      contextProfile: (window._getContextProfileEntry && window._getContextProfileEntry() && window._getContextProfileEntry().profile) || (() => { try { return localStorage.getItem("yoy-context-profile") || "balanced"; } catch (e) { return "balanced"; } })(),
       // ── TOPIC BINDING FIX: Capture the topic the user is typing in AT SEND TIME.
       // Never let the relay guess the topic later (it may have switched to HOME
       // while the AI was thinking). This is what caused "message followed me to HOME".
@@ -762,9 +768,7 @@ function saveAppBehaviour() {
 // ── KNOWLEDGE.md viewer ───────────────────────────────────────────────────
 
 // ── auto-export inline functions to window scope ──
-if (typeof _abortAutoLoop !== "undefined") window._abortAutoLoop = _abortAutoLoop;
 if (typeof _attachTokenBadge !== "undefined") window._attachTokenBadge = _attachTokenBadge;
-if (typeof _buildAutoLoopHTML !== "undefined") window._buildAutoLoopHTML = _buildAutoLoopHTML;
 if (typeof _createAssistantBubble !== "undefined") window._createAssistantBubble = _createAssistantBubble;
 if (typeof _createStreamFooter !== "undefined") window._createStreamFooter = _createStreamFooter;
 if (typeof _escapeHTML !== "undefined") window._escapeHTML = _escapeHTML;
@@ -773,8 +777,6 @@ if (typeof _estimateStreamProgress !== "undefined") window._estimateStreamProgre
 
 if (typeof _isSystemError !== "undefined") window._isSystemError = _isSystemError;
 if (typeof _phaseLabel !== "undefined") window._phaseLabel = _phaseLabel;
-if (typeof _renderAutoLoopCard !== "undefined") window._renderAutoLoopCard = _renderAutoLoopCard;
-if (typeof _resetAutoLoopCard !== "undefined") window._resetAutoLoopCard = _resetAutoLoopCard;
 if (typeof _sendMergedRequest !== "undefined") window._sendMergedRequest = _sendMergedRequest;
 if (typeof _stripTTSMarkdown !== "undefined") window._stripTTSMarkdown = _stripTTSMarkdown;
 if (typeof _tierSafetyMs !== "undefined") window._tierSafetyMs = _tierSafetyMs;

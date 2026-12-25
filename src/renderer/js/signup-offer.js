@@ -166,8 +166,15 @@
     var row = d.createElement("div");
     row.className = "yoy-signup-offer__actions";
 
-    var order = Array.isArray(methods) && methods.length ? methods : ["google", "apple", "magic-link"];
-    var labels = { google: "用 Google", apple: "用 Apple", "magic-link": "用 Email 連結" };
+    var order =
+      Array.isArray(methods) && methods.length ? methods : ["google", "apple", "microsoft", "facebook", "magic-link"];
+    var labels = {
+      google: "用 Google",
+      apple: "用 Apple",
+      microsoft: "用 Microsoft",
+      facebook: "用 Facebook",
+      "magic-link": "用 Email 連結",
+    };
 
     order.forEach(function (m) {
       var btn = d.createElement("button");

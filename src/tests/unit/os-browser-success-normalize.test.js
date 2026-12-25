@@ -15,6 +15,8 @@ const BC_PATH = require.resolve(path.resolve(__dirname, "../../runtime/browser-c
 function fakeExecutor(browserMode, FE) {
   const inst = Object.create(FE.prototype); // prototype chain: sibling mixin methods (_webBrowserOS etc.)
   inst.loadConfig = () => ({ security: { browserMode } });
+  // [2026-12-24 re-anchor LANE-WORKFLOW] user browser = explicit user-lane pin (control_user_browser).
+  if (browserMode === "user") inst._browserLanePin = "user";
   return inst;
 }
 

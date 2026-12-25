@@ -1,6 +1,6 @@
 {
   "name": "yoyai",
-  "version": "1.7.1",
+  "version": "1.7.3",
   "description": "YOY - AI Agent",
   "main": "src/main.js",
   "scripts": {
@@ -205,7 +205,6 @@
         {
           "target": "dmg",
           "arch": [
-            "x64",
             "arm64"
           ]
         }
@@ -223,12 +222,20 @@
           "to": "whisper",
           "filter": [
             "**/*",
-            "!models/**"
+            "!models/**",
+            "!**/*.bak*"
           ]
         }
       ]
     },
     "extraResources": [
+      {
+        "from": "resources/bob",
+        "to": "bob",
+        "filter": [
+          "**/*"
+        ]
+      },
       {
         "from": "src/tools/a11y-helper",
         "to": "a11y-helper",
@@ -249,7 +256,8 @@
         "to": "whisper",
         "filter": [
           "**/*",
-          "!models/**"
+          "!models/**",
+          "!**/*.bak*"
         ]
       },
       {
@@ -268,7 +276,8 @@
         "repo": "yoyai-app"
       }
     ],
-    "afterAllArtifactBuild": "./scripts/afterAllArtifactBuild.js"
+    "afterAllArtifactBuild": "./scripts/afterAllArtifactBuild.js",
+    "artifactName": "YOY-AI-AGENT-${arch}.${ext}"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "3.0.64",

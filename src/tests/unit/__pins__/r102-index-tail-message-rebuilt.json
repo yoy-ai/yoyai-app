@@ -2,7 +2,7 @@
   "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
   "pin_commit": "c3919a20797a1237d231c68206fe52ba01be796c",
   "note": "index-tail reconstructed content",
-  "bytes": 68182,
-  "lines": 1504,
-  "sha256": "21fc6c008e3d3cf8464dc72fc3bbfb8936f0957e2336530c9f9fbcdf5dcc15e3"
+  "bytes": 68438,
+  "lines": 1506,
+  "sha256": "416c7a603ebc604511eb89c2741c77e624183ef84219773d30ed0f6d8b4a4797"
 }

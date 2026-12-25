@@ -391,6 +391,13 @@ async function getURL() {
  * Returns true if OS browser control is available on this platform.
  */
 function isAvailable() {
+  // [2026-12-25 ROOT FIX] A unit-test / gate-sweep run must never touch the user's
+  // real browser: on macOS isAvailable() was always true, so tests exercising the
+  // user lane ran osascript against "Google Chrome" — launching the real app (and
+  // it crashed later: EXC_BREAKPOINT, crash reports coalition com.yoy.pr-gate-sweep
+  // → the recurring "Google Chrome quit unexpectedly" dialogs). Tests get the
+  // Playwright fallback instead; the launch-chain tests opt back in explicitly.
+  if (process.env.VITEST && process.env.YOY_TEST_ALLOW_OS_BROWSER !== "1") return false;
   return os.platform() === "darwin";
 }
 
@@ -402,6 +409,63 @@ function _checkPlatform() {
   }
 }
 
+/**
+ * Select an option in a dropdown (native <select> or custom widget) in the user's
+ * real browser. This is the OS-lane counterpart of web_agent_select.
+ * Target: { value, label, index } — any one of them; matched in that order of
+ * specificity. Throws with the real option list when nothing matches.
+ */
+async function selectOption(selector, opts) {
+  _checkPlatform();
+  const b = await getBrowser();
+  const bs = require("./browser-select");
+  const o = opts || {};
+  const target = { value: o.value, label: o.label, index: o.index };
+
+  const native = bs.parseScriptResult(await runAS(b.execJS(bs.buildNativeSelectScript(selector, target))));
+  if (native && native.ok) return Object.assign({ ok: true, selector, browser: b.name }, native);
+  if (native && native.reason === "element-not-found") {
+    throw new Error("Select failed — element not found: " + selector);
+  }
+  if (native && native.reason === "no-option-match") {
+    throw new Error(
+      "No option matches " +
+        JSON.stringify(target) +
+        " in " +
+        selector +
+        ". Available: " +
+        (bs.describeAvailable(native) || "(none)"),
+    );
+  }
+  if (native && native.reason === "option-disabled") {
+    throw new Error("Matched option is disabled: " + JSON.stringify(native.matched));
+  }
+
+  // Custom dropdown: open → wait → pick. Two round trips because AppleScript's
+  // execute-javascript is synchronous (no await / polling inside one call).
+  await runAS(b.execJS(bs.buildOpenDropdownScript(selector)));
+  await _sleep(350);
+  let picked = bs.parseScriptResult(await runAS(b.execJS(bs.buildPickOptionScript(target))));
+  if (!picked || !picked.ok) {
+    // One retry: some widgets only open on mousedown, others need the list to settle.
+    await runAS(b.execJS(bs.buildOpenDropdownScript(selector)));
+    await _sleep(600);
+    picked = bs.parseScriptResult(await runAS(b.execJS(bs.buildPickOptionScript(target))));
+  }
+  if (picked && picked.ok) return Object.assign({ ok: true, selector, browser: b.name }, picked);
+
+  throw new Error(
+    "Select failed in " +
+      selector +
+      " for " +
+      JSON.stringify(target) +
+      " — " +
+      (picked && picked.reason) +
+      ". Available: " +
+      (bs.describeAvailable(picked) || "(none visible)"),
+  );
+}
+
 module.exports = {
   navigate,
   getText,
@@ -410,5 +474,6 @@ module.exports = {
   screenshot,
   click,
   typeText,
+  selectOption,
   isAvailable,
 };

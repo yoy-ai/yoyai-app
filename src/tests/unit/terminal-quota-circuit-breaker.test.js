@@ -1,3 +1,6 @@
+// [guard-drift re-anchor 2026-12-21] Advanced-tab inline depth controls + drop percentages + remove Ultra tier (PR #5331) — src/renderer/index.html, src/renderer/js/advanced-tab.js, src/renderer/i18n/packs/en.js, src/runtime/sdk/providers.js. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [launch-2 re-anchor 2026-12-20] agent-run-inner.js +10L (primeEmotionalTick() call before buildSystemPrompt — EMOTIONAL STATE section no longer lags one message) — pin re-verified green same-change per C771 刀3; no assertion flips.
+// [w1219 re-anchor 2026-12-19] agent-run-inner.js +10L (setLastModelUsed() recorder right before the provider call) — pin re-verified green same-change per C771 刀3; no assertion flips.
 /**
  * [P2-13 2026-10-24] Terminal-quota circuit breaker + [P2-12] cached clamp
  *
@@ -161,6 +164,10 @@ describe("terminal-quota circuit breaker — applyCircuitBreaker + selectModel",
 });
 
 // [AME C840 re-anchor] agent-helpers.js changed in PR #1580; circuit-breaker pin re-verified.
+// [re-anchor 2026-12-19] agent-helpers.js changed: _friendlyError's nine bespoke
+// "Error: ⚠️ …" early branches were deleted (launch policy 2026-12-13 — user-facing-failure.js
+// is the ONE owner of every user-visible failure string). No pin line moved; the
+// applyCircuitBreaker single-owner pin + getParkedProbeTargets re-export count re-verified.
 describe("terminal-quota circuit breaker — agent wiring (source guard)", () => {
   const agentSrc = fs.readFileSync(path.join(__dirname, "../../runtime/sdk/agent.js"), "utf8");
   const INNER_SRC = fs.readFileSync(path.join(__dirname, "../../runtime/sdk/agent-run-inner.js"), "utf8"); // [u209] _runInner moved here

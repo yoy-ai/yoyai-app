@@ -51,6 +51,58 @@ const PORT_ENV_PINNED = Boolean(process.env.YOY_WHISPER_SERVER_PORT);
 // crash (RATCHET C976). logger.log() is internally try/catch'd, so calling
 // this from inside a catch handler cannot escalate a recoverable failure.
 const _swallowedSites = new Set();
+
+// ── [2026-12-21 spawn-race lock] ──────────────────────────────────────────
+// Two YOY instances booting in the same minute both passed the health/settle
+// checks in _spawnOrReuse and each spawned its own whisper-server on the SAME
+// port (mini2 17:32: 2 × ~1.8GB resident, ~3.5GB wasted; same on MacBook and
+// mini1). The HOST-SHARE design wants ONE owner + N clients. The health check
+// alone loses the race because neither socket exists yet — serialise the
+// spawn DECISION across processes with a host-wide O_EXCL lock file. Losers
+// wait for the winner's server to become ready and reuse it (client mode).
+const SPAWN_LOCK_STALE_MS = 30000;
+function _spawnLockFile(port) {
+  return path.join(os.tmpdir(), "yoy-whisper-spawn-" + port + ".lock");
+}
+function _tryAcquireSpawnLock(port) {
+  const f = _spawnLockFile(port);
+  try {
+    const fd = fs.openSync(f, "wx");
+    try {
+      fs.writeSync(fd, String(process.pid));
+    } catch (e) {
+      noteSwallowed("spawnLock:write", e);
+    }
+    fs.closeSync(fd);
+    return f;
+  } catch (e) {
+    // EEXIST — clear a STALE lock (holder died mid-spawn) once, then retry once.
+    try {
+      const st = fs.statSync(f);
+      if (Date.now() - st.mtimeMs > SPAWN_LOCK_STALE_MS) {
+        fs.unlinkSync(f);
+        const fd = fs.openSync(f, "wx");
+        try {
+          fs.writeSync(fd, String(process.pid));
+        } catch (e2) {
+          noteSwallowed("spawnLock:write2", e2);
+        }
+        fs.closeSync(fd);
+        return f;
+      }
+    } catch (e2) {
+      noteSwallowed("spawnLock:stat", e2);
+    }
+    return null;
+  }
+}
+function _releaseSpawnLock(f) {
+  try {
+    if (f) fs.unlinkSync(f);
+  } catch (e) {
+    noteSwallowed("spawnLock:release", e);
+  }
+}
 function noteSwallowed(site, e) {
   if (_swallowedSites.has(site)) return;
   _swallowedSites.add(site);
@@ -330,32 +382,56 @@ class WhisperServerManager {
       return { external: true, port: this.port, model: modelPath || null };
     }
 
-    // Spawn our own server and wait until the port answers.
-    const child = await this._spawnServer({ ...opts, modelPath, threads });
-    if (!child) {
-      throw new Error("server binary missing (spawn returned null)");
-    }
-    const deadline = Date.now() + COLD_START_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 1500));
-      if (await this._ready(1500)) {
-        this._refusals = 0;
-        return child;
-      }
-      if (child.exitCode !== null) {
-        // Port clash race (another instance won the bind) — reuse theirs.
-        if (await this._healthCheck(2000)) {
+    // [2026-12-21] cross-process spawn race guard (see _tryAcquireSpawnLock above):
+    // if a peer is already spawning for this port, wait for its server instead of
+    // spawning a duplicate.
+    let _spawnLock = _tryAcquireSpawnLock(this.port);
+    if (!_spawnLock) {
+      for (let i = 0; i < 24; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        if (await this._ready(1500)) {
+          this._refusals = 0;
           return { external: true, port: this.port, model: modelPath || null };
         }
-        throw new Error("server child exited during startup");
+        _spawnLock = _tryAcquireSpawnLock(this.port);
+        if (_spawnLock) break;
       }
     }
     try {
-      child.kill();
-    } catch (e) {
-      noteSwallowed("coldstart:kill", e);
+      // We hold the lock — but a peer may have become ready while we waited.
+      if (await this._healthCheck(2000)) {
+        this._refusals = 0;
+        return { external: true, port: this.port, model: modelPath || null };
+      }
+      // Spawn our own server and wait until the port answers.
+      const child = await this._spawnServer({ ...opts, modelPath, threads });
+      if (!child) {
+        throw new Error("server binary missing (spawn returned null)");
+      }
+      const deadline = Date.now() + COLD_START_TIMEOUT_MS;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 1500));
+        if (await this._ready(1500)) {
+          this._refusals = 0;
+          return child;
+        }
+        if (child.exitCode !== null) {
+          // Port clash race (another instance won the bind) — reuse theirs.
+          if (await this._healthCheck(2000)) {
+            return { external: true, port: this.port, model: modelPath || null };
+          }
+          throw new Error("server child exited during startup");
+        }
+      }
+      try {
+        child.kill();
+      } catch (e) {
+        noteSwallowed("coldstart:kill", e);
+      }
+      throw new Error("server cold-start timeout (" + COLD_START_TIMEOUT_MS + "ms)");
+    } finally {
+      _releaseSpawnLock(_spawnLock);
     }
-    throw new Error("server cold-start timeout (" + COLD_START_TIMEOUT_MS + "ms)");
   }
 
   /**
@@ -733,4 +809,12 @@ class WhisperServerManager {
 
 // Single shared instance per process
 const manager = new WhisperServerManager();
-module.exports = { WhisperServerManager, resolveWhisperThreads, whisperServerManager: manager };
+module.exports = {
+  WhisperServerManager,
+  resolveWhisperThreads,
+  whisperServerManager: manager,
+  // [2026-12-21] spawn-race lock helpers — exported for the race regression test
+  __spawnLockFile: _spawnLockFile,
+  __tryAcquireSpawnLock: _tryAcquireSpawnLock,
+  __releaseSpawnLock: _releaseSpawnLock,
+};

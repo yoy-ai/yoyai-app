@@ -49,105 +49,129 @@ const {
   _unzipBuffer,
   _PLACEHOLDER_ONLY,
 } = require("./relay-rich-card-extractors");
+const { videoProxyFor, PROXY_EXTS } = require("./relay-video-proxy");
+const { imageProxyFor, PROXY_EXTS: IMAGE_PROXY_EXTS } = require("./relay-image-proxy");
+
+// [2026-12-24] Non-web video containers (.mov/.avi/.mkv/...) get an ffmpeg MP4
+// proxy so the chatroom <video> can play them inline. The marker prefix lets the
+// renderer swap src; no proxy (no ffmpeg / failure) → undefined → old fallback.
+const VIDEO_PROXY_MARKER = "__VIDEO_PROXY__";
+async function _extractVideoProxyCard(ext, filePath) {
+  if (!PROXY_EXTS.has(ext)) return undefined;
+  const proxyPath = await videoProxyFor(filePath);
+  if (!proxyPath) return undefined;
+  return { text: `[Video: ${ext.slice(1)}] inline preview`, html: VIDEO_PROXY_MARKER + proxyPath, title: null };
+}
+
+// [2026-12-25] HEIC/HEIF photos (iPhone default) are undecodable by Chromium —
+// they showed no rich card at all. Same marker pattern as the video proxy: a
+// backend JPEG proxy path the renderer points the <img> at; no proxy → old path.
+const IMAGE_PROXY_MARKER = "__IMAGE_PROXY__";
+async function _extractImageProxyCard(ext, filePath) {
+  if (!IMAGE_PROXY_EXTS.has(ext)) return undefined;
+  const proxyPath = await imageProxyFor(filePath);
+  if (!proxyPath) return undefined;
+  return { text: `[Photo: ${ext.slice(1)}] inline preview`, html: IMAGE_PROXY_MARKER + proxyPath, title: null };
+}
 
 // C-batch pass 2 (same file — A58 source-pins forbid moving these bodies out
 // of relay-utils.js): the pinned zip/ODT branches get their own functions so
 // _extractRichCard itself drops under the 30-pt complexity threshold.
 function _extractArchiveCard(ext, buf, filePath) {
-    // -- ZIP/TAR/GZ: archive file listing --
-    if (ext === ".zip" || ext === ".tar" || ext === ".gz") {
+  // -- ZIP/TAR/GZ: archive file listing --
+  if (ext === ".zip" || ext === ".tar" || ext === ".gz") {
+    try {
+      let _arcPath = filePath && String(filePath).trim() ? String(filePath) : "";
+      let _tmpArc = null;
+      let listOut = "";
       try {
-        let _arcPath = filePath && String(filePath).trim() ? String(filePath) : "";
-        let _tmpArc = null;
-        let listOut = "";
-        try {
-          if (!_arcPath && buf && buf.length && buf.length <= 20 * 1024 * 1024) {
-            _tmpArc = require("path").join(
-              require("os").tmpdir(),
-              "yoy-arc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ext,
+        if (!_arcPath && buf && buf.length && buf.length <= 20 * 1024 * 1024) {
+          _tmpArc = require("path").join(
+            require("os").tmpdir(),
+            "yoy-arc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ext,
+          );
+          chatroomFs.writeFileSync(_tmpArc, buf);
+          _arcPath = _tmpArc;
+        }
+        if (!_arcPath) {
+          listOut = "Archive contents unavailable (no file path provided).";
+        } else if (ext === ".zip") {
+          try {
+            const _zf = _unzipBuffer(chatroomFs.readFileSync(_arcPath));
+            listOut = Object.keys(_zf)
+              .slice(0, 200)
+              .map((k, i) => String(i + 1).padStart(4) + "  " + k + "  (" + _zf[k].length + " bytes)")
+              .join("\n");
+          } catch (_zfErr) {
+            // best-effort: fflate parse failed — shell unzip fallback below is the designed recovery path (W1110-A58)
+            listOut = _listViaCmd("unzip", "-l", _arcPath);
+          }
+        } else {
+          listOut = _listViaCmd("tar", "tf", _arcPath);
+        }
+      } catch (e) {
+        // best-effort: both fflate and shell listing failed — degrade to a user-visible message on the rich card (W1110-A58)
+        logger.debug("[RichCard] archive listing failed:", e.message);
+        listOut = "Unable to list archive contents.";
+      } finally {
+        if (_tmpArc) {
+          try {
+            chatroomFs.unlinkSync(_tmpArc);
+          } catch (e) {
+            /* cleanup: best-effort temp-file unlink — already-gone is fine (W1110-A58) */ logger.debug(
+              "[RichCard] temp archive unlink skipped:",
+              e?.message || e,
             );
-            chatroomFs.writeFileSync(_tmpArc, buf);
-            _arcPath = _tmpArc;
-          }
-          if (!_arcPath) {
-            listOut = "Archive contents unavailable (no file path provided).";
-          } else if (ext === ".zip") {
-            try {
-              const _zf = _unzipBuffer(chatroomFs.readFileSync(_arcPath));
-              listOut = Object.keys(_zf)
-                .slice(0, 200)
-                .map((k, i) => String(i + 1).padStart(4) + "  " + k + "  (" + _zf[k].length + " bytes)")
-                .join("\n");
-            } catch (_zfErr) {
-              // best-effort: fflate parse failed — shell unzip fallback below is the designed recovery path (W1110-A58)
-              listOut = _listViaCmd("unzip", "-l", _arcPath);
-            }
-          } else {
-            listOut = _listViaCmd("tar", "tf", _arcPath);
-          }
-        } catch (e) {
-          // best-effort: both fflate and shell listing failed — degrade to a user-visible message on the rich card (W1110-A58)
-          logger.debug("[RichCard] archive listing failed:", e.message);
-          listOut = "Unable to list archive contents.";
-        } finally {
-          if (_tmpArc) {
-            try {
-              chatroomFs.unlinkSync(_tmpArc);
-            } catch (e) {
-              /* cleanup: best-effort temp-file unlink — already-gone is fine (W1110-A58) */ logger.debug(
-                "[RichCard] temp archive unlink skipped:",
-                e?.message || e,
-              );
-            }
           }
         }
-        const html =
-          '<div style="padding:14px;background:#1e1e2e;color:#cdd6f4;border-radius:8px;font-size:12px;max-height:360px;overflow-y:auto;font-family:monospace;"><div style="color:#fab387;font-size:11px;margin-bottom:8px;">ARCHIVE \u2022 ' +
-          ext.toUpperCase() +
-          '</div><pre style="margin:0;white-space:pre-wrap;">' +
-          _esc(listOut) +
-          "</pre></div>";
-        return { text: listOut.slice(0, 20000), html, title: null };
-      } catch (e) {
-        logger.debug("[RichCard] archive card build failed:", e.message);
-        return null;
       }
+      const html =
+        '<div style="padding:14px;background:#1e1e2e;color:#cdd6f4;border-radius:8px;font-size:12px;max-height:360px;overflow-y:auto;font-family:monospace;"><div style="color:#fab387;font-size:11px;margin-bottom:8px;">ARCHIVE \u2022 ' +
+        ext.toUpperCase() +
+        '</div><pre style="margin:0;white-space:pre-wrap;">' +
+        _esc(listOut) +
+        "</pre></div>";
+      return { text: listOut.slice(0, 20000), html, title: null };
+    } catch (e) {
+      logger.debug("[RichCard] archive card build failed:", e.message);
+      return null;
     }
+  }
   return undefined;
 }
 
 async function _extractOdfCard(ext, buf) {
-    if (ext === ".odt" || ext === ".ods" || ext === ".odp") {
-      try {
-        const _JSZip = require("jszip");
-        const zip = await _JSZip.loadAsync(buf);
-        const contentXml = await zip.file("content.xml").async("string");
-        if (contentXml) {
-          const texts = [];
-          const textMatches = contentXml.match(/<text:p[^>]*>(.*?)<\/text:p>/gs) || [];
-          for (const tm of textMatches.slice(0, 80)) {
-            const clean = tm.replace(/<[^>]+>/g, "").trim();
-            if (clean) texts.push(clean);
-          }
-          const cellMatches = contentXml.match(/<table:table-cell[^>]*>.*?<\/table:table-cell>/gs) || [];
-          for (const cm of cellMatches.slice(0, 100)) {
-            const clean = cm.replace(/<[^>]+>/g, "").trim();
-            if (clean) texts.push(clean);
-          }
-          if (texts.length > 0) {
-            const label = { ".odt": "Document", ".ods": "Spreadsheet", ".odp": "Presentation" }[ext];
-            const html = texts
-              .slice(0, 60)
-              .map((t) => "<div style='margin:2px 0;'>" + t.substring(0, 200) + "</div>")
-              .join("");
-            return { text: "[" + label + " preview]", html: html, title: null };
-          }
+  if (ext === ".odt" || ext === ".ods" || ext === ".odp") {
+    try {
+      const _JSZip = require("jszip");
+      const zip = await _JSZip.loadAsync(buf);
+      const contentXml = await zip.file("content.xml").async("string");
+      if (contentXml) {
+        const texts = [];
+        const textMatches = contentXml.match(/<text:p[^>]*>(.*?)<\/text:p>/gs) || [];
+        for (const tm of textMatches.slice(0, 80)) {
+          const clean = tm.replace(/<[^>]+>/g, "").trim();
+          if (clean) texts.push(clean);
         }
-      } catch (e) {
-        // expected: ODF extraction unavailable/failed — falling through to the generic binary handler below is the designed path (W1110-A58)
-        logger.debug("[RichCard] ODF extraction skipped:", e.message);
+        const cellMatches = contentXml.match(/<table:table-cell[^>]*>.*?<\/table:table-cell>/gs) || [];
+        for (const cm of cellMatches.slice(0, 100)) {
+          const clean = cm.replace(/<[^>]+>/g, "").trim();
+          if (clean) texts.push(clean);
+        }
+        if (texts.length > 0) {
+          const label = { ".odt": "Document", ".ods": "Spreadsheet", ".odp": "Presentation" }[ext];
+          const html = texts
+            .slice(0, 60)
+            .map((t) => "<div style='margin:2px 0;'>" + t.substring(0, 200) + "</div>")
+            .join("");
+          return { text: "[" + label + " preview]", html: html, title: null };
+        }
       }
+    } catch (e) {
+      // expected: ODF extraction unavailable/failed — falling through to the generic binary handler below is the designed path (W1110-A58)
+      logger.debug("[RichCard] ODF extraction skipped:", e.message);
     }
+  }
   return undefined;
 }
 
@@ -167,9 +191,14 @@ async function _extractRichCard(ext, buf, filePath = "") {
     const odfCard = await _extractOdfCard(ext, buf);
     if (odfCard !== undefined) return odfCard;
 
+    const videoProxyCard = await _extractVideoProxyCard(ext, filePath);
+    if (videoProxyCard !== undefined) return videoProxyCard;
+
+    const imageProxyCard = await _extractImageProxyCard(ext, filePath);
+    if (imageProxyCard !== undefined) return imageProxyCard;
+
     const mediaCard = _extractMediaCard(ext, buf);
     if (mediaCard !== undefined) return mediaCard;
-
   } catch (e) {
     logger.debug("[RichCard] Extraction error:", e.message);
   }
@@ -185,4 +214,3 @@ module.exports = {
   _xlsxZipToCard,
   _csvToCard,
 };
-

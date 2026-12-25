@@ -657,8 +657,18 @@ async function advTestAllKeys() {
       for (const k of apiKeys) {
         if (!k?.key) continue;
         try {
-          const r = await window.YOY.testAPI(k.key, k.model || "gpt-4o-mini");
-          results[k.provider || "key"] = r?.success === true;
+          // Provider-aware probe. Was `k.model || "gpt-4o-mini"` for EVERY provider,
+          // so a valid z.ai/Google/DeepSeek key with no model field was probed with
+          // an OpenAI model id → 404 → false "key broken".
+          let ok = false;
+          if (k.model) {
+            const r = await window.YOY.testAPI(k.key, k.model);
+            ok = r?.success === true;
+          } else if (window.YOY?.validateApiKey) {
+            const v = await window.YOY.validateApiKey({ key: k.key, provider: k.provider });
+            ok = v?.valid === true;
+          }
+          results[k.provider || "key"] = ok;
         } catch (e) {
           const _w = _advTrailOnce("key_test", e);
           if (_w) console.warn(_w);
@@ -843,3 +853,24 @@ window.clearProgressHeartbeat = clearProgressHeartbeat;
 window.loadAdvancedSettings = loadAdvancedSettings;
 window.startProgressHeartbeat = startProgressHeartbeat;
 window.updateContextFill = updateContextFill;
+
+// ── Advanced tab inline depth controls (Boss 2026-12-21) ────────────────────
+// Thin wrappers over the hardware-mlx setters (single source of truth with the
+// hamburger quick-toggles: same localStorage + config). Resolved at click time
+// so the markup's inline on*="adv…()" still resolves when hardware-mlx.js is
+// not loaded alongside this module (the SET-09 jsdom harness loads only this).
+function advSetContextProfile(profile) {
+  if (typeof window._setContextProfile === "function") window._setContextProfile(profile);
+  if (typeof window._syncAdvSettingsUI === "function") window._syncAdvSettingsUI();
+}
+function advSetThinkDepth(depth) {
+  if (typeof window._setThinkDepth === "function") window._setThinkDepth(parseInt(depth, 10) || 0);
+  if (typeof window._syncAdvSettingsUI === "function") window._syncAdvSettingsUI();
+}
+function advSetResearchMode(mode) {
+  if (typeof window._setResearchMode === "function") window._setResearchMode(mode);
+  if (typeof window._syncAdvSettingsUI === "function") window._syncAdvSettingsUI();
+}
+window.advSetContextProfile = advSetContextProfile;
+window.advSetThinkDepth = advSetThinkDepth;
+window.advSetResearchMode = advSetResearchMode;

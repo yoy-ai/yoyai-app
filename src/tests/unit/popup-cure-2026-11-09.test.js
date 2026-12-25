@@ -20,7 +20,9 @@ describe("POPUP-CURE 2026-11-09 (Settings eruptions + Finder re-launch)", () => 
   it("focus-guard refocus probes running-state before `open -a`", () => {
     const src = read("src/tools/focus-guard.js");
     assert.ok(src.includes("POPUP-CURE Fay"), "focus-guard must carry the POPUP-CURE marker");
-    const probeAt = src.indexOf("to version");
+    // [2026-12-24 re-anchor] probe is now `application "X" is running` — `tell application X to version`
+    // answered WITHOUT launching (verified 2026-12-24) so it never detected a closed app.
+    const probeAt = src.indexOf("is running");
     const openAt = src.indexOf('["-a", name]');
     assert.ok(probeAt > 0 && openAt > probeAt, "refocus must version-ping the app BEFORE opening it");
     assert.ok(/not running/i.test(src), "refocus must skip apps that are not running");
@@ -29,7 +31,8 @@ describe("POPUP-CURE 2026-11-09 (Settings eruptions + Finder re-launch)", () => 
   it("focus-anchor refocus probes running-state before `open -a`", () => {
     const src = read("src/tools/focus-anchor.js");
     assert.ok(src.includes("POPUP-CURE Fay"), "focus-anchor must carry the POPUP-CURE marker");
-    const probeAt = src.indexOf("to version");
+    // [2026-12-24 re-anchor] probe is `application "X" is running` (version ping never detected a closed app)
+    const probeAt = src.indexOf("is running");
     const openAt = src.indexOf('["-a", name]');
     assert.ok(probeAt > 0 && openAt > probeAt, "refocus must version-ping the app BEFORE opening it");
   });

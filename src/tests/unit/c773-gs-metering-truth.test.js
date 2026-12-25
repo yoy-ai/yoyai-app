@@ -54,7 +54,12 @@ function mkMessages(n) {
   for (let i = 0; i < n; i++) {
     out.push({
       role: i % 2 === 0 ? "user" : "assistant",
-      content: `[msg ${i}] ` + `fact-${i} budget 500000 decision-${i} `.repeat(20),
+      // [CTX-V3 W1-2] Zones are now sized from the REAL mean token cost of
+      // this pass (was a global 310 tok/msg constant). 120 tiny ~140-token
+      // messages fit wholly inside a 200K balanced budget and legitimately
+      // compress nothing, so the fixture must be big enough to cross the
+      // FULL_LIMIT: ~370 tok/msg keeps the metering contract under test.
+      content: `[msg ${i}] ` + `fact-${i} budget 500000 decision-${i} `.repeat(60),
     });
   }
   return out;

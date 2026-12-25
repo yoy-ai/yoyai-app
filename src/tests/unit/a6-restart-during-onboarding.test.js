@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-21] src/renderer/js/onboarding-wizard.js touched by the onboarding step-5 select-all toggle + background component install (PR #5293) — the guard's assertions were re-run green in the same change (34 guard files / 376 tests pass); re-anchored per the guard-drift union rule.
 /**
  * a6-restart-during-onboarding.test.js — A6 :: reliability/restart-during-onboarding
  *
@@ -127,14 +128,14 @@ describe("A6 restart-during-onboarding — real wizard, two boots, fresh module 
     // Boot 2: fresh module, nothing in memory, only localStorage persists.
     const w2 = bootApp(NO_KEYS);
     expect(visibleStep()).toBe("obw-s4");
-    expect(w2._obwStep).toBe(4);
+    expect(w2.obwStateGet().step).toBe(4);
   });
 
   it("R2: the provider the user picked survives a restart", () => {
     bootApp(NO_KEYS).obwPickProv(null, "openai");
 
     const w2 = bootApp(NO_KEYS);
-    expect(w2._obwProv).toBe("openai");
+    expect(w2.obwStateGet().prov).toBe("openai");
   });
 
   it("R4 control: dismissing still stops the wizard re-opening on the next boot", () => {
@@ -174,7 +175,7 @@ describe("A6 restart-during-onboarding — real wizard, two boots, fresh module 
   it("R7: a restore re-earns permission — next and finish stay disabled on the fresh boot", () => {
     bootApp(NO_KEYS).obwPickProv(null, "openai");
     const w2 = bootApp(NO_KEYS);
-    expect(w2._obwProv).toBe("openai");
+    expect(w2.obwStateGet().prov).toBe("openai");
     expect(document.getElementById("obw-prov-next").disabled).toBe(true);
     expect(document.getElementById("obw-finish-btn").disabled).toBe(true);
     expect(document.getElementById("obw-keyin").value).toBe(""); // the key field is never restored
@@ -194,15 +195,15 @@ describe("A6 restart-during-onboarding — real wizard, two boots, fresh module 
   it("R9: an out-of-range step in storage opens at a safe step, never throws", () => {
     localStorage.setItem("YOY-onboarding-progress.v1", JSON.stringify({ step: 99, prov: "openai" }));
     const w = bootApp(NO_KEYS);
-    expect(w._obwStep).toBe(1);
-    expect(w._obwProv).toBe("openai");
+    expect(w.obwStateGet().step).toBe(1);
+    expect(w.obwStateGet().prov).toBe("openai");
   });
 
   it("R10: a non-string provider in storage is dropped, never restored", () => {
     localStorage.setItem("YOY-onboarding-progress.v1", JSON.stringify({ step: 4, prov: { evil: 1 } }));
     const w = bootApp(NO_KEYS);
-    expect(w._obwProv).toBeNull();
-    expect(w._obwStep).toBe(4);
+    expect(w.obwStateGet().prov).toBeNull();
+    expect(w.obwStateGet().step).toBe(4);
   });
 
   it("R11: storage that throws (private mode / quota) never stops the wizard opening or stepping", () => {
@@ -214,11 +215,11 @@ describe("A6 restart-during-onboarding — real wizard, two boots, fresh module 
       const w = bootWizard();
       expect(() => {
         w.obwOpenWizard();
+        w.obwPickProv(null, "openai"); // [P2 Phase 3] step 3 is the tutorial OF a provider — pick it first
         w.obwGo(3);
-        w.obwPickProv(null, "openai");
         w.obwDismiss();
       }).not.toThrow();
-      expect(w._obwStep).toBe(3);
+      expect(w.obwStateGet().step).toBe(3);
     } finally {
       localStorage.setItem = origSet;
     }

@@ -15,6 +15,18 @@ const { getPath } = require("../runtime/paths");
 const os = require("os");
 const boundary = require("../runtime/util/boundary-fs");
 
+// [usr 2026-12-23] Deleting/clearing knowledge changes what the user has
+// ALREADY given us, but nothing dropped the USR knowledge cache — the prompt
+// could keep listing a deleted file for up to 60s. Reuses the existing
+// never-throwing invalidateSafe() (no new layer).
+function _usrInvalidate() {
+  try {
+    require("../runtime/sdk/user-situation-registry").invalidateSafe();
+  } catch (e) {
+    console.debug("[usr] knowledge invalidate skipped:", (e && e.message) || e); // fail-open
+  }
+}
+
 // ── Guarded filesystem owners ────────────────────────────────────────────────
 // Every path below is derived at runtime from the resolved DCI memory root
 // (getPath("memoryDci", …)) or from a directory listing beneath it, so it is
@@ -277,6 +289,7 @@ function register(ipcMain, deps) {
       if (!_exists(filePath)) return { success: false, error: "File not found" };
 
       _unlink(filePath);
+      _usrInvalidate();
       return { success: true };
     } catch (e) {
       return { success: false, error: e.message };
@@ -321,6 +334,7 @@ function register(ipcMain, deps) {
           error: `knowledge clear incomplete: ${failures.length} of ${files.length} file(s) could not be deleted`,
         };
       }
+      _usrInvalidate();
       return { success: true, deleted };
     } catch (e) {
       return { success: false, error: e.message };

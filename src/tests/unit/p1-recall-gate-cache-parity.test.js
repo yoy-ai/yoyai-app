@@ -157,9 +157,15 @@ describe("[P1-B] shared dynamic section builders", () => {
     expect(out.length).toBe(2);
     expect(out[0]).toContain("today-log-content");
     expect(out[1]).toContain("yesterday-log-content");
-    // cap respected
+    // cap respected — [2026-12-21] _dailySections now keeps the TAIL (most recent)
+    // instead of the head, and prefixes a fixed trim notice. The assertion anchors
+    // on the BODY so it pins both facts: tail kept + cap applied to content only.
     const capped = ctx._dailySections(dir, { daily: 5 });
-    expect(capped[0].length).toBeLessThanOrEqual(40); // heading + 5 chars
+    const body = capped[0].slice(capped[0].indexOf("\n") + 1);
+    const NOTICE = "…(earlier today trimmed)\n";
+    expect(body.endsWith("ntent")).toBe(true); // TAIL kept, not the head
+    expect(body.startsWith(NOTICE)).toBe(true); // trim notice present
+    expect(body.slice(NOTICE.length).length).toBeLessThanOrEqual(5); // cap respected
   });
 });
 

@@ -81,6 +81,31 @@ describe("W1110 connect-tab silent-catch sentinels", () => {
       olds0[0] === `      ${A135_OLD}` &&
       news0[0] === `      ${A135_NEW}`;
     if (isA135) return; // the one sanctioned code change — proof lives in the a135 suite
+    // [2026-12-23 Hugo] SANCTIONED AMENDMENT (single, attributed): videogen picker↔registry
+    // agreement — the videogen list offered registry-dead models (openai sora-1 era removed,
+    // sora-2/sora-2-pro hidden per D41-F001; runway gen-4/gen-3-alpha; google veo-2).
+    // Replaced with registry-selectable truth: openai [] (no selectable OpenAI video models),
+    // runway gen4_5 + gen4_turbo, google veo-3.1-generate-preview. Pinned byte-exactly below;
+    // once merged into origin/main the diff returns to 0 hunks and this carve-out goes inert.
+    // Everything else stays strict.
+    const VID_OLD = [
+      '      openai: ["sora-1"],',
+      '      runway: ["gen-4", "gen-3-alpha"],',
+      '      google: ["veo-2"],',
+    ];
+    const VID_NEW = [
+      "      // Registry truth (2026-12-15): no selectable OpenAI video models (sora-2/pro hidden).",
+      "      openai: [],",
+      '      runway: ["gen4_5", "gen4_turbo"],',
+      '      google: ["veo-3.1-generate-preview"],',
+    ];
+    const isVidModel =
+      hunks.length === 3 &&
+      olds0.length === 3 &&
+      news0.length === 4 &&
+      VID_OLD.every((l, i) => olds0[i] === l) &&
+      VID_NEW.every((l, i) => news0[i] === l);
+    if (isVidModel) return; // sanctioned videogen registry-truth change — proof in the capability pin
     expect(hunks.length).toBe(5); // exactly our 5 sites — pre-merge shape
     const strip = (l) =>
       l

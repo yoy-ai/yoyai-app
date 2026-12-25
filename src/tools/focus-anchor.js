@@ -274,17 +274,39 @@ async function check(session, opts) {
 // Fix: probe first (AppleScript version ping — authoritative, catches zombies);
 // only activate an app that is ALREADY running. Not running → report false with
 // reason instead of resurrecting it.
+// [2026-12-24 STRAY-APP-CURE] macOS system UI is never the target of an automation refocus —
+// same list as focus-guard.js (this copy lacked it: anchor could `open -a` System Settings/Finder).
+const NEVER_REFOCUS = new Set([
+  "Finder",
+  "System Settings",
+  "System Preferences",
+  "Spotlight",
+  "Dock",
+  "Launchpad",
+  "Control Center",
+  "Notification Center",
+]);
+
 function _openApp(appName) {
   return new Promise(function (resolve) {
     try {
       const cp = require("child_process");
       const name = String(appName);
+      if (NEVER_REFOCUS.has(name)) {
+        console.debug("[FocusRefocus] skip open -a (system UI, never refocused): " + name);
+        resolve(false);
+        return;
+      }
+      // [2026-12-24 STRAY-APP-CURE] `tell application "X" to version` returns a version
+      // WITHOUT launching X and exits 0 (verified: Calculator/Stickies stayed closed) — so the
+      // probe never detected a non-running app and `open -a` launched it (blank Safari windows).
+      // `application X is running` returns true/false and never launches.
       cp.execFile(
         "osascript",
-        ["-e", 'tell application "' + name + '" to version'],
+        ["-e", 'application "' + name + '" is running'],
         { timeout: 3000 },
-        function (probeErr) {
-          if (probeErr && /-600|isn.t running|Can.t get application/i.test(String(probeErr.message || ""))) {
+        function (probeErr, probeOut) {
+          if (probeErr || String(probeOut || "").trim() !== "true") {
             console.debug("[FocusRefocus] skip open -a (not running): " + name);
             resolve(false);
             return;

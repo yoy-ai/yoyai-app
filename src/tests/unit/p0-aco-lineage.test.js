@@ -1,3 +1,6 @@
+// [guard-drift re-anchor 2026-12-21] src/runtime/sdk/aco.js touched by CTX-V3 W3-1 (two-tier safety net: S1 90% Zone-3 trim then S2) — this guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/runtime/sdk/aco.js touched by CTX-V3 W2-2 (Zone-1 floor + continuous Zone-3-only trim) — this guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [re-anchor 2026-12-21] CTX-V3 W2-1: graduated-summarizer.js touched (zone ledger build + assert per compression pass) — pin re-verified, assertions unchanged.
 const fs = require("fs");
 const path = require("path");
 // [AME C840 re-anchor] aco.js changed in PR #1580; source-contract pin re-verified.
@@ -6,16 +9,18 @@ const { acoProcess, calculateBudget } = require("../../runtime/sdk/aco.js");
 const { GraduatedSummarizer, TIERS } = require("../../runtime/sdk/graduated-summarizer.js");
 
 describe("P0 ACO profile/action alignment", () => {
-  // [2026-12-04 SUPERSEDES 85% pin] Boss: a 1M window is not optimally used at 85% —
-  // practical optimum ~400K. New design: light 45% / balanced 55% / heavy 65% with
-  // absolute ceilings 240K/400K/520K. A huge window can no longer hand the model an
-  // unusable 826K of history. Same supersede as ctx-align-graduated-aco-budget.test.js.
-  test("Heavy action threshold is 65% on a 1M window (ceiling-capped, supersedes 85%)", () => {
-    const r = acoProcess({ contextUtilization: 0.8, contextProfile: "heavy", contextWindow: 1000000 });
-    expect(r.effectiveUtilization).toBe(0.65);
+  // [2026-12-21 CTX-V3 SUPERSEDES the 45/55/65 pin] Boss: the per-profile absolute
+  // ceilings (240K/400K/520K) silently capped a 1M window to 21.6/37.6/49.6% and
+  // the compression trigger could never fire (budget << trigger). New scheme:
+  // light 50% / balanced 65% / heavy 80% of the window; ONE 800K ceiling for 2M+.
+  // Same supersede as ctx-align-graduated-aco-budget.test.js.
+  test("Heavy action threshold is 80% on a 1M window (CTX-V3, supersedes 65%)", () => {
+    const r = acoProcess({ contextUtilization: 0.85, contextProfile: "heavy", contextWindow: 1000000 });
+    expect(r.effectiveUtilization).toBe(0.8);
     expect(r.didCompress).toBe(true);
     expect(r.action).toBe("compress");
-    expect(calculateBudget(1000000, "heavy")).toBe(496500); // 520K ceiling − 23.5K overhead
+    // [re-anchor 2026-12-21] CTX-V3 W1-3: % of the USABLE window (776500 → 781200).
+    expect(calculateBudget(1000000, "heavy")).toBe(781200); // 976.5K usable × 0.80
   });
 
   test("Balanced and Light retain their selected profile targets", () => {

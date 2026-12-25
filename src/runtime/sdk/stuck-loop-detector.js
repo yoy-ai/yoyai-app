@@ -20,6 +20,15 @@
  * (falsy), which is exactly the pre-extraction fall-through behaviour.
  */
 
+// [single-owner] One place that knows how a tool call's args are read
+// (SDK v6: tc.input; v5: tc.args) and how a call becomes its fingerprint string.
+function toolCallArgs(tc) {
+  return tc.input ?? tc.args;
+}
+function toolCallFingerprint(tc) {
+  return `${tc.toolName}::${JSON.stringify(toolCallArgs(tc))}`;
+}
+
 function detectStuckLoop({ steps, logger }) {
   // ── Stuck-loop detection ─────────────────────────────────────────────
   // If the last 3 steps all called the same tool with identical args,
@@ -33,7 +42,7 @@ function detectStuckLoop({ steps, logger }) {
       const calls = s.toolCalls || [];
       if (calls.length === 0) return null;
       // SDK v6: tool call args are in tc.input (not tc.args — that is v5 API)
-      return calls.map((tc) => `${tc.toolName}::${JSON.stringify(tc.input ?? tc.args)}`).join("|");
+      return calls.map(toolCallFingerprint).join("|");
     });
     logger.debug(
       `[SDK:Agent] 🔍 Stuck-loop check: [${lastThree.map((f) => (f ? f.slice(0, 80) : "null")).join(" | ")}]`,
@@ -45,4 +54,4 @@ function detectStuckLoop({ steps, logger }) {
   }
 }
 
-module.exports = { detectStuckLoop };
+module.exports = { detectStuckLoop, toolCallArgs, toolCallFingerprint };

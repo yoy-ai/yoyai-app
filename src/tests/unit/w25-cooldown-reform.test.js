@@ -22,7 +22,11 @@ describe("W25 cooldown reform", () => {
 
   it("W25c: window-spam guards intact — single-flight launch still enforced", () => {
     expect(launchSrc).toContain("if (_launchPromise) return _launchPromise; // dedupe concurrent callers");
-    expect(launchSrc).toContain("_launchFailedAt && Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS");
+    // [re-anchor 2026-12-22, Charles] #5385 re-formatted this condition across lines (biome:
+    // `_launchFailedAt &&\n    Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS`). The guard is
+    // byte-identical in meaning — compare whitespace-collapsed so a formatter can never redden this pin.
+    const _ws = (s) => s.replace(/\s+/g, " ");
+    expect(_ws(launchSrc)).toContain("_launchFailedAt && Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS");
   });
 
   it("W25d: W25 marker stamped for traceability", () => {

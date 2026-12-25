@@ -24,7 +24,7 @@ import { describe, expect, it } from "vitest";
 
 const SDK = path.join(__dirname, "..", "..", "runtime", "sdk");
 const SRC = readFileSync(path.join(SDK, "run-inner-stream-success.js"), "utf8");
-const { INCOMPLETE } = require(path.join(SDK, "user-facing-failure.js"));
+const { INCOMPLETE, STALLED } = require(path.join(SDK, "user-facing-failure.js"));
 
 describe("empty-response fallback — live paint contract (run-inner-stream-success.js)", () => {
   it("measures 'tools but no text' BEFORE the guard swaps fullText", () => {
@@ -54,7 +54,7 @@ describe("empty-response fallback — live paint contract (run-inner-stream-succ
     expect(SRC.indexOf("onStream(null); // null = done signal")).toBeLessThan(SRC.indexOf("onStream(fullText)"));
   });
 
-  it("the guard itself still returns the honest INCOMPLETE text for tools-with-no-text", () => {
+  it("the guard itself still returns the honest STALLED text for tools-with-no-text", () => {
     const { buildEmptyResponseFallback } = require(path.join(SDK, "empty-response-guard.js"));
     expect(
       buildEmptyResponseFallback({
@@ -63,7 +63,7 @@ describe("empty-response fallback — live paint contract (run-inner-stream-succ
         _consecutiveErrorSteps: 0,
         ERROR_LOOP_THRESHOLD: 3,
       }),
-    ).toBe(INCOMPLETE);
+    ).toBe(STALLED);
     expect(
       buildEmptyResponseFallback({
         fullText: "real answer",

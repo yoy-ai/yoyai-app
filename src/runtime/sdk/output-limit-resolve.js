@@ -20,6 +20,7 @@ function resolveOutputLimit({
   contextWindow,
   effectiveSystemPrompt,
   allMessages,
+  tools,
   logger,
 }) {
   // ── Output limit: registry-driven, passed as `maxOutputTokens` ─────
@@ -49,6 +50,7 @@ function resolveOutputLimit({
       contextWindow,
       effectiveSystemPrompt,
       allMessages,
+      tools,
       logger,
     });
 

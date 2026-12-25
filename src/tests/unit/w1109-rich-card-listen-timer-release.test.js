@@ -33,12 +33,14 @@ const src = readFileSync(PART, "utf8");
 
 // ── Extract the real production source slices ──────────────────────────────
 const helperStart = src.indexOf("const _w1109ListenTimers = new Set();");
-const helperEnd = src.indexOf("      function addRichCard(data) {");
+// [re-anchor 2026-12-24] the card-tap branch moved addRichCard to top level
+// (0-space indent) — the old 6-space pin no longer exists in production source.
+const helperEnd = src.indexOf("function addRichCard(data) {");
 expect(helperStart, "W1109 registry present in production source").toBeGreaterThan(-1);
 expect(helperEnd).toBeGreaterThan(helperStart);
 const helperSrc = src.slice(helperStart, helperEnd);
 
-const blockStart = src.indexOf('if (_listenBtn) {');
+const blockStart = src.indexOf("if (_listenBtn) {");
 const blockEnd = src.indexOf("// R2: auto-convert");
 expect(blockStart, "Listen block present").toBeGreaterThan(-1);
 expect(blockEnd).toBeGreaterThan(blockStart);
@@ -61,12 +63,20 @@ function loadHarness(opts = {}) {
     innerHTML: "LISTEN",
     classList: {
       _s: new Set(),
-      add(c) { this._s.add(c); },
-      remove(c) { this._s.delete(c); },
-      contains(c) { return this._s.has(c); },
+      add(c) {
+        this._s.add(c);
+      },
+      remove(c) {
+        this._s.delete(c);
+      },
+      contains(c) {
+        return this._s.has(c);
+      },
     },
     handlers: {},
-    addEventListener(ev, fn) { this.handlers[ev] = fn; },
+    addEventListener(ev, fn) {
+      this.handlers[ev] = fn;
+    },
   };
   const sandbox = {
     window: sharedWindow,
@@ -75,15 +85,24 @@ function loadHarness(opts = {}) {
     setTimeout(fn, ms) {
       const id = ++seq;
       if (opts.unrefHandles) {
-        const handle = { id, unref() { unrefs.push(id); } };
+        const handle = {
+          id,
+          unref() {
+            unrefs.push(id);
+          },
+        };
         timers.push({ handle, fn, ms });
         return handle;
       }
       timers.push({ handle: id, fn, ms });
       return id;
     },
-    clearTimeout(h) { clears.push(h && typeof h === "object" ? h.id : h); },
-    SpeechSynthesisUtterance: function (t) { this.text = t; },
+    clearTimeout(h) {
+      clears.push(h && typeof h === "object" ? h.id : h);
+    },
+    SpeechSynthesisUtterance: function (t) {
+      this.text = t;
+    },
   };
   sandbox.__btn = button;
   const context = vm.createContext(sandbox);
@@ -137,7 +156,9 @@ describe("W1109 rich-card Listen reset timer — source pins (production file)",
 
 describe("W1109 rich-card Listen reset timer — behaviour (real block, fake timers)", () => {
   let h;
-  beforeEach(() => { h = loadHarness(); });
+  beforeEach(() => {
+    h = loadHarness();
+  });
 
   it("arming binds exactly one 90s timer and shows Stop", async () => {
     await click(h);
