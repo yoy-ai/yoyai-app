@@ -17,6 +17,16 @@ conversation, and **you** choose the AI brain inside.
 
 ---
 
+## What's new in 1.7.4
+
+- **Computer access is now opt-in** — one switch in Settings, your call
+- **Model registry rebuilt from official provider docs** — 343 models across 38 providers, dead models removed, DeepSeek V4.1 Flash (1214) as the default
+- **All 23 UI languages finished** — no English leftovers anywhere
+- **Model name now shows in the chat footer**
+- **Licence clarified** — source-available under PolyForm Shield 1.0.0, free for personal and internal business use
+
+---
+
 ## Why YOY is different
 
 ### 🖱️ It works your real computer, not a sandbox
@@ -45,7 +55,7 @@ living memory that keeps learning about you.
 - **Export and import anytime.** Your memories live locally on your machine. Bring
   memories in from ChatGPT, Claude or Gemini and use them immediately.
 
-### 🔑 Bring Your Own Key — 300+ models, 35 providers
+### 🔑 Bring Your Own Key — 343 models, 38 providers
 
 Use your preferred provider and your own AI model, any time — paying them directly at
 **wholesale API rates**, not the retail markup a usual chat app charges. Save multiple
