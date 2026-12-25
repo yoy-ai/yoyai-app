@@ -15,6 +15,9 @@
 //     AFTER sanitization (mcp-manager layers config.env last, so a server
 //     that genuinely needs a token declares it in its own config env block).
 
+/* eslint-disable security/detect-unsafe-regex -- measured linear: every entry below is a flat literal
+   alternation anchored at ^ or _ or $, single-level quantifiers only. 80,000-char key names worst case
+   0.4 ms (round-2 doubling probe, 2026-12-09); no nested quantifiers, so there is nothing to backtrack into. */
 const SECRET_NAME_PATTERNS = [
   /(^|_)(API_?)?KEY$/i, // YOY_OPENAI_API_KEY, OPENAI_API_KEY, KEY
   /(^|_)TOKEN/i, // *_TOKEN, TOKEN (prefix match: BEARER_TOKEN, ...)
@@ -28,6 +31,7 @@ const SECRET_NAME_PATTERNS = [
   /(^|_)(AUTH|AUTHTOKEN|AUTHORIZATION)$/i, // *_AUTH
   /COOKIE/i, // SESSION_COOKIE, ...
 ];
+// eslint-enable security/detect-unsafe-regex
 
 const KEEP_ALWAYS = new Set([
   "PATH",

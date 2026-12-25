@@ -3,7 +3,7 @@
 // All constants are global scope (declared with const at top level of script)
 
 // Source: Chatterbox TTS official language support list (23 core languages)
-// Kokoro-supported languages (9 core) + Chinese dialects routed through Mandarin
+// Kokoro-supported languages (10 core) + Chinese dialects routed through Mandarin
 // Used by personality tab voice picker + TTS route selection
 // Languages NOT in KOKORO_VOICES → Edge neural tier handles them (tts-edge-voices.js).
 // Voice IDs stored as "kokoro::{voiceId}". zh/ja use misaki G2P (not eSpeak).

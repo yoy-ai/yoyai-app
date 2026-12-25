@@ -1,5 +1,5 @@
 const chatroomFs = require("./chatroom-fs");
-const logger = require('../runtime/logger.js');
+const logger = require("../runtime/logger.js");
 /**
  * NerveBus — YOY's Central Nervous System
  *
@@ -26,7 +26,10 @@ const { writeFileAtomicSync } = require("../runtime/util/atomic-write");
 function _sanitizeForRelease(text) {
   if (!text || typeof text !== "string") return text;
   // Remove absolute file paths (keep filenames only)
-  return text.replace(/\/Users\/[^ \]]+/g, "~").replace(/\/home\/[^ \]]+/g, "~").replace(/[A-Z]:\\[^ \]]+/g, "~");
+  return text
+    .replace(/\/Users\/[^ \]]+/g, "~")
+    .replace(/\/home\/[^ \]]+/g, "~")
+    .replace(/[A-Z]:\\[^ \]]+/g, "~");
 }
 
 const STATUS = {
@@ -121,7 +124,10 @@ class NerveBus extends EventEmitter {
     // If recovering from degraded/failed, log it
     if (prevStatus === STATUS.DEGRADED || prevStatus === STATUS.FAILED) {
       this._logEvent(name, "recovered", `Recovered from ${prevStatus}`);
-      this.emit("recovered", { name, from: prevStatus, to: STATUS.HEALTHY });
+      // [FIX 2026-12-21] heartbeat-path recovery has no ladder attempt; emit
+      // attempt:0 so listeners stop logging 'recovered on attempt undefined'
+      // (8106/day in keep-alive.out).
+      this.emit("recovered", { name, from: prevStatus, to: STATUS.HEALTHY, attempt: sub.recoveryAttempts ?? 0 });
     }
   }
 
@@ -323,14 +329,8 @@ class NerveBus extends EventEmitter {
           //     lifetime counter can never pre-poison the new process
           //   - recoveryAttempts: cap at max so we don't start exhausted
           sub.errorCount = 0;
-          sub.consecutiveFailures = Math.min(
-            saved.consecutiveFailures || 0,
-            THRESHOLDS.consecutiveFailuresForRecovery
-          );
-          sub.recoveryAttempts = Math.min(
-            saved.recoveryAttempts || 0,
-            THRESHOLDS.maxRecoveryAttempts
-          );
+          sub.consecutiveFailures = Math.min(saved.consecutiveFailures || 0, THRESHOLDS.consecutiveFailuresForRecovery);
+          sub.recoveryAttempts = Math.min(saved.recoveryAttempts || 0, THRESHOLDS.maxRecoveryAttempts);
           sub.lastRecoveryAt = saved.lastRecoveryAt || null;
         }
       }
@@ -344,7 +344,7 @@ class NerveBus extends EventEmitter {
       // Poison-counter guard above makes fresh-start equivalent to a healthy reset.
       logger.warn(
         "[NerveBus] Health state unreadable — starting fresh (non-fatal):",
-        err && err.message ? err.message : String(err)
+        err && err.message ? err.message : String(err),
       );
     }
   }

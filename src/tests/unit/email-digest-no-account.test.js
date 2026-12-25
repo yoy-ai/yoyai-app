@@ -158,7 +158,7 @@ describe("Email digest — no connected account (row 195)", () => {
     expect(before.skipped).toBe(true);
     expect(s.pushed).toBeNull(); // first fire: nothing reached chat
 
-    accounts = [{ id: "boss@liteco.com.au", email: "boss@liteco.com.au", enabled: true }];
+    accounts = [{ id: "user@example.com", email: "user@example.com", enabled: true }];
     const after = await s.fire();
 
     expect(after.success).toBe(true);
@@ -216,7 +216,7 @@ describe("Email digest — no connected account (row 195)", () => {
   test("CONTROL — account connected + empty archive: still pushes the (true) empty briefing", async () => {
     ctx = mkEngine(DigestEngine, {
       emailIntelligence: emptyIntel,
-      listAccounts: () => [{ id: "a1", email: "boss@liteco.com.au", enabled: true }],
+      listAccounts: () => [{ id: "a1", email: "user@example.com", enabled: true }],
     });
     const s = capture(ctx.engine);
 
@@ -232,7 +232,7 @@ describe("Email digest — no connected account (row 195)", () => {
   test("CONTROL — account connected + mail present: unchanged briefing", async () => {
     ctx = mkEngine(DigestEngine, {
       emailIntelligence: oneMailIntel,
-      listAccounts: () => [{ id: "a1", email: "boss@liteco.com.au", enabled: true }],
+      listAccounts: () => [{ id: "a1", email: "user@example.com", enabled: true }],
     });
     const s = capture(ctx.engine);
 

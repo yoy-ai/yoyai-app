@@ -1,3 +1,6 @@
+// [re-anchor 2026-12-21] CTX-V3 W2-1: graduated-summarizer.js touched (zone ledger build + assert per compression pass) — pin re-verified, assertions unchanged.
+// [launch-2 re-anchor 2026-12-20] agent-run-inner.js +10L (primeEmotionalTick() call before buildSystemPrompt — EMOTIONAL STATE section no longer lags one message) — pin re-verified green same-change per C771 刀3; no assertion flips.
+// [w1219 re-anchor 2026-12-19] agent-run-inner.js +10L (setLastModelUsed() recorder right before the provider call) — pin re-verified green same-change per C771 刀3; no assertion flips.
 /**
  * [win-sync w1130a] The 0.95 cliff: when the healthy ladder saturates, history collapsed to the last 5 messages —
  * amnesia exactly when the task was longest. The replacement folds the earlier region into an 8-section summary and

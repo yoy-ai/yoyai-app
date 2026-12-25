@@ -18,6 +18,8 @@ const _warnOnce = makeWarnOnce("tool-enabled-set");
 function _coreAlwaysSafeTools() {
   return new Set([
     "web_search",
+    "get_weather",
+    "get_news",
     "web_fetch",
     "manage_schedule",
     // Always-safe tools — available even in locked mode
@@ -33,6 +35,10 @@ function _coreAlwaysSafeTools() {
     "memory_read",
     "memory_write",
     "recall_context",
+    "situation_record", // [2026-12-22] write side of the user-situation ledger
+    "request_secure_login", // [2026-12-23] secure input card — vault entry the agent never sees
+    "request_secure_code", // [2026-12-24] OTP / 2FA code card — vault entry the agent never sees
+    "request_secure_details", // [2026-12-24] secure details card — vault entry the agent never sees
     // [W4 2026-10-23] governance READ-ONLY consults — safe even locked:
     // arbitrate only reads tab state and returns a decision; identity
     // reads/asserts login memory. Neither drives the browser.

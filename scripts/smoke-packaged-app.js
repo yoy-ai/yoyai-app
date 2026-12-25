@@ -152,10 +152,19 @@ async function main() {
   const port = await freePort();
   console.log(`SMOKE: launching ${path.basename(app)} (port ${port}, userData ${ud})`);
 
+  // WHY (2026-12-25): a packaged build must boot exactly like a USER's install. On a dev/HQ
+  // machine the parent shell carries YOY_BUILD_CONFIG / YOY_DATA_ROOT, which point the packaged
+  // app at a LIVE HQ instance's data root — its instance lock is held, so the app exits at once
+  // and this gate reports a phantom "no renderer" failure on a perfectly good build. Strip the HQ
+  // env for the child only (the harness itself keeps it).
+  const childEnv = { ...process.env };
+  for (const k of Object.keys(childEnv)) {
+    if (k === "YOY_BUILD_CONFIG" || k === "YOY_DATA_ROOT") delete childEnv[k];
+  }
   const child = spawn(path.join(app, "Contents", "MacOS", exeName), [
     `--user-data-dir=${ud}`,
     `--remote-debugging-port=${port}`,
-  ], { stdio: ["ignore", logFd, logFd], detached: true });
+  ], { stdio: ["ignore", logFd, logFd], detached: true, env: childEnv });
 
   let exitCode = null;
   child.on("exit", (code, signal) => (exitCode = code === null ? signal : code));

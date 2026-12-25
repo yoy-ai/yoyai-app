@@ -147,7 +147,11 @@ describe("R12-F002b — generic-hint dedupe fallback", () => {
 
   it("the window guard, kept: generic hints are keyed per-file, not by a shared placeholder prefix", () => {
     const pack = fs.readFileSync(path.join(SRC, "src/runtime/sdk/context-prompt-family.js"), "utf8");
-    expect(pack).toMatch(/const _generic =\s*s\.hint\.trim\(\)\.length < 20/);
+    // [2026-12-24] re-anchored for the ReDoS fix (same rule, linear impl): the generic test
+    // now reads a pre-trimmed local because the nested-quantifier /^(?:#+\s*)?(words)\b/i
+    // was replaced by a linear #-strip. Contract kept: short OR generic-worded hint => per-file key.
+    expect(pack).toMatch(/const _hintTrim = s\.hint\.trim\(\);/);
+    expect(pack).toMatch(/const _generic =\s*_hintTrim\.length < 20/);
     // generic-word prefix clause must stay wired
     expect(pack).toMatch(/\(\?:failure\|error\|lesson\|task\|note\)/);
     expect(pack).toMatch(/key = _generic \? `file:/);
@@ -189,3 +193,20 @@ describe("R12-F002b — generic-hint dedupe fallback", () => {
     expect(hintLines(cpf._buildRecentLessonsBlock(dataDir, "how is the deploy pipeline going"))).toHaveLength(5);
   });
 });
+
+// [guard-drift re-anchor 2026-12-21] pinned source src/runtime/sdk/system-prompt-builder.js touched by the setup-context block wire-in;
+// no assertion in this file moved — verified by running the suite.
+
+// [guard-drift re-anchor 2026-12-21] pinned source touched by the cache-split unify
+// (_cutAtPerTurnTail now delegates to the shared DYNAMIC_HEADINGS scanner in
+// src/ai/prompt-cache-split.js, so the internal static-prefix cut and the provider
+// cache split agree on where the byte-stable head ends).
+// No byte/geometry assertion in this file moved — verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-21] pinned source src/runtime/sdk/context-prompt-family.js touched by the
+// daily-log TAIL fix (_dailySections keeps the most recent chars instead of the head + trim notice);
+// no lesson-parity assertion in this file moved — verified by running the suite.
+
+// [guard-drift re-anchor 2026-12-23] pinned source src/runtime/sdk/context-prompt-family.js touched by the
+// CHATROOM-FIRST hard rule upgrade (push / RE-PUSH on revision / HTML-output clauses);
+// no lesson-parity assertion in this file moved — verified green by running the suite.

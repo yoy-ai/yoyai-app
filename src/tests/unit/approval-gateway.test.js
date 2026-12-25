@@ -2,10 +2,16 @@
  * approval-gateway.test.js
  * Unit tests for ApprovalGateway module
  *
+ * 2026-12-20 (Boss directive): the 4-level trust ladder (draft-only →
+ * draft-suggest → trusted-senders → full-auto with 5/15/30 approved-send
+ * gates), trusted-senders auto-send and the 10s countdown were REMOVED.
+ * One rule now: YOY drafts, the user decides.
+ *
  * Covers:
- *   init, submitDraft, approveDraft, rejectDraft, cancelAutoSend,
- *   getQueuedDrafts, setTrustLevel, getTrustLevelInfo, getTrustedSenders,
- *   addTrustedSender, removeTrustedSender, getActivityLog, getActivityStats
+ *   init, submitDraft, approveDraft, rejectDraft, getQueuedDrafts,
+ *   getDraftById, getActivityLog, getActivityStats,
+ *   + the removed ladder stays removed (no setTrustLevel / getTrustLevelInfo /
+ *     trusted-sender / cancelAutoSend surface).
  *
  * Run: npm test
  */
@@ -65,18 +71,23 @@ describe("ApprovalGateway", () => {
       expect(ApprovalGateway._ipcSend).toBe(ipcSend);
     });
 
-    it("loads persisted state from disk", () => {
+    it("loads the persisted draft queue and ignores legacy ladder fields", () => {
       const stateDir = path.join(tmpDir, "ai-assistant");
       fs.mkdirSync(stateDir, { recursive: true });
       const state = {
+        // legacy fields from the removed trust ladder — must be ignored, not crash
         trustLevel: "trusted-senders",
         trustedSenders: [{ email: "sarah@acme.com", addedAt: new Date().toISOString(), level: "auto" }],
-        draftQueue: [],
-        totalApprovedSends: 0,
+        totalApprovedSends: 42,
+        draftQueue: [{ id: "draft_kept", to: "sarah@acme.com", subject: "Kept", status: "queued" }],
       };
       fs.writeFileSync(path.join(stateDir, "gateway-state.json"), JSON.stringify(state));
       ApprovalGateway.init({ dataDir: tmpDir, config: {}, sendFn, ipcSend });
-      expect(ApprovalGateway._trustLevel).toBe("trusted-senders");
+      expect(ApprovalGateway.getQueuedDrafts().length).toBe(1);
+      expect(ApprovalGateway.getDraftById("draft_kept")).toBeTruthy();
+      // ladder state is gone for good
+      expect(ApprovalGateway._trustLevel).toBeUndefined();
+      expect(ApprovalGateway._trustedSenders).toBeUndefined();
     });
   });
 
@@ -102,6 +113,15 @@ describe("ApprovalGateway", () => {
       expect(result.success).toBe(true);
       expect(result.draftId).toBeDefined();
       expect(result.status).toBe("queued");
+    });
+
+    it("never sends on submit — no auto-send exists", async () => {
+      await ApprovalGateway.submitDraft({
+        to: "sarah@acme.com",
+        subject: "Test",
+        body: "Body",
+      });
+      expect(sendFn.calls.length).toBe(0);
     });
 
     it("notifies renderer via IPC", async () => {
@@ -149,6 +169,13 @@ describe("ApprovalGateway", () => {
       expect(sendFn.calls.length).toBe(1);
     });
 
+    it("accepts the agent-tool args object shape ({ draftId })", async () => {
+      // tools-agent-defs email_send / executor-tail-family pass the whole args object
+      const result = await ApprovalGateway.approveDraft({ draftId });
+      expect(result.success).toBe(true);
+      expect(sendFn.calls.length).toBe(1);
+    });
+
     it("fails for non-existent draft", async () => {
       const result = await ApprovalGateway.approveDraft("nonexistent");
       expect(result.success).toBe(false);
@@ -186,6 +213,11 @@ describe("ApprovalGateway", () => {
       expect(sendFn.calls.length).toBe(0);
     });
 
+    it("accepts the args object shape ({ draftId })", async () => {
+      const result = await ApprovalGateway.rejectDraft({ draftId });
+      expect(result.success).toBe(true);
+    });
+
     it("fails for non-existent draft", async () => {
       const result = await ApprovalGateway.rejectDraft("nonexistent");
       expect(result.success).toBe(false);
@@ -212,77 +244,83 @@ describe("ApprovalGateway", () => {
     });
   });
 
-  // ── setTrustLevel ────────────────────────────────────────────────────
+  // ── getDraftById ─────────────────────────────────────────────────────
 
-  describe("setTrustLevel", () => {
-    beforeEach(() => {
+  describe("getDraftById", () => {
+    beforeEach(async () => {
       ApprovalGateway.init({ dataDir: tmpDir, config: {}, sendFn, ipcSend });
+      await ApprovalGateway.submitDraft({ id: "d1", to: "a@test.com", subject: "A" });
     });
 
-    it("sets a valid trust level", () => {
-      const result = ApprovalGateway.setTrustLevel("draft-only");
-      expect(result.success).toBe(true);
+    it("finds a draft by bare id", () => {
+      expect(ApprovalGateway.getDraftById("d1")?.subject).toBe("A");
     });
 
-    it("rejects invalid trust level", () => {
-      const result = ApprovalGateway.setTrustLevel("invalid-level");
-      expect(result.success).toBe(false);
+    it("finds a draft by args object ({ draftId })", () => {
+      expect(ApprovalGateway.getDraftById({ draftId: "d1" })?.subject).toBe("A");
+    });
+
+    it("returns null for unknown id", () => {
+      expect(ApprovalGateway.getDraftById("nope")).toBeNull();
     });
   });
 
-  // ── trustedSenders ───────────────────────────────────────────────────
+  // ── activity log / stats ─────────────────────────────────────────────
 
-  describe("trustedSenders", () => {
+  describe("activity log", () => {
     beforeEach(() => {
       ApprovalGateway.init({ dataDir: tmpDir, config: {}, sendFn, ipcSend });
     });
 
-    it("adds and removes trusted senders", () => {
-      ApprovalGateway.addTrustedSender("sarah@acme.com");
-      let senders = ApprovalGateway.getTrustedSenders();
-      expect(senders.some(s => (s.email || s) === "sarah@acme.com")).toBe(true);
-
-      ApprovalGateway.removeTrustedSender("sarah@acme.com");
-      senders = ApprovalGateway.getTrustedSenders();
-      expect(senders.some(s => (s.email || s) === "sarah@acme.com")).toBe(false);
-    });
-
-    it("does not duplicate trusted senders", () => {
-      ApprovalGateway.addTrustedSender("sarah@acme.com");
-      ApprovalGateway.addTrustedSender("sarah@acme.com");
-      const senders = ApprovalGateway.getTrustedSenders();
-      const count = senders.filter((s) => (s.email || s) === "sarah@acme.com").length;
-      expect(count).toBe(1);
-    });
-  });
-
-  // ── getActivityLog ───────────────────────────────────────────────────
-
-  describe("getActivityLog", () => {
-    beforeEach(() => {
-      ApprovalGateway.init({ dataDir: tmpDir, config: {}, sendFn, ipcSend });
-    });
-
-    it("tracks activity after draft submission", async () => {
-      await ApprovalGateway.submitDraft({ to: "test@test.com", subject: "Test" });
-      const log = ApprovalGateway.getActivityLog();
-      expect(log.length).toBeGreaterThanOrEqual(1);
-      expect(log[0].type).toBe("draft-queued");
-    });
-  });
-
-  // ── getActivityStats ─────────────────────────────────────────────────
-
-  describe("getActivityStats", () => {
-    beforeEach(() => {
-      ApprovalGateway.init({ dataDir: tmpDir, config: {}, sendFn, ipcSend });
-    });
-
-    it("returns stats object", async () => {
-      await ApprovalGateway.submitDraft({ to: "test@test.com", subject: "Test" });
+    it("records a draft-queued entry and counts it in stats", async () => {
+      await ApprovalGateway.submitDraft({ to: "a@test.com", subject: "A" });
       const stats = ApprovalGateway.getActivityStats();
-      expect(stats).toBeDefined();
-      expect(typeof stats).toBe("object");
+      expect(stats.totalDrafted).toBe(1);
+      expect(stats.totalSent).toBe(0);
+      expect(ApprovalGateway.getActivityLog(10).length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("counts an approved send and a discard", async () => {
+      const a = await ApprovalGateway.submitDraft({ to: "a@test.com", subject: "A" });
+      const b = await ApprovalGateway.submitDraft({ to: "b@test.com", subject: "B" });
+      await ApprovalGateway.approveDraft(a.draftId);
+      await ApprovalGateway.rejectDraft(b.draftId);
+      const stats = ApprovalGateway.getActivityStats();
+      expect(stats.totalSent).toBe(1);
+      expect(stats.totalDiscarded).toBe(1);
+    });
+  });
+
+  // ── the ladder stays removed ─────────────────────────────────────────
+
+  describe("trust ladder is gone (2026-12-20)", () => {
+    beforeEach(() => {
+      ApprovalGateway.init({ dataDir: tmpDir, config: {}, sendFn, ipcSend });
+    });
+
+    it("exposes no trust-level / trusted-sender / countdown API", () => {
+      expect(ApprovalGateway.setTrustLevel).toBeUndefined();
+      expect(ApprovalGateway.getTrustLevelInfo).toBeUndefined();
+      expect(ApprovalGateway.getTrustedSenders).toBeUndefined();
+      expect(ApprovalGateway.addTrustedSender).toBeUndefined();
+      expect(ApprovalGateway.removeTrustedSender).toBeUndefined();
+      expect(ApprovalGateway.cancelAutoSend).toBeUndefined();
+    });
+
+    it("has no auto-send timers after a submit", async () => {
+      await ApprovalGateway.submitDraft({ to: "a@test.com", subject: "A" });
+      // nothing scheduled, nothing pending
+      expect(ApprovalGateway._countdownTimers).toBeUndefined();
+    });
+
+    it("persists only the draft queue (no trustLevel in gateway-state.json)", async () => {
+      await ApprovalGateway.submitDraft({ to: "a@test.com", subject: "A" });
+      const statePath = path.join(tmpDir, "ai-assistant", "gateway-state.json");
+      const onDisk = JSON.parse(fs.readFileSync(statePath, "utf-8"));
+      expect(onDisk.draftQueue.length).toBe(1);
+      expect(onDisk.trustLevel).toBeUndefined();
+      expect(onDisk.totalApprovedSends).toBeUndefined();
+      expect(onDisk.trustedSenders).toBeUndefined();
     });
   });
 });

@@ -37,11 +37,11 @@ const cacheDir = path.join(tmp, "semcache");
 fs.mkdirSync(cacheDir, { recursive: true });
 
 const EMAILS = [
-  { id: "e1", subject: "Airport lounge T2 fitout milestone", from: "theo@ppg.com", to: ["andy@liteco.com.au"], snippet: "scaffolding removal scheduled airside escort", date: "2026-10-11T09:00:00Z", direction: "received" },
-  { id: "e2", subject: "Invoice payment confirmation", from: "accounts@supplier.com", to: ["andy@liteco.com.au"], snippet: "payment received thank you", date: "2026-10-11T10:00:00Z", direction: "received" },
+  { id: "e1", subject: "Airport lounge T2 fitout milestone", from: "theo@ppg.com", to: ["user@example.com"], snippet: "scaffolding removal scheduled airside escort", date: "2026-10-11T09:00:00Z", direction: "received" },
+  { id: "e2", subject: "Invoice payment confirmation", from: "accounts@supplier.com", to: ["user@example.com"], snippet: "payment received thank you", date: "2026-10-11T10:00:00Z", direction: "received" },
   { id: "e3", subject: "Kitchen equipment quote request", from: "jone.li@ecoflow.com", to: ["info@litecojoinery.com.au"], snippet: "Sydney office fitout refurbishment quote needed", date: "2026-10-10T08:00:00Z", direction: "received" },
-  { id: "e4", subject: "Re: Airport project questions", from: "andy@liteco.com.au", to: ["theo@ppg.com"], snippet: "thanks confirmed", date: "2026-10-11T11:00:00Z", direction: "sent" },
-  { id: "e5", subject: "Weekly newsletter specials", from: "news@marble-supply.com", to: ["andy@liteco.com.au"], snippet: "20 percent off stone this week", date: "2026-10-10T12:00:00Z", direction: "received" },
+  { id: "e4", subject: "Re: Airport project questions", from: "user@example.com", to: ["theo@ppg.com"], snippet: "thanks confirmed", date: "2026-10-11T11:00:00Z", direction: "sent" },
+  { id: "e5", subject: "Weekly newsletter specials", from: "news@marble-supply.com", to: ["user@example.com"], snippet: "20 percent off stone this week", date: "2026-10-10T12:00:00Z", direction: "received" },
 ];
 // multi-account subdir
 const accDir = path.join(archiveDir, "joinery");
@@ -124,7 +124,7 @@ const ok = (name, cond) => { if (cond) { pass++; console.log("PASS " + name); } 
   de.saveSettings(s);
   await de._checkVipArrivals();
   ok("T9 VIP push fired", pushed.length === 1 && /theo/i.test(pushed[0]));
-  ok("T9b sent VIP not pushed (direction=sent filtered)", !pushed.some(p => /andy@liteco/i.test(p)));
+  ok("T9b sent VIP not pushed (direction=sent filtered)", !pushed.some(p => /user@example\.com/i.test(p)));
   // T10: dedup — second tick no re-push
   await de._checkVipArrivals();
   ok("T10 VIP dedup — no re-push", pushed.length === 1);

@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21 — Charles, Rosetta guard] src/main/whenready-orchestrator.js touched (one delayed require('./rosetta-guard') call after createWindow); no assertion moved — suite re-run green.
 // [2026-12-19 re-anchor, Brian] r74-config-store-split.test.js - guard-drift same-change re-anchor for src/main/ai-chat-helpers.js
 // Source touched in this change: require to a stripped Pro module (ame/nightshift) removed.
 // All assertions against the above re-run green in the same change - no assertion flips.

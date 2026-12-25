@@ -2,7 +2,7 @@
  * Agent git attribution — every commit must name the agent that made it.
  *
  * WHY (2026-11-19): all agents on a host share one clone, so `git commit` inherited that clone's user.name. Measured
- * on main over 24h: 272 of ~350 commits were authored "mr173andy <andy@liteco.com.au>" — the Boss's own identity —
+ * on main over 24h: 272 of ~350 commits were authored "mr173andy <user@example.com>" — the Boss's own identity —
  * 17 were "Mac mini", and Fay committed under four different names. With attribution broken you cannot answer "is
  * this agent effective?" from git at all; the only remaining signal is self-reported ticket rows.
  *
@@ -54,7 +54,7 @@ describe("agentGitIdentity", () => {
     const emails = agents.map((a) => agentGitIdentity(a, {}).GIT_AUTHOR_EMAIL);
     expect(new Set(emails).size).toBe(agents.length);
     // and none of them is the Boss's own identity
-    expect(emails).not.toContain("andy@liteco.com.au");
+    expect(emails).not.toContain("user@example.com");
   });
 });
 

@@ -16,26 +16,39 @@ const { TaskScheduler } = require("../../runtime/scheduler/index.js");
 const DAY = 86400000;
 const proto = () => Object.create(TaskScheduler.prototype);
 
+// A time of day that is ALREADY PAST today — whatever the wall clock says.
+// A hard-coded "00:05" is only in the past after 00:05, so a run between 00:00
+// and 00:05 took the "still ahead" branch instead of the rollover branch and
+// the assertion flipped (days ≈ 0.0016 instead of ≈ 30). The test was
+// time-of-day flaky; this helper removes the dependency entirely.
+const pastTimeOfDay = () => {
+  const d = new Date();
+  const mins = Math.max(0, d.getHours() * 60 + d.getMinutes() - 1);
+  const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+  const mm = String(mins % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+};
+
 describe("BUG-J part 2A — _nextFireTime honours multi-day cadences", () => {
   test("30-day cadence does NOT collapse to 'tomorrow at 9am'", () => {
-    // 00:05 today is always in the past, so the rollover branch is exercised.
-    const next = proto()._nextFireTime(30 * DAY, "00:05");
+    // pastTimeOfDay() is always already past, so the rollover branch is exercised.
+    const next = proto()._nextFireTime(30 * DAY, pastTimeOfDay());
     const days = (next - Date.now()) / DAY;
     expect(days).toBeGreaterThan(29);
     expect(days).toBeLessThan(31);
   });
 
   test("7-day cadence rolls forward 7 days, not 1", () => {
-    const days = (proto()._nextFireTime(7 * DAY, "00:05") - Date.now()) / DAY;
+    const days = (proto()._nextFireTime(7 * DAY, pastTimeOfDay()) - Date.now()) / DAY;
     expect(days).toBeGreaterThan(6);
     expect(days).toBeLessThan(8);
   });
 
-  test("daily cadence is unchanged (still rolls to the very next 00:05, <=1 day)", () => {
-    // Measured from mid-day: today 00:05 already passed, so a daily task rolls to
-    // TOMORROW 00:05 — 0.7 days away at 07:17. <=1 day proves the 1-day rollover
+  test("daily cadence is unchanged (still rolls to the very next occurrence, <=1 day)", () => {
+    // Today's pastTimeOfDay() already passed, so a daily task rolls to TOMORROW
+    // at that time — just under 1 day away. <=1 day proves the 1-day rollover
     // did not get inflated by the multi-day fix.
-    const days = (proto()._nextFireTime(DAY, "00:05") - Date.now()) / DAY;
+    const days = (proto()._nextFireTime(DAY, pastTimeOfDay()) - Date.now()) / DAY;
     expect(days).toBeGreaterThan(0);
     expect(days).toBeLessThanOrEqual(1);
   });

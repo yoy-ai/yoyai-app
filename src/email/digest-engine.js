@@ -21,16 +21,36 @@
 // loadConfig/saveConfig injected via constructor deps (matches email-handlers pattern)
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const FREQUENCIES = ["daily", "twice", "weekly", "off"];
+// 2026-12-21: missed-slot catch-up window. A slot whose minute passed while the app was
+// asleep (lid closed) or the 60s timer drifted used to be lost for the WHOLE day; a slot
+// now stays due for up to this many minutes after its own time. The dedup key is still
+// the slot's own key, so a slot can never fire twice.
+const CATCHUP_MIN = 120;
+const FREQUENCIES = ["four", "three", "twice", "daily", "custom", "weekly", "off"];
+
+// Default proactive check times (2026-12-19): 4× a day — 08:00 / 12:00 / 16:00 / 20:00.
+// A preset only says HOW MANY slots; `times` (sorted HH:MM list) says WHEN.
+const SCHEDULE_PRESETS = {
+  four: ["08:00", "12:00", "16:00", "20:00"],
+  three: ["08:00", "12:00", "20:00"],
+  twice: ["08:00", "20:00"],
+};
 
 // [FIX 2026-11-08 C772] Cross-restart + cross-instance de-dup store.
 const FIRED_STORE_PATH = require("path").join(require("os").tmpdir(), "email-digest-fired.json");
 
+// 2026-12-19: cross-digest per-email de-dup store. The fired-slot key only stops the
+// SAME slot firing twice; the 24h lookback still re-listed emails the earlier slot
+// already reported (08:00 digest re-appearing in 12:00). Boss rule: only new items.
+// Persisted + shared across instances, same pattern as the fired-slot store.
+const REPORTED_STORE_PATH = require("path").join(require("os").tmpdir(), "email-digest-reported.json");
+
 const DEFAULTS = {
   enabled: true,
-  frequency: "daily", // daily | twice | weekly | off
-  timeOfDay: "08:00", // "HH:MM" 24h local
-  secondTimeOfDay: "17:00", // used when frequency === "twice"
+  frequency: "four", // four | three | twice | daily | custom | weekly | off
+  timeOfDay: "08:00", // "HH:MM" 24h local — daily/weekly + legacy configs
+  secondTimeOfDay: "12:00", // legacy (pre-2026-12 `twice` configs)
+  times: ["08:00", "12:00", "16:00", "20:00"], // canonical slot list (custom + presets)
   maxEmails: 20,
   lookbackHours: 24,
   language: "auto", // auto | en | zh-HK | zh-CN | ...
@@ -68,9 +88,10 @@ class DigestEngine {
   // "no new emails" would read as "mailbox checked and empty", which was never verified.
   // When it is missing, throws, or returns a non-array, the account state is UNKNOWN, which
   // is skipped too: an unverified "no new emails" must never reach chat (launch-backlog row 195).
-  constructor({ emailIntelligence, logger, loadConfig, saveConfig, followupEngine, listAccounts }) {
+  constructor({ emailIntelligence, logger, loadConfig, saveConfig, followupEngine, listAccounts, calendar }) {
     this._intel = emailIntelligence;
     this._followup = followupEngine || null; // Wave 3 — optional, degrades gracefully
+    this._calendar = calendar || null; // 2026-12-19 — optional today-schedule section, degrades gracefully
     this._log = logger || { info: () => {}, warn: () => {}, error: () => {} };
     this._loadConfig = loadConfig;
     this._saveConfig = saveConfig;
@@ -78,6 +99,7 @@ class DigestEngine {
     this._timer = null;
     this._lastFiredKey = null; // "2026-10-12T08:00" de-dup per slot (memory fallback)
     this._firedStorePath = null; // [C772] override for tests; default = FIRED_STORE_PATH
+    this._reportedStorePath = null; // 2026-12-19 override for tests; default = REPORTED_STORE_PATH
     this._listeners = new Set(); // fn(digestText, payload)
   }
 
@@ -112,12 +134,39 @@ class DigestEngine {
     const next = { ...current, ...partial };
     if (!FREQUENCIES.includes(next.frequency)) next.frequency = DEFAULTS.frequency;
     if (!/^\d{2}:\d{2}$/.test(next.timeOfDay)) next.timeOfDay = DEFAULTS.timeOfDay;
+    // `times` is the single source of truth for WHEN the briefing fires.
+    const _validTime = (t) => /^\d{2}:\d{2}$/.test(String(t || ""));
+    next.times = Array.from(new Set((Array.isArray(next.times) ? next.times : []).filter(_validTime)))
+      .sort()
+      .slice(0, 8);
+    const _preset = SCHEDULE_PRESETS[next.frequency];
+    if (_preset && next.times.length !== _preset.length) next.times = _preset.slice();
+    if (next.frequency === "custom" && !next.times.length) next.frequency = DEFAULTS.frequency;
+    if (next.frequency === "weekly" && !next.times.length) next.times = [next.timeOfDay];
+    if (!next.times.length) next.times = DEFAULTS.times.slice();
     next.maxEmails = Math.min(Math.max(parseInt(next.maxEmails) || 20, 5), 50);
     const cfg = this._loadConfig();
     cfg.emailDigest = next;
     this._saveConfig(cfg);
     this._reschedule();
     return next;
+  }
+
+  // Effective slot list for the given settings.
+  // Presets say HOW MANY slots; `times` says WHEN. A legacy config (timeOfDay /
+  // secondTimeOfDay only, no `times`) resolves to the same clock times as before.
+  _slotTimes(s) {
+    if (!s.enabled || s.frequency === "off") return [];
+    const _validTime = (t) => /^\d{2}:\d{2}$/.test(String(t || ""));
+    const arr = Array.from(new Set((Array.isArray(s.times) ? s.times : []).filter(_validTime))).sort();
+    const preset = SCHEDULE_PRESETS[s.frequency];
+    if (s.frequency === "custom") return arr;
+    if (preset && arr.length === preset.length) return arr;
+    const t1 = _validTime(s.timeOfDay) ? s.timeOfDay : DEFAULTS.timeOfDay;
+    const t2 = _validTime(s.secondTimeOfDay) ? s.secondTimeOfDay : DEFAULTS.secondTimeOfDay;
+    if (s.frequency === "twice") return Array.from(new Set([t1, t2])).sort();
+    if (preset) return preset.slice();
+    return [t1];
   }
 
   // ── Scheduling ──────────────────────────────────────────────────
@@ -148,12 +197,23 @@ class DigestEngine {
 
       // [debt 5.0 digest-engine] three duplicate `slot = hhmm` branches collapsed
       // to a single owner: every arm assigned the same value (hhmm) → one boolean.
-      const slotHit =
-        hhmm === s.timeOfDay ||
-        (s.frequency === "twice" && hhmm === s.secondTimeOfDay) ||
-        (s.frequency === "weekly" && hhmm === s.timeOfDay && now.getDay() === 1); // weekly = Monday
-      if (!slotHit) return;
-      const slot = hhmm;
+      const times = this._slotTimes(s);
+      if (!times.length) return;
+      if (s.frequency === "weekly" && now.getDay() !== 1) return; // weekly = Monday
+
+      // 2026-12-21: exact-minute match, or catch-up for a slot missed while asleep.
+      // `times` is sorted ascending, so the LAST slot inside the window is the one due.
+      let slot = times.includes(hhmm) ? hhmm : null;
+      if (!slot) {
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        for (const t of times) {
+          const p = t.split(":");
+          const tMin = Number(p[0]) * 60 + Number(p[1]);
+          const late = nowMin - tMin;
+          if (late > 0 && late <= CATCHUP_MIN) slot = t;
+        }
+      }
+      if (!slot) return;
 
       const dedupKey = now.toISOString().slice(0, 10) + "T" + slot;
       if (this._fired(dedupKey)) return; // [C772] already fired this slot (persisted)
@@ -206,6 +266,62 @@ class DigestEngine {
     }
   }
 
+  // ── 2026-12-19: cross-digest per-email de-dup ───────────────────
+  // The same email must never be reported in two digests (Boss rule: only
+  // NEW items). IDs are the same identity the VIP watcher uses. Store is
+  // persisted + read-merge-write like the fired-slot store; any I/O failure
+  // degrades to no-filter (a repeat digest is better than a lost one).
+  _emailId(e) {
+    return e.gmailId || e.messageId || e.id || (e.from || "") + "|" + (e.subject || "") + "|" + (e.date || "");
+  }
+
+  _reportedStoreFile() {
+    if (this._reportedStorePath) return this._reportedStorePath;
+    // Test override present (custom fired-store path): keep the reported store
+    // beside it so suites stay hermetic and never touch the shared os.tmpdir file.
+    if (this._firedStorePath) {
+      const path = require("path");
+      return path.join(path.dirname(this._firedStorePath), "email-digest-reported.json");
+    }
+    return REPORTED_STORE_PATH;
+  }
+
+  _reportedIds() {
+    try {
+      const raw = require("fs").readFileSync(this._reportedStoreFile(), "utf8");
+      return new Set(JSON.parse(raw).reportedIds || []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  _markReported(emails) {
+    try {
+      if (!Array.isArray(emails) || !emails.length) return;
+      const fs = require("fs");
+      let ids = [];
+      try {
+        ids = JSON.parse(fs.readFileSync(this._reportedStoreFile(), "utf8")).reportedIds || [];
+      } catch (_) {
+        _swallowOnce("reported-store-read", _);
+      }
+      const seen = new Set(ids);
+      for (const e of emails) {
+        const id = this._emailId(e);
+        if (id && !seen.has(id)) {
+          seen.add(id);
+          ids.push(id);
+        }
+      }
+      if (ids.length > 1000) ids = ids.slice(-1000); // bounded
+      fs.writeFileSync(this._reportedStoreFile(), JSON.stringify({ reportedIds: ids }));
+    } catch (e) {
+      if (global.YOY_DEBUG) {
+        console.log("[EmailDigest] reported-store write degraded: " + e.message);
+      }
+    }
+  }
+
   // ── Wave 5: VIP instant push ─────────────────────────────────────
   // VIP emails don't wait for the digest slot — checked every tick (60s).
   setVipWatcher(semantic) {
@@ -253,7 +369,12 @@ class DigestEngine {
   async fire() {
     const s = this.getSettings();
     const result = await this.generate(s);
-    if (result.success && !result.skipped && s.pushToChat) this._emit(result.briefing, result);
+    if (result.success && !result.skipped && s.pushToChat) {
+      this._emit(result.briefing, result);
+      // 2026-12-19: what we just reported is now "old news" — the next slot
+      // must only list NEW mail (the 24h lookback overlaps slots).
+      this._markReported(result.emails);
+    }
     return result;
   }
 
@@ -278,6 +399,14 @@ class DigestEngine {
       if (s.mutedSenders.length) {
         emails = emails.filter((e) => !this._matchesAny(e.from, s.mutedSenders));
       }
+      // 2026-12-19: only NEW mail — drop anything an earlier digest already reported
+      // (the 24h lookback overlaps slots; the fired-slot key alone re-listed them).
+      try {
+        const reported = this._reportedIds();
+        if (reported.size) emails = emails.filter((e) => !reported.has(this._emailId(e)));
+      } catch (_) {
+        _swallowOnce("reported-filter", _);
+      }
       // Wave 4: snoozed emails hidden from digest until expiry.
       // Independent of mutedSenders: a user who muted nobody must still have a
       // working Snooze (it used to be nested inside the mutedSenders branch).
@@ -297,8 +426,20 @@ class DigestEngine {
         });
       }
 
-      const briefing = this._shape(emails, res.counts || {}, s);
-      return { success: true, briefing, count: emails.length, counts: res.counts, emails };
+      // 2026-12-19: today's schedule rides along in the briefing (Boss ask).
+      // Optional + best-effort: no calendar connected → the section is simply absent.
+      let today = null;
+      try {
+        if (this._calendar && typeof this._calendar.getTodaySummary === "function") {
+          const cal = await this._calendar.getTodaySummary();
+          if (cal && cal.success) today = cal;
+        }
+      } catch (_) {
+        _swallowOnce("calendar-section", _);
+      }
+
+      const briefing = this._shape(emails, res.counts || {}, s, today);
+      return { success: true, briefing, count: emails.length, counts: res.counts, emails, calendar: today };
     } catch (e) {
       return { success: false, error: e.message };
     }
@@ -308,7 +449,36 @@ class DigestEngine {
   // single owner: one classify pass + one fmt + one push loop; languages
   // differ only via the label table L. zh-only Wave-3 follow-up section and
   // empty-mailbox line preserved verbatim — no behavior change.
-  _shape(emails, counts, s) {
+  // 2026-12-19: today's schedule block for the briefing (Boss ask: 「remark 佢今日嘅
+  // schedule」). Best-effort: null/empty input → empty string, section simply absent.
+  _calendarSection(today, useZh) {
+    if (!today || !today.success) return "";
+    const up = Array.isArray(today.upcomingEvents) ? today.upcomingEvents : [];
+    const allDay = Array.isArray(today.allDayEvents) ? today.allDayEvents : [];
+    if (!up.length && !allDay.length) return "";
+    const n = up.length + allDay.length;
+    const title = useZh ? "\n📅 **今日日程（" + n + "）**" : "\n📅 **Today's schedule (" + n + ")**";
+    const hhmm = (d) => {
+      const t = d ? new Date(d) : null;
+      return t && !isNaN(t)
+        ? String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0")
+        : "";
+    };
+    const fmtEv = (ev) => {
+      const st = hhmm(ev.start);
+      const et = hhmm(ev.end);
+      return (
+        "• " +
+        (st ? st + (et ? "–" + et : "") + " — " : "") +
+        (ev.title || "?") +
+        (ev.location ? " @" + ev.location : "")
+      );
+    };
+    const lines = allDay.map((t) => "• " + (useZh ? "全日" : "All day") + " — " + t).concat(up.map(fmtEv));
+    return title + "\n" + lines.join("\n");
+  }
+
+  _shape(emails, counts, s, today) {
     const lang = s.language === "auto" ? null : s.language;
     const useZh = lang ? lang.toLowerCase().startsWith("zh") : true; // Boss's default context is Cantonese
     const L = useZh
@@ -344,6 +514,9 @@ class DigestEngine {
     };
 
     const parts = [L.header(emails.length)];
+    // 2026-12-19: today's schedule right under the header (time-sensitive first).
+    const calSec = this._calendarSection(today, useZh);
+    if (calSec) parts.push(calSec);
     for (const [cat, pre, post] of L.sections) {
       const bucket = emails.filter((e) => e.classification?.category === cat);
       if (bucket.length) parts.push(pre + bucket.length + post + "\n" + bucket.map(fmt).join("\n"));

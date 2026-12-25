@@ -11,12 +11,17 @@ function updateSecurityBanner() {
   if (!banner) return;
   const statusEl = document.getElementById("security-active-status");
   const toolsEl = document.getElementById("security-active-tools");
+  const iconEl = document.getElementById("security-active-icon");
   if (!statusEl || !toolsEl) return;
+  const setIcon = (v) => {
+    if (iconEl) iconEl.textContent = v;
+  };
 
   const locked = document.getElementById("security-locked-mode")?.checked;
   const consented = document.getElementById("agent-mode-consent")?.checked;
 
   if (locked) {
+    setIcon("\u{1F512}");
     statusEl.textContent = "LOCKED";
     statusEl.style.color = "#ff6b6b";
     toolsEl.textContent = "Safe Mode active — all AI tools blocked";
@@ -24,6 +29,7 @@ function updateSecurityBanner() {
   }
 
   if (!consented) {
+    setIcon("\u{1F510}");
     statusEl.textContent =
       (typeof window.t === "function" && window.t("sec_consent_required", "CONSENT REQUIRED")) || "CONSENT REQUIRED";
     statusEl.style.color = "#ffa500";
@@ -33,7 +39,8 @@ function updateSecurityBanner() {
     return;
   }
 
-  // Count active tools
+  // Unlocking the gate is a SEPARATE layer from the per-capability switches.
+  // Show the real count instead of the contradictory "UNLOCKED (no tools)".
   const toolChecks = [
     { id: "file-access", label: "Files" },
     { id: "desktop-automation-enabled", label: "Desktop" },
@@ -42,13 +49,19 @@ function updateSecurityBanner() {
     { id: "software-control-apps-enabled", label: "App Control" },
   ];
   const active = toolChecks.filter((t) => document.getElementById(t.id)?.checked);
+  const total = toolChecks.length;
 
-  statusEl.textContent = active.length > 0 ? "ACTIVE" : "UNLOCKED (no tools)";
-  statusEl.style.color = active.length > 0 ? "#4ade80" : "#ffa500";
-  toolsEl.textContent =
-    active.length > 0
-      ? active.map((t) => t.label).join(" • ") + " enabled"
-      : "No tools enabled yet — toggle capabilities below";
+  if (active.length > 0) {
+    setIcon("\u2705");
+    statusEl.textContent = "ACTIVE — " + active.length + "/" + total + " tools on";
+    statusEl.style.color = "#4ade80";
+    toolsEl.textContent = active.map((t) => t.label).join(" • ") + " enabled";
+  } else {
+    setIcon("\u{1F513}");
+    statusEl.textContent = "UNLOCKED — 0/" + total + " tools on";
+    statusEl.style.color = "#ffa500";
+    toolsEl.textContent = "Gate is open — switch on the tools you want below";
+  }
 }
 window.updateSecurityBanner = updateSecurityBanner;
 
@@ -376,6 +389,10 @@ async function loadSecuritySettings() {
     _restoreCapabilityToggles(sec);
     _restoreSafetyPresetUI(sec);
     _restoreBrowserTierAndVoiceUI(sec);
+    // SET-03b: the banner is only refreshed from onAgentModeConsentChange() DURING the
+    // restore (before the capability toggles are restored) -> it stayed stuck at
+    // "UNLOCKED - 0/5 tools on" although every tool was ON. Refresh after ALL restores.
+    updateSecurityBanner();
     console.log("[Security] Loaded:", JSON.stringify(sec));
   } catch (e) {
     console.error("[Security] Load error:", e);
@@ -603,6 +620,7 @@ window.onAgentModeConsentChange = onAgentModeConsentChange;
 window.onBrowserControlToggle = onBrowserControlToggle;
 window.onSafetySpeedChange = onSafetySpeedChange;
 window.onSafetyPresetClick = onSafetyPresetClick;
+window.onSoftwareControlToggle = onSoftwareControlToggle;
 window.toggleLockedMode = toggleLockedMode;
 window.updateBrowserTierAvailability = updateBrowserTierAvailability;
 window.updateSafetyStatusUI = updateSafetyStatusUI;

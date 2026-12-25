@@ -108,10 +108,21 @@ class TelegramHandler {
     this.pollInterval = null;
     this._polling = false; // sequential poll loop flag
     this.initialized = false;
+    // [enquiry-watch] the hourly email watch delivers its 3-choice card through this instance
+    try {
+      require("../email/enquiry-watch").setSender(this);
+    } catch (e) {
+      console.debug("[telegram] enquiry-watch sender skipped:", (e && e.message) || e);
+    }
+    require("./telegram-secure-input-part").attachSecureInputSender(this);
     this.processedMessages = new Set(); // Dedup guard
     // [FIX 2026-11-01] Backlog guard: true until the first poll completes.
     // A large first batch = downtime backlog, never live conversation.
     this._bootPollPending = true;
+    // [2026-12-25] epoch seconds of the last successful getUpdates (0 = never).
+    // Passed to the backlog guard as `lastPollOkSec` so a delayed-but-live owner
+    // message is never skipped as backlog merely because our poll was failing.
+    this._lastPollOkSec = 0;
     this._typingInterval = null; // typing indicator timer
     this._typingChatId = null; // chat receiving typing indicator
     // ---- Circuit Breaker ----
@@ -344,7 +355,9 @@ class TelegramHandler {
       }
 
       this._telegramLockHeartbeat(); // keep lock alive on EVERY successful poll (idle polls included — prevents peer stealing while healthy)
-      await this._drainUpdates(data);
+      const _prevPollOkSec = this._lastPollOkSec || 0;
+      this._lastPollOkSec = Math.floor(Date.now() / 1000);
+      await this._drainUpdates(data, _prevPollOkSec);
     } catch (e) {
       await this._handlePollError(e);
     }
@@ -414,12 +427,15 @@ class TelegramHandler {
   // Apply one getUpdates batch. BACKLOG GUARD (2026-11-01): skip history, keep the
   // offset — see telegram-backlog-guard.js for the two tests and why an old update
   // is never answered.
-  async _drainUpdates(data) {
+  async _drainUpdates(data, prevPollOkSec = 0) {
     if (!data.result || data.result.length === 0) return;
 
     this._conflictCount = 0;
     this._networkErrorCount = 0; // reset circuit breakers on successful poll
-    const _plan = planBacklogSweep(data.result, { bootPoll: this._bootPollPending === true });
+    const _plan = planBacklogSweep(data.result, {
+      bootPoll: this._bootPollPending === true,
+      lastPollOkSec: prevPollOkSec,
+    });
     let _handled = 0;
     for (let i = 0; i < data.result.length; i++) {
       const _u = data.result[i];
@@ -635,9 +651,21 @@ class TelegramHandler {
     // was dropped on the next line and buttons were literally unclickable.
     if (update && update.callback_query) {
       try {
-        await this._handleConsentCallback(update.callback_query);
+        // Email reply card buttons (yoye:) are a separate family from the
+        // consent prompt (yoyc:). Route them before the consent handler so a
+        // tap on "Reply / Always reply / Not needed" is never swallowed.
+        const rc = require("../email/reply-card");
+        const sc = require("../runtime/secure-input-card");
+        const cbData = update.callback_query && update.callback_query.data;
+        if (rc && typeof rc.isOurs === "function" && rc.isOurs(cbData)) {
+          await this._handleEmailCardCallback(update.callback_query);
+        } else if (sc && typeof sc.isOurs === "function" && sc.isOurs(cbData)) {
+          await this._handleSecureInputCallback(update.callback_query);
+        } else {
+          await this._handleConsentCallback(update.callback_query);
+        }
       } catch (e) {
-        logger.error("[Telegram] consent callback error: " + e.message);
+        logger.error("[Telegram] callback error: " + e.message);
       }
       return;
     }
@@ -679,6 +707,14 @@ class TelegramHandler {
 
     let text = (message.text || message.caption || "").trim();
 
+    // [2026-12-24] ✏️ Edit prompt reply — bound to the card it came from.
+    if (await this._handleEmailCardEditReply(message)) return;
+
+    // [2026-12-24] Numbered choice — a card delivered as plain text (channel
+    // without inline buttons) lists "1. … / 2. …": resolve the typed number
+    // back to its button instead of falling through to a chat turn.
+    if (await this._handleEmailCardNumberReply(message, text)) return;
+
     // [W4-WIRED 2026-10-17] Channel bridge — /tabs is handled in _handleTabsBridge (read-only,
     // no login wall) BEFORE the generic slash-command filter below (which would drop it).
     if (await this._handleTabsBridge(message, text)) return;
@@ -688,7 +724,7 @@ class TelegramHandler {
     if (
       text.startsWith("/") &&
       !text.match(
-        /^\/(start|stop|compact|reset|clear|status|help|nextkey|safe|restart|sync|voice|language|model|memory|history|keys|selftest|cancel|topics|newtopic|switch|home|deltopic|renametopic|heal|usage)( |$)/i,
+        /^\/(start|stop|compact|reset|clear|status|help|nextkey|safe|restart|sync|voice|language|model|memory|history|keys|selftest|cancel|topics|newtopic|switch|home|deltopic|renametopic|heal|usage|regenerate|retry|tokenstats)( |$)/i,
       )
     )
       return;
@@ -885,8 +921,10 @@ class TelegramHandler {
 applyTelegramMediaMethods(TelegramHandler, { _getAttachDir });
 applyTelegramPollLock(TelegramHandler); // Plan B: cross-instance getUpdates singleton
 applyTelegramOffsetCheckpoint(TelegramHandler); // offset + dedup-seed persistence (lifted 2026-11-01)
+require("./telegram-email-card").applyTelegramEmailCard(TelegramHandler); // email reply-card round trip (draft → send)
 
 // [AME batch-2] send/API family carved to telegram-send-parts.js (byte-verbatim zone f78fedf8538cdac0)
 require("./telegram-send-parts").applyTelegramSendParts(TelegramHandler, { _tgFetch });
+require("./telegram-secure-input-part").applyTelegramSecureInputPart(TelegramHandler);
 
 module.exports = { TelegramHandler };

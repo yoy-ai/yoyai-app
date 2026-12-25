@@ -120,11 +120,15 @@ async function _pmFanOutLocalReply(relay, localReply, localResult, historyRef, t
 }
 
 // SmartRouter priority order (or legacy task1 single-preference fallback).
-function _pmOrderRoutingKeys(relay, allKeys) {
+function _pmOrderRoutingKeys(relay, allKeys, taskText) {
   const routing = relay.config?.routing || {};
   let _srResult = null;
   if (relay.smartRouter) {
-    _srResult = relay.smartRouter.resolve(allKeys, routing);
+    // [2026-12-24] Thread the user message through to SmartRouter so the
+    // content-aware tier ranking (complexity-scorer) actually runs on
+    // background / PM dispatch too — it was silently skipped here because
+    // resolve() was called without taskText (/relay.js:450 already passes it).
+    _srResult = relay.smartRouter.resolve(allKeys, routing, taskText);
     if (_srResult.orderedKeys && _srResult.orderedKeys.length > 0) {
       allKeys = _srResult.orderedKeys;
     }
@@ -336,7 +340,8 @@ function applyPmDispatchMethods(proto) {
     }
 
     // SmartRouter: resolve priority order - honours user's priorityList, failover, return-to-preferred
-    allKeys = _pmOrderRoutingKeys(this, allKeys);
+    // [2026-12-24] pass the message text so tier ranking works here too
+    allKeys = _pmOrderRoutingKeys(this, allKeys, messageData && messageData.text);
 
     // Phase 1 model resolution: deterministically resolve main chat model per provider/key
     const _CODING_PLAN_MODELS = require("../ai/failover").CODING_PLAN_MODELS; // sole owner; inline copy deleted 2026-11-14

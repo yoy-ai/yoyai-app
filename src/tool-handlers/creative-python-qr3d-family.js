@@ -233,9 +233,48 @@ function applyCreativePythonQr3dFamily(ToolExecutor, deps = {}) {
     });
   };
 
-  // ── create_3d_model (trimesh) ──────────────────────────────────
+  // ── create_3d_model — Bob (MIT, vendored) when a Bob-Pipe script is given,
+  //    legacy trimesh keyword path otherwise. ──────────────────────────────
   ToolExecutor.prototype._create3DModel = async function (args) {
-    const { description, format = "glb", output_path } = args || {};
+    const { description, format = "glb", output_path, script, render_cover, spec } = args || {};
+
+    // bob spec [topic] — hand the agent the Bob-Pipe language so it can write a script.
+    if (spec) {
+      const bob = require("../runtime/bob-3d");
+      return await bob.bobSpec(typeof spec === "string" ? spec : undefined);
+    }
+
+    // Bob path: script → model + (by default) a path-traced cover PNG.
+    if (script) {
+      const bob = require("../runtime/bob-3d");
+      if (!bob.bobAvailable()) {
+        return { success: false, error: "Bob binary not vendored for this platform (resources/bob/<platform>)." };
+      }
+      const p = require("path");
+      const safeName = _safeStem(description || "model", "model").slice(0, 40) || "model";
+      const outFile = _resolveArtifactPath(output_path, this._downloadsDir(), `${safeName}.${format}`, null);
+      if (output_path) boundaryFs.mkdirp(p.dirname(outFile));
+      const cover = render_cover === false ? null : outFile.replace(/\.[^.]+$/, "") + ".png";
+      const res = await bob.bobEval({ script, outFile, renderPng: cover || undefined });
+      if (!res.success) return { success: false, error: `Bob: ${res.error}` };
+      if (!boundaryFs.exists(outFile)) return { success: false, error: `3D model file not created at: ${outFile}` };
+      await this._notifyFileSaved(outFile, p.basename(outFile));
+      const attachments = [{ type: "file", path: outFile, name: p.basename(outFile), mimeType: mimeFor(format) }];
+      if (cover && boundaryFs.exists(cover)) {
+        await this._notifyFileSaved(cover, p.basename(cover));
+        attachments.push({ type: "image", path: cover, name: p.basename(cover), mimeType: "image/png" });
+      }
+      return {
+        success: true,
+        path: outFile,
+        verified: true,
+        outcome: "saved",
+        message: `🧊 3D model saved → ${p.basename(outFile)}${cover ? ` · cover ${p.basename(cover)}` : ""}`,
+        attachments,
+        bob: { output: res.output },
+      };
+    }
+
     if (!description) return { success: false, error: "description is required." };
 
     const p = require("path");

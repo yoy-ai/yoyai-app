@@ -4,7 +4,7 @@
  * Boss asked why agent memory feels weak. Measured answer: two modules sized the
  * same history budget on two different formulas.
  *
- *   ACO.calculateBudget = window × profile% × tierScale − 23.5K overhead
+ *   ACO.calculateBudget = (window − 23.5K overhead) × profile%  [CTX-V3 W1-3]
  *   graduated (old)     = window × profile% × 0.6
  *
  * On a 1M heavy session that is 571,500 vs 510,000 — graduated believed it had
@@ -46,24 +46,30 @@ describe("CTX-ALIGN — graduated derives its budget from ACO", () => {
     expect(mainPath).not.toContain("* 0.6");
   });
 
-  it("ACO budget honours the selected profile % (45/55/65 + per-profile ceiling, 2026-12-04)", () => {
-    // Boss directive: a 1M window must NOT be handed 85% of itself. Each tier
-    // is capped so the usable history stays in the range a model actually
-    // reasons well over.
-    //   128K: no ceiling applies, straight window × % − 23,500 overhead
-    expect(ACO.calculateBudget(128000, "light")).toBe(34100); // 128K × 0.45 − 23.5K
-    expect(ACO.calculateBudget(128000, "balanced")).toBe(46900); // 128K × 0.55 − 23.5K
-    expect(ACO.calculateBudget(128000, "heavy")).toBe(59700); // 128K × 0.65 − 23.5K
-    //   200K: still below every ceiling
-    expect(ACO.calculateBudget(200000, "light")).toBe(66500); // 200K × 0.45 − 23.5K
-    expect(ACO.calculateBudget(200000, "balanced")).toBe(86500); // 200K × 0.55 − 23.5K
-    expect(ACO.calculateBudget(200000, "heavy")).toBe(106500); // 200K × 0.65 − 23.5K
-    //   1M: every tier now hits its own ceiling, not 85% of 1M
-    expect(ACO.calculateBudget(1000000, "light")).toBe(216500); // capped at 240K − 23.5K
-    expect(ACO.calculateBudget(1000000, "balanced")).toBe(376500); // capped at 400K − 23.5K
-    expect(ACO.calculateBudget(1000000, "heavy")).toBe(496500); // capped at 520K − 23.5K
-    //   2M heavy: the ceiling holds, it does not scale to 1.3M
-    expect(ACO.calculateBudget(2000000, "heavy")).toBe(496500);
+  it("ACO budget honours the selected profile % (50/65/80, per-profile caps removed, 2026-12-21)", () => {
+    // [CTX-V3 2026-12-21] Boss directive (supersedes the 45/55/65 + 240/400/520K
+    // ceilings): the per-profile absolute caps silently cut a 1M window to
+    // 21.6% / 37.6% / 49.6%, and the compression trigger (pct > profile %) could
+    // never fire because the budget sat far below the trigger. New scheme:
+    // 50 / 65 / 80 % of the window. ONE ceiling (800K = 80% of 1M) guards 2M+
+    // windows only, so no <=1M profile is ever clipped.
+    // [re-anchor 2026-12-21] CTX-V3 W1-3: the % now applies to the USABLE window
+    // (window − 23,500 overhead) instead of "window × % − overhead". Old pins
+    // were 40500 / 59700 / 78900 / 76500 / 106500 / 136500 / 476500 / 626500 / 776500.
+    //   128K: 104,500 usable
+    expect(ACO.calculateBudget(128000, "light")).toBe(52250); // 104.5K × 0.50
+    expect(ACO.calculateBudget(128000, "balanced")).toBe(67925); // 104.5K × 0.65
+    expect(ACO.calculateBudget(128000, "heavy")).toBe(83600); // 104.5K × 0.80
+    //   200K: 176,500 usable
+    expect(ACO.calculateBudget(200000, "light")).toBe(88250); // 176.5K × 0.50
+    expect(ACO.calculateBudget(200000, "balanced")).toBe(114725); // 176.5K × 0.65
+    expect(ACO.calculateBudget(200000, "heavy")).toBe(141200); // 176.5K × 0.80
+    //   1M: 976,500 usable — the profile % is honoured in full (no per-profile cap)
+    expect(ACO.calculateBudget(1000000, "light")).toBe(488250); // 976.5K × 0.50
+    expect(ACO.calculateBudget(1000000, "balanced")).toBe(634725); // 976.5K × 0.65
+    expect(ACO.calculateBudget(1000000, "heavy")).toBe(781200); // 976.5K × 0.80
+    //   2M heavy: the single 800K ceiling holds, it does not scale to 1.58M
+    expect(ACO.calculateBudget(2000000, "heavy")).toBe(800000);
   });
 
   it("zone sizing is derived from the ACO budget (single formula, never drifts)", () => {

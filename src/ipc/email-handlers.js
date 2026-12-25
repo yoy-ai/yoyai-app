@@ -38,7 +38,6 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
 
   // ── AI Assistant modules — real implementations ───────────────────────
   const emailIntelligence = require("../email/email-intelligence");
-  const voiceLearning = require("../email/voice-learning");
   const draftEngine = require("../email/draft-engine");
   const approvalGateway = require("../email/approval-gateway");
   const accountManager = require("../email/account-manager");
@@ -52,23 +51,66 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
     const dataDir = typeof getDATA_DIR === "function" ? getDATA_DIR() : DATA_DIR;
 
     emailIntelligence.init({ dataDir, config: cfg });
-    voiceLearning.init({ dataDir, config: cfg });
     calendarIntelligence.initCalendarIntelligence({ config: cfg, dataDir });
     approvalGateway.init({
       dataDir,
       config: cfg,
       sendFn: async (draft) => {
-        const emailCfg = cfg.integrations?.email || cfg.connectors?.email;
+        let emailCfg = cfg.integrations?.email || cfg.connectors?.email;
+        // [per-account reply routing 2026-12-22] A draft carries the accountId of the
+        // mailbox it came from (draft-engine stamps it from the archive root). Without
+        // this, a reply to an email that arrived in account B left from account A.
+        let acctCreds = null;
+        if (draft && draft.accountId) {
+          try {
+            const c = accountManager.getCredentials(draft.accountId, cfg);
+            if (c && c.email) {
+              acctCreds = c;
+              emailCfg = Object.assign({}, emailCfg, { email: c.email });
+            }
+          } catch (_) {
+            acctCreds = null; // fall back to the single-account legacy path
+          }
+        }
         if (!emailCfg?.email) return { success: false, error: "Email not connected." };
+
+        // [P2 credential parity 2026-12-22] IMAP sync reads the app password from the
+        // connector's encrypted store through the loadImapCredentials bridge. sendFn
+        // read ONLY config — and the connector config holds provider/email/connected
+        // with NO password — so every approvalGateway.approveDraft() died at SMTP auth.
+        // Resolve from the SAME store first; fall back to config for legacy setups.
+        let stored = null;
+        try {
+          stored = typeof deps.loadImapCredentials === "function" ? deps.loadImapCredentials(emailCfg.email) : null;
+        } catch (_) {
+          // best-effort — an unreadable store falls back to the config path
+          stored = null;
+        }
+        const creds = stored?.credentials || {};
+        const smtpPreset = stored?.smtpPreset || null;
+        const smtpPassword =
+          (acctCreds && acctCreds.imapPass) || creds.password || emailCfg.password || emailCfg.appPassword;
+        if (!smtpPassword) {
+          return {
+            success: false,
+            error: "No email password stored — reconnect the email connector.",
+          };
+        }
+        const smtpSecure =
+          emailCfg.smtpSecure !== undefined
+            ? emailCfg.smtpSecure !== false
+            : smtpPreset
+              ? smtpPreset.secure !== false
+              : true;
 
         const nodemailer = require("nodemailer");
         const transporter = nodemailer.createTransport({
-          host: emailCfg.smtpHost || "smtp.gmail.com",
-          port: emailCfg.smtpPort || 465,
-          secure: emailCfg.smtpSecure !== false,
+          host: emailCfg.smtpHost || smtpPreset?.host || "smtp.gmail.com",
+          port: emailCfg.smtpPort || smtpPreset?.port || 465,
+          secure: smtpSecure,
           auth: {
-            user: emailCfg.email,
-            pass: emailCfg.password || emailCfg.appPassword,
+            user: (acctCreds && (acctCreds.imapUser || acctCreds.email)) || creds.email || emailCfg.email,
+            pass: smtpPassword,
           },
         });
 
@@ -92,7 +134,6 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
     _initAIAssistant();
     const cfg = loadConfig();
     draftEngine.init({ config: cfg });
-    voiceLearning.init({ dataDir: DATA_DIR, getDATA_DIR, config: cfg });
   }
 
   // Wire draft engine's execution function after relay starts
@@ -108,7 +149,6 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
   Object.defineProperty(global, "draftEngine", { get: () => draftEngine, configurable: true });
   Object.defineProperty(global, "calendarIntelligence", { get: () => calendarIntelligence, configurable: true });
   Object.defineProperty(global, "approvalGateway", { get: () => approvalGateway, configurable: true });
-  Object.defineProperty(global, "voiceLearning", { get: () => voiceLearning, configurable: true });
 
   // ── Email Sync + OAuth IPC handlers — carved to email-handlers-sync-oauth.js [AME u309]
   applyEmailSyncOAuthZone(ipcMain, {
@@ -132,7 +172,6 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
     loadImapCredentials: deps.loadImapCredentials,
     accountManager,
     emailIntelligence,
-    voiceLearning,
     draftEngine,
     approvalGateway,
     calendarIntelligence,
@@ -163,20 +202,6 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
   ipcMain.handle("ai:get-contact-insights", async (_, emails) => {
     _initAIAssistant();
     return emailIntelligence.getContactInsights(emails);
-  });
-
-  // --- Voice Learning IPC ---
-  ipcMain.handle("ai:learn-voice", async (_, opts) => {
-    _initAIAssistant();
-    const result = await voiceLearning.learnVoice(opts);
-    if (result.success) {
-      const cfg = loadConfig();
-      if (!cfg.aiAssistant) cfg.aiAssistant = {};
-      if (!cfg.aiAssistant.email) cfg.aiAssistant.email = {};
-      cfg.aiAssistant.email.voiceProfile = result.voiceProfile;
-      saveConfig(cfg);
-    }
-    return result;
   });
 
   // --- Draft Engine IPC ---
@@ -212,10 +237,8 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
     return approvalGateway.rejectDraft(draftId);
   });
 
-  ipcMain.handle("ai:cancel-auto-send", async (_, draftId) => {
-    _initDraftEngine();
-    return approvalGateway.cancelAutoSend(draftId);
-  });
+  // ai:cancel-auto-send was removed 2026-12-20 with the trust ladder — nothing
+  // is ever auto-sent, so there is no countdown to cancel.
 
   ipcMain.handle("ai:get-queued-drafts", async () => {
     _initDraftEngine();
@@ -342,71 +365,60 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
       return _fail("save-price-monitors", e);
     }
   });
-  // ── Voice Profile IPC ───────────────────────────────────────────────
-  ipcMain.handle("ai:get-voice-profile", async () => {
-    _initAIAssistant();
-    const profile = voiceLearning.getProfile();
-    return { success: true, profile, learned: !!profile };
-  });
-
-  ipcMain.handle("ai:get-style-prompt", async () => {
-    _initAIAssistant();
-    return { success: true, stylePrompt: voiceLearning.getStylePrompt() };
-  });
-
   ipcMain.handle("ai:get-draft", async (_, draftId) => {
     _initAIAssistant();
     const draft = approvalGateway.getDraftById(draftId);
     return { success: !!draft, draft };
   });
 
-  // ── Trust Level IPC ─────────────────────────────────────────────────
-  ipcMain.handle("ai:get-trust-level", async () => {
-    _initAIAssistant();
-    return approvalGateway.getTrustLevelInfo();
-  });
-
-  ipcMain.handle("ai:set-trust-level", async (_, level) => {
-    _initAIAssistant();
-    const result = approvalGateway.setTrustLevel(level);
-    if (result.success) {
-      const cfg = loadConfig();
-      if (!cfg.aiAssistant) cfg.aiAssistant = {};
-      if (!cfg.aiAssistant.email) cfg.aiAssistant.email = {};
-      cfg.aiAssistant.email.trustLevel = level;
-      saveConfig(cfg);
-    }
-    return result;
-  });
-
-  ipcMain.handle("ai:get-trusted-senders", async () => {
-    _initAIAssistant();
-    return { success: true, senders: approvalGateway.getTrustedSenders() };
-  });
-
-  ipcMain.handle("ai:add-trusted-sender", async (_, { email, level }) => {
-    _initAIAssistant();
-    const result = approvalGateway.addTrustedSender(email, level);
-    if (result.success) {
-      const cfg = loadConfig();
-      saveConfig(cfg);
-    }
-    return result;
-  });
-
-  ipcMain.handle("ai:remove-trusted-sender", async (_, email) => {
-    _initAIAssistant();
-    const result = approvalGateway.removeTrustedSender(email);
-    if (result.success) {
-      saveConfig(loadConfig());
-    }
-    return result;
-  });
+  // ── Trust ladder removed 2026-12-20 (Boss directive) ────────────────
+  // ai:get-trust-level / ai:set-trust-level / ai:get-trusted-senders /
+  // ai:add-trusted-sender / ai:remove-trusted-sender are gone with the
+  // 4-level ladder. One rule now: YOY drafts, the user decides.
 
   // ── Activity Log IPC ────────────────────────────────────────────────
   ipcMain.handle("ai:get-activity-log", async (_, limit) => {
     _initAIAssistant();
     return { success: true, log: approvalGateway.getActivityLog(limit), stats: approvalGateway.getActivityStats() };
+  });
+
+  // ── Calendar: secret iCal URL (no-OAuth path) ────────────────────────
+  // Google OAuth as shipped only grants identity scopes (name + email), so a
+  // Google Calendar sign-in cannot read events. A secret iCal address is the
+  // working read-only path (Google Calendar → Settings → Secret address in
+  // iCal format) — this writer is what makes calendar-intelligence's icsUrl
+  // source reachable without hand-editing config.json.
+  ipcMain.handle("calendar-set-ics-url", async (_, url) => {
+    try {
+      const raw = String(url || "").trim();
+      if (raw && !/^https?:\/\//i.test(raw)) {
+        return {
+          success: false,
+          error:
+            "Enter an https:// iCal link (Google Calendar → Settings → Secret address in iCal format). No Secret address? A Google Workspace admin must allow external calendar sharing.",
+        };
+      }
+      const cfg = loadConfig() || {};
+      if (!cfg.calendar) cfg.calendar = {};
+      cfg.calendar.icsUrl = raw || null;
+      saveConfig(cfg);
+      if (calendarIntelligence && typeof calendarIntelligence.updateConfig === "function") {
+        calendarIntelligence.updateConfig(cfg);
+      }
+      require("../runtime/sdk/user-situation-registry").invalidateSafe();
+      return { success: true, icsUrl: cfg.calendar.icsUrl };
+    } catch (e) {
+      return _fail("calendar-set-ics-url", e);
+    }
+  });
+
+  ipcMain.handle("calendar-get-ics-url", async () => {
+    try {
+      const cfg = loadConfig() || {};
+      return { success: true, icsUrl: (cfg.calendar && cfg.calendar.icsUrl) || null };
+    } catch (e) {
+      return _fail("calendar-get-ics-url", e);
+    }
   });
 
   // ── Calendar Intelligence IPC ───────────────────────────────────────
@@ -697,6 +709,8 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
     // Connected accounts — lets the digest tell "no account connected" from
     // "mailbox checked and empty" (launch-backlog row 195).
     listAccounts: () => accountManager.listAccounts(),
+    // 2026-12-19: today's schedule rides along in the briefing (Boss ask).
+    calendar: calendarIntelligence,
   });
 
   ipcMain.handle("email-digest-get-settings", () => {
@@ -728,6 +742,13 @@ module.exports = function registerEmailHandlers(ipcMain, deps) {
       }
     } catch (_) {
       /* best-effort: broadcast to renderer windows — non-fatal, some may be destroyed */
+    }
+    // [gap B 2026-12-20] Persist the briefing into the active topic history so it
+    // survives reload / topic switch (the DOM bubble alone is ephemeral).
+    try {
+      if (typeof deps.persistDigest === "function") deps.persistDigest(text);
+    } catch (e) {
+      console.warn("[Email] digest persist failed:", e?.message || e);
     }
   };
   digestEngine.onDigest(_broadcastDigest);

@@ -90,6 +90,14 @@ function _emailMemoryBridge(ipcRenderer) {
     vipList: () => ipcRenderer.invoke("email:vip-list"),
     followupDone: (emailId) => ipcRenderer.invoke("email-followup-done", emailId),
     followupSnooze: (emailId, days) => ipcRenderer.invoke("email-followup-snooze", emailId, days),
+    // [2026-12-21] Email Memory bridge — the 4 email:memory-* IPC handlers shipped in
+    // email-handlers.js (build / summary / search / open-items) but were NEVER exposed on
+    // the bridge, so the renderer could not read the long-term index at all (open items =
+    // what still needs the user's reply). Declared in POST_PIN_CHANNELS in the same commit.
+    memoryBuild: (opts) => ipcRenderer.invoke("email:memory-build", opts),
+    memorySummary: (address) => ipcRenderer.invoke("email:memory-summary", address),
+    memorySearch: (query, opts) => ipcRenderer.invoke("email:memory-search", query, opts),
+    memoryOpenItems: (opts) => ipcRenderer.invoke("email:memory-open-items", opts),
     onDigest: (cb) => ipcRenderer.on("email-digest", (_, data) => cb(data)),
     offDigest: () => ipcRenderer.removeAllListeners("email-digest"),
   };

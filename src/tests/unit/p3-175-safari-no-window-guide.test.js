@@ -53,8 +53,12 @@ async function run(action, extra = {}) {
   return ex._browserGovernance("safari_control", { action, ...extra });
 }
 
-// A remedy is "runnable" only if it names a shell command the agent can send.
-const RUNNABLE = /open -a Safari\s+https?:\/\//;
+// [2026-12-24 re-anchor] LANE-WORKFLOW: the remedy is now the backend Playwright lane
+// (automate_browser → web_navigate/web_get_text). "open -a Safari <url>" was removed —
+// that instruction is what made Safari pop open with a website nobody asked to see.
+// Also: user lane via control_user_browser when the user's own Safari is truly needed.
+const RUNNABLE = /automate_browser/;
+const NO_SHELL_SAFARI = /open -a Safari/;
 const FUTILE = /cannot succeed/;
 
 describe("P3-175 — safari_control no-window carries a step the agent can take", () => {
@@ -69,6 +73,8 @@ describe("P3-175 — safari_control no-window carries a step the agent can take"
       expect(r.message).toMatch(RUNNABLE);
       expect(r.message).toMatch(FUTILE);
       expect(r.message).toContain("Chrome lane"); // an escape route, not a wall
+      expect(r.message).not.toMatch(NO_SHELL_SAFARI); // [2026-12-24] never tell the agent to launch Safari
+      expect(r.message).toContain("control_user_browser"); // user lane is the only way to Safari
     }
   });
 
@@ -117,6 +123,9 @@ describe("P3-175 — safari_control no-window carries a step the agent can take"
     // …and the live string does pass both, so the matchers are not vacuous.
     expect(SAFARI_NO_WINDOW_GUIDE).toMatch(RUNNABLE);
     expect(SAFARI_NO_WINDOW_GUIDE).toMatch(FUTILE);
+    // [2026-12-24 re-anchor] the old Guide string (open -a Safari <url>) is no longer the remedy
+    expect(oldGuide).toMatch(NO_SHELL_SAFARI);
+    expect(SAFARI_NO_WINDOW_GUIDE).not.toMatch(NO_SHELL_SAFARI);
   });
 
   test("other governance codes keep their own guidance (no blanket overwrite)", () => {

@@ -47,6 +47,13 @@ class TokenBudgetManager {
     if (this.tierBudgets[tier] !== undefined) return this.tierBudgets[tier];
     // [C771b] unlimited-class aliases must NOT fall into the 500K pro_basic fallback
     if (tier === "unlimited" || tier === "power_user") return Infinity;
+    // [FIX 2026-12-21] null/undefined = DEFERRED resolution (see constructor:
+    // "null = resolve via detection/defer"), NOT an unknown tier. The constructor
+    // calls getBudgetByTier(this.tier) before load()/initUsageData() can resolve
+    // BYO-key detection, which spammed `unknown tier "null"` on every init
+    // (582/day in keep-alive.out) and pre-locked pro_basic 500K. Stay silent here;
+    // the caller reconciles via load() -> _reconcileTier()/initUsageData().
+    if (tier == null) return this.tierBudgets.pro_basic;
     logger.warn(`[Budget] unknown tier "${tier}" — falling back to pro_basic budget`);
     return this.tierBudgets.pro_basic;
   }

@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-23 — PR #5456 merge of origin/main] src/renderer/js/enhanced-capabilities.js touched by the branch; this guard re-run GREEN in the same change (8/8 pass); re-anchored per the guard-drift union rule. No assertion altered.
 /**
  * R103 — email-lang-kb.js split lineage guard (AME Cycle 104, 2026-10-20)
  * 契約: email-lang-lists.js（pinned commit e365f0e5）lines 537-1106 係
@@ -190,4 +191,7 @@ describe("R103 email-lang-kb split lineage (Cycle 104)", () => {
 // email-lang-lists.js / email-lang-kb.js. Verified 2026-12-13: all 8 r103 tests green in the
 // same change, plus the owning w1110-a135 guard (5 passed + 1 expected-fail control).
 // Re-anchored at commit b16aebccc / source pin unchanged.
+// [2026-12-23 re-anchor - guard-drift] enhanced-capabilities.js touched again by PR #5450
+// (video model lists aligned with the only-truth registry). All 8 r103 tests are green,
+// unchanged, in the same change; the behaviour-contract declaration below still stands.
 // guard-drift: behaviour-contract enhanced-capabilities.js

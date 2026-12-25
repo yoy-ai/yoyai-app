@@ -45,7 +45,10 @@ const { getPath } = require("../runtime/paths");
 // ONE shared instance keeps store.setSemantic, the drain worker and the RAM
 // governor pointed at the SAME buffer. init() already dedupes via
 // _initPromise, so repeated initialize() calls across rebuilds are safe.
-const _sharedDCISemantic = new DCISemantic();
+// [2026-12-23] LanceDB runs in a child process — see semantic-owner.js.
+// Evidence: Electron-2026-12-22-213904.ips — SIGABRT inside lancedb native addon
+// on the main thread; a Rust panic calls abort(), which no JS handler can catch.
+const _sharedDCISemantic = require("./semantic-owner").createSharedSemantic();
 
 class DCIPureMemory {
   constructor(dataDir, opts = {}) {

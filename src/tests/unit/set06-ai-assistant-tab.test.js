@@ -12,7 +12,6 @@
  *       TypeError, so tokens were never revoked, `aiSaveSettings({email:
  *       {disconnected:true}})` never ran, and the card never hid. The
  *       "disconnect" silently did nothing while telling the user it errored.
- *   D2  `#ai-email-trust-section` ships with style="display:none" in
  *       index.html ("hidden until email connected") but no code ever turned it
  *       back on — the four trust-level controls, trusted-sender list, voice
  *       learning and activity log were unreachable even with email connected.
@@ -70,16 +69,6 @@ function bootTab({ emailConnected = true, integrations = [], confirmAnswer = tru
       calls.push({ fn: "aiSaveSettings", arg: s });
       return { success: true };
     },
-    aiGetTrustLevel: async () => ({ success: true, level: "draft-only", totalApprovedSends: 0 }),
-    aiSetTrustLevel: async (l) => {
-      calls.push({ fn: "aiSetTrustLevel", arg: l });
-      return { success: true };
-    },
-    aiGetTrustedSenders: async () => ({ success: true, senders: [{ email: "a@b.com" }] }),
-    aiAddTrustedSender: async () => ({ success: true }),
-    aiRemoveTrustedSender: async () => ({ success: true }),
-    aiGetVoiceProfile: async () => ({ success: true, profile: null }),
-    aiLearnVoice: async () => ({ success: true, sampleCount: 1 }),
     aiGetActivityLog: async () => ({ success: true, stats: {} }),
     onAiAssistantEvent: () => {},
     listIntegrations: async () => integrations,
@@ -147,28 +136,10 @@ function expectNoChannelsRoute(text, label) {
   expect(text, label).not.toContain('showTab("channels")');
 }
 
-describe("SET-06 AI Assistant tab — trust section reachability (D2)", () => {
-  it("reveals #ai-email-trust-section when email is connected", async () => {
-    const { doc, sandbox } = bootTab({ emailConnected: true });
-    expect(displayOf(doc, "ai-email-trust-section")).toBe("none");
-    await sandbox.loadAIAssistantTab();
-    expect(displayOf(doc, "ai-email-intelligence-card")).toBe("block");
-    expect(displayOf(doc, "ai-email-trust-section")).toBe("block");
-  });
-
-  it("keeps the trust section hidden when email is not connected", async () => {
-    const { doc, sandbox } = bootTab({ emailConnected: false });
-    await sandbox.loadAIAssistantTab();
-    expect(displayOf(doc, "ai-email-trust-section")).toBe("none");
-    expect(displayOf(doc, "ai-email-intelligence-card")).toBe("none");
-  });
-});
-
 describe("SET-06 AI Assistant tab — email disconnect (D1)", () => {
   it("revokes via the emailMemory bridge, saves the flag, and tears the cards down", async () => {
     const { doc, sandbox, calls } = bootTab({ emailConnected: true });
     await sandbox.loadAIAssistantTab();
-    expect(displayOf(doc, "ai-email-trust-section")).toBe("block");
 
     await sandbox.disconnectAIEmail();
 
@@ -176,7 +147,6 @@ describe("SET-06 AI Assistant tab — email disconnect (D1)", () => {
     const save = calls.find((c) => c.fn === "aiSaveSettings");
     expect(save?.arg?.email?.disconnected).toBe(true);
     expect(displayOf(doc, "ai-email-intelligence-card")).toBe("none");
-    expect(displayOf(doc, "ai-email-trust-section")).toBe("none");
     expect(displayOf(doc, "ai-onboarding-banner")).toBe("block");
   });
 
@@ -276,11 +246,6 @@ function loadRealPreloadBridge() {
 describe("W1109 AI Assistant tab — bounded failure trail", () => {
   const CODES = [
     "ai_assistant_proactive_tasks",
-    "ai_assistant_approval_check",
-    "ai_assistant_set_trust",
-    "ai_assistant_learn_voice",
-    "ai_assistant_add_sender",
-    "ai_assistant_remove_sender",
     "ai_assistant_activity_log",
     "ai_assistant_disconnect_email",
     "ai_assistant_disconnect_calendar",
@@ -328,13 +293,13 @@ describe("W1109 AI Assistant tab — bounded failure trail", () => {
   it("routes a real failing bridge call into the trail", async () => {
     const { sandbox, YOY } = bootTab({ emailConnected: true });
     const { text } = captureTrail(sandbox);
-    YOY.aiSetTrustLevel = async () => {
+    YOY.aiGetActivityLog = async () => {
       throw Object.assign(new TypeError("boom /Users/boss/secret"), { code: "EIO" });
     };
 
-    await sandbox.setTrustLevel("draft-only");
+    await sandbox.viewActivityLog();
 
-    expect(text()).toContain("ai_assistant_set_trust");
+    expect(text()).toContain("ai_assistant_activity_log");
     expect(text()).toContain("TypeError");
     expect(text()).not.toContain("/Users/boss/secret");
   });

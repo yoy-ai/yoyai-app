@@ -27,6 +27,13 @@ on:
     paths:
       - "src/**"
       - ".github/workflows/unit-tests.yml"
+      # [2026-12-25 main-ci-signal-1225] a PR that changes ONLY a workflow file still
+      # changes what the gate runs - and with the filter naming just unit-tests.yml,
+      # PR #5586 (.github/workflows/main-signal.yml only) never triggered this workflow,
+      # so it could never report the required checks and sat BLOCKED forever with
+      # auto-merge armed. Every workflow file can change the gate, so every one of them
+      # must trigger it. Same class of hole as 2026-12-19 mac-noderunner-1219 above.
+      - ".github/workflows/**"
       - "package.json"
       - "package-lock.json"
       # [2026-12-19 mac-noderunner-1219] the node-test gate's own inputs. Without these a PR that changes only

@@ -48,6 +48,12 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 // the only gate is here (main.js onFile has no empty check).
 const MIN_FILE_BYTES = 1;
 const RECENT_PUSH_TTL_MS = 60 * 1000;
+// [2026-12-23] Same-path re-push window. Root cause (Boss report, Eric 05:47/05:55/06:01Z):
+// an agent rewrote the SAME deliverable path 3× over 14 min as it revised the report;
+// the old key `${path}::${size}` let every rewrite through → the user got 3 copies of the
+// same-named Word doc on Telegram. Once a path has been delivered, re-saves of that path are
+// suppressed for this window (the file on disk still updates; only the duplicate push is skipped).
+const SAME_PATH_TTL_MS = 30 * 60 * 1000;
 const SKIP_RE =
   /(^\.|~$|~\$|\.tmp$|\.part$|\.crdownload$|\.swp$|\.DS_Store$|\.pyc$|__pycache__|\.git[\/\\]|node_modules|Thumbs\.db|desktop\.ini)/i;
 
@@ -101,6 +107,15 @@ class WorkspaceOutputWatcher {
     this._timer = null;
     this._startedAt = 0;
     this._recentPushes = new Map(); // "path::size" → ts (mirror of executor dedup)
+    this._lastPushByPath = new Map(); // path → ts (same-path deliverable dedupe, 2026-12-23)
+    // [2026-12-24] path → "mtime:size" of the content last DELIVERED here.
+    // Root cause (Boss: same diagram appeared twice in chat): fs.watch also fires
+    // on metadata events (file opened / attributes / Spotlight), so viewing a
+    // deliverable re-queued it; once SAME_PATH_TTL_MS had passed the same
+    // unchanged file was pushed again (new rich card + new Telegram upload).
+    // Unchanged content must NEVER be delivered twice — the TTL only governs
+    // re-sending CHANGED content.
+    this._deliveredFingerprint = new Map();
     this._started = false;
     this._getExecutor = options.getExecutor || (() => null);
     this._dataDir = options.dataDir || null;
@@ -211,9 +226,7 @@ class WorkspaceOutputWatcher {
       // rejection would escape this timer callback (the class contract promises
       // watcher errors are logged only).
       this._timer = setTimeout(() => {
-        this._flush().catch((e) =>
-          logger.debug(`[WorkspaceWatcher] debounce flush failed: ${e.message}`),
-        );
+        this._flush().catch((e) => logger.debug(`[WorkspaceWatcher] debounce flush failed: ${e.message}`));
       }, DEBOUNCE_MS);
     });
   }
@@ -250,9 +263,7 @@ class WorkspaceOutputWatcher {
       }
     }
     if (this._pending.size) {
-      this._flush().catch((e) =>
-        logger.debug(`[WorkspaceWatcher] sweep flush failed: ${e.message}`),
-      );
+      this._flush().catch((e) => logger.debug(`[WorkspaceWatcher] sweep flush failed: ${e.message}`));
     }
   }
 
@@ -262,13 +273,27 @@ class WorkspaceOutputWatcher {
     this._pending.clear();
 
     const executor = this._getExecutor();
-    if (!executor || typeof executor._notifyFileSaved !== "function") {
+    const hasExecutor = !!executor && typeof executor._notifyFileSaved === "function";
+    // [WOW-ONFILE] onFile is a standalone push path (main.js wires it to
+    // rich-card-ready + Telegram document). Only bail when NEITHER exists —
+    // previously this returned before the onFile check, silently dropping
+    // every shell-generated deliverable (e.g. ffmpeg video) when no executor
+    // was wired.
+    if (!hasExecutor && !this._onFile) {
       logger.debug(`[WorkspaceWatcher] ${items.length} file(s) seen but no executor — skipping push`);
       return;
     }
 
     const now = Date.now();
     for (const [filePath, meta] of items) {
+      // [2026-12-24] Content-identity guard (BEFORE any timing logic): the exact
+      // same bytes already delivered → the event was metadata (open/read), not a
+      // new deliverable. Never re-push regardless of how old the last push is.
+      const fingerprint = `${meta.mtime}:${meta.size}`;
+      if (this._deliveredFingerprint.get(filePath) === fingerprint) {
+        logger.debug(`[WorkspaceWatcher] unchanged content — skip re-push: ${path.basename(filePath)}`);
+        continue;
+      }
       // Double-push guard vs _notifyFileSaved's own dedup (15s) — wider TTL here
       const key = `${filePath}::${meta.size}`;
       const last = this._recentPushes.get(key);
@@ -277,6 +302,29 @@ class WorkspaceOutputWatcher {
       if (this._recentPushes.size > 200) {
         for (const [k, t] of this._recentPushes) {
           if (now - t > RECENT_PUSH_TTL_MS) this._recentPushes.delete(k);
+        }
+      }
+
+      // [2026-12-23] same-path dedupe (Boss: don't duplicate the Word document)
+      const lastByPath = this._lastPushByPath.get(filePath);
+      if (lastByPath && now - lastByPath < SAME_PATH_TTL_MS) {
+        logger.debug(
+          `[WorkspaceWatcher] same-path re-push suppressed (${Math.round((now - lastByPath) / 1000)}s ago) → ${path.basename(filePath)}`,
+        );
+        continue;
+      }
+      this._lastPushByPath.set(filePath, now);
+      // Remember WHICH content we are about to deliver (set before the await so
+      // a concurrent flush for the same event cannot queue a second push).
+      this._deliveredFingerprint.set(filePath, fingerprint);
+      if (this._deliveredFingerprint.size > 500) {
+        // Map preserves insertion order → drop the oldest entries.
+        for (const k of [...this._deliveredFingerprint.keys()].slice(0, this._deliveredFingerprint.size - 500))
+          this._deliveredFingerprint.delete(k);
+      }
+      if (this._lastPushByPath.size > 200) {
+        for (const [k, t] of this._lastPushByPath) {
+          if (now - t > SAME_PATH_TTL_MS) this._lastPushByPath.delete(k);
         }
       }
 

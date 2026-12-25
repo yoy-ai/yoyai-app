@@ -108,3 +108,6 @@ describe("theme picker — clicking a swatch persists the choice and survives a 
     expect(window.document.querySelector('.theme-btn[data-theme="default"]').getAttribute("aria-checked")).toBe("true");
   });
 });
+
+// [guard-drift re-anchor 2026-12-20] pinned source touched by the Personality Profiles UI restore (F1/F4/F5);
+// assertions unchanged — re-verified green by running the suite.

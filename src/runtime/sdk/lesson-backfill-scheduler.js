@@ -9,12 +9,16 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { getPath } = require("../paths"); // CI-RED 2026-10-25: yoy/no-hardcoded-data-paths
+const { getPath, getDciLearningDir } = require("../paths"); // CI-RED 2026-10-25: yoy/no-hardcoded-data-paths
 // [P0-R1 2026-11-02] Reuse the SAME resolver the prompt uses, so the index
 // and the injected title list can never drift apart again.
 const { resolveDnaDir } = require("../loop-engine/dna-loader");
 
-const BACKFILL_VERSION = 3;
+// [lesson-hit 2026-12-22] v4 — dir set gained the fleet hub (internal-docs/learning).
+// MEASURED: hub = 13,383 md on David, only 2,596 in dci_lessons (19.4%) while
+// shared-knowledge/learning and the DNA pack were 100%. Bump re-arms every
+// profile ONCE so the newly-covered dir actually gets embedded.
+const BACKFILL_VERSION = 4;
 
 // [P0-R2 2026-11-02] Weekly re-arm. Before this, a COMPLETED run wrote the flag
 // and nothing ever re-armed it again: lessons captured later (user lesson store,
@@ -55,7 +59,10 @@ function scheduleLessonBackfill({ semantic, dataDir, logger }) {
   //   - never when the index refused everything (total failure).
   try {
     const memRoot = path.join(getPath("profileDir", dataDir), "memories"); // CI-RED 2026-10-25: yoy/no-hardcoded-data-paths
-    const flagPath = path.join(memRoot, "dci", "vectors", ".lessons-backfilled");
+    // [flag-home 2026-12-22] Was memRoot/dci/vectors — the LEGACY stub dir (index-health-probe:
+    // "legacy stub (1 file, 61 bytes, 59.5d old)") while the LIVE index is <dataDir>/vectors
+    // (paths.js dciVectors). The completion flag now sits beside the table it describes.
+    const flagPath = path.join(getPath("dciVectors", dataDir), ".lessons-backfilled");
     let flagState = null;
     try {
       flagState = JSON.parse(fs.readFileSync(flagPath, "utf8"));
@@ -103,6 +110,19 @@ function scheduleLessonBackfill({ semantic, dataDir, logger }) {
       // Disjoint sets → searchLessons() could never return a lesson the model had
       // actually seen. Index the exact directory the prompt reads from.
       const dirs = [memRoot, learnDir];
+      // [lesson-hit 2026-12-22] MEASURED GAP (David, dci_lessons=11,766 rows):
+      // the fleet hub internal-docs/learning was NEVER in this list — 13,383 md
+      // files of which only 2,596 (19.4%) had a vector row, while dci/learning
+      // (7,001) and the DNA pack (145) were 100%. getDciLearningDir() is the SAME
+      // resolver the prompt uses (internal-docs → shared-knowledge → local), so
+      // the index set and the prompt set can never drift apart again.
+      try {
+        const hubDir = getDciLearningDir(dataDir);
+        if (hubDir && !dirs.includes(hubDir)) dirs.push(hubDir);
+      } catch (e) {
+        // Not an empty catch (w1116 ratchet): hub resolve is optional, log why.
+        logger.debug("[SDK:Agent] hub lesson dir resolve failed: " + (e?.message || e));
+      }
       try {
         const dnaDir = resolveDnaDir();
         if (dnaDir) dirs.push(path.join(dnaDir, "lessons"));
@@ -110,45 +130,86 @@ function scheduleLessonBackfill({ semantic, dataDir, logger }) {
         /* non-fatal — memRoot+learnDir still run */
       }
       setTimeout(() => {
-        // 1,000 per boot: 3,476 files would otherwise hold the embedder
-        // for ~30min and fight the live chat for RAM. Resumable, so the
-        // rest is picked up next launch until missing === 0.
-        semantic
-          .backfillLessons(dirs, 1000)
-          .then((r) => {
-            const complete = r.missing === 0 && r.indexed + r.skipped > 0;
-            if (complete) {
-              try {
-                fs.writeFileSync(
-                  flagPath,
-                  JSON.stringify({ at: new Date().toISOString(), v: BACKFILL_VERSION, ...r }),
-                  "utf8",
-                );
-              } catch (_e) {
-                // [LaneB 2026-11-09 b24] §5 — a lost completion flag re-runs
-                // a 1,000-file embed pass on every boot. Count + warn.
-                backfillFlagWriteFailures += 1;
-                _backfillWarnOnce(
-                  logger,
-                  "lesson backfill completion flag write failed — backfill will re-run next launch (" +
-                    (_e?.message || "unknown") +
-                    ")",
-                );
+        // [lesson-coverage 2026-12-22] Was ONE 1,000-file batch per boot.
+        // MEASURED gap: fleet hub alone is 14,801 md → 23,154 lessons on disk,
+        // only 12,988 rows in the index (56%) after a full day of uptime —
+        // finishing needed ~10 restarts. Now the run keeps taking batches in
+        // the background until missing === 0, pausing between batches so the
+        // embedder never fights the live chat for RAM/CPU. Still resumable:
+        // a restart mid-run re-arms the flag and continues from what is
+        // already indexed (dedup by lesson key → 0 re-embeds).
+        const BATCH = 1000;
+        const MAX_BATCHES = 60; // hard ceiling per boot (60k files)
+        const PAUSE_MS = 3000;
+        const acc = { indexed: 0, skipped: 0, total: 0, missing: 0 };
+        let batches = 0;
+        let stalls = 0; // consecutive batches that indexed nothing
+
+        const runBatch = () => {
+          batches += 1;
+          semantic
+            .backfillLessons(dirs, BATCH)
+            .then((r) => {
+              const batchIndexed = r.indexed | 0;
+              acc.indexed += batchIndexed;
+              acc.skipped = r.skipped | 0; // already-indexed count (cumulative from scan)
+              acc.total = r.total | 0;
+              acc.missing = r.missing | 0;
+              const complete = acc.missing === 0 && acc.indexed + acc.skipped > 0;
+              // Stall guard: two batches in a row that index nothing (embedder
+              // down / everything quarantined) → stop instead of spinning.
+              stalls = batchIndexed === 0 ? stalls + 1 : 0;
+              const more = !complete && stalls < 2 && batches < MAX_BATCHES;
+              if (complete) {
+                try {
+                  fs.writeFileSync(
+                    flagPath,
+                    JSON.stringify(
+                      {
+                        at: new Date().toISOString(),
+                        v: BACKFILL_VERSION,
+                        indexed: acc.indexed,
+                        skipped: acc.skipped,
+                        total: acc.total,
+                        missing: 0,
+                      },
+                      "utf8",
+                    ),
+                  );
+                } catch (_e) {
+                  // [LaneB 2026-11-09 b24] §5 — a lost completion flag re-runs
+                  // a 1,000-file embed pass on every boot. Count + warn.
+                  backfillFlagWriteFailures += 1;
+                  _backfillWarnOnce(
+                    logger,
+                    "lesson backfill completion flag write failed — backfill will re-run next launch (" +
+                      (_e?.message || "unknown") +
+                      ")",
+                  );
+                }
               }
-            }
-            logger.debug(
-              "[SDK:Agent] Lesson backfill: " +
-                r.indexed +
-                " indexed / " +
-                r.skipped +
-                " skipped / " +
-                r.missing +
-                " missing of " +
-                r.total +
-                (complete ? " — COMPLETE" : " — will resume next launch"),
-            );
-          })
-          .catch((e) => logger.debug("[SDK:Agent] Lesson backfill non-fatal: " + e.message));
+              logger.debug(
+                "[SDK:Agent] Lesson backfill batch " +
+                  batches +
+                  ": " +
+                  batchIndexed +
+                  " indexed / " +
+                  acc.skipped +
+                  " skipped / " +
+                  acc.missing +
+                  " missing of " +
+                  acc.total +
+                  (complete
+                    ? " — COMPLETE"
+                    : more
+                      ? " — next batch in " + PAUSE_MS + "ms"
+                      : " — stopping, resumes next launch"),
+              );
+              if (more) setTimeout(runBatch, PAUSE_MS);
+            })
+            .catch((e) => logger.debug("[SDK:Agent] Lesson backfill non-fatal: " + e.message));
+        };
+        runBatch();
       }, 45 * 1000); // 45s — embedder boots after first message, not at t=0
     }
   } catch (_) {
@@ -156,4 +217,4 @@ function scheduleLessonBackfill({ semantic, dataDir, logger }) {
   }
 }
 
-module.exports = { scheduleLessonBackfill, __getLaneBBackfillCountersForTest };
+module.exports = { scheduleLessonBackfill, __getLaneBBackfillCountersForTest, BACKFILL_VERSION };

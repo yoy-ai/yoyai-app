@@ -113,7 +113,10 @@ function _resolveProfileDir() {
   try {
     fs.mkdirSync(userDataDir, { recursive: true });
   } catch (e) {
-    noteIssue("profileDirCreateFailed", `profile not creatable (${userDataDir}) — launching anyway: ${(e && e.message) || e}`);
+    noteIssue(
+      "profileDirCreateFailed",
+      `profile not creatable (${userDataDir}) — launching anyway: ${(e && e.message) || e}`,
+    );
   }
   return userDataDir;
 }
@@ -124,21 +127,37 @@ function _resolveUserProfileSource() {
   try {
     const home = os.homedir();
     if (process.platform === "darwin") {
-      return path.join(home, "Library", "Application Support", "Google", "Chrome");
+      return path.join(
+        home,
+        "Library",
+        "Application Support",
+        "Google",
+        "Chrome",
+      );
     }
     if (process.platform === "win32") {
-      const local = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+      const local =
+        process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
       return path.join(local, "Google", "Chrome", "User Data");
     }
     return path.join(home, ".config", "google-chrome");
   } catch (e) {
-    noteIssue("userProfileSourceFailed", `cannot resolve real Chrome profile (${(e && e.message) || e})`);
+    noteIssue(
+      "userProfileSourceFailed",
+      `cannot resolve real Chrome profile (${(e && e.message) || e})`,
+    );
     return null;
   }
 }
 
 // One owner of "which profile subpaths carry a logged-in session".
-const _PROFILE_CARRY = ["Cookies", "Login Data", "Web Data", "Preferences", "History"];
+const _PROFILE_CARRY = [
+  "Cookies",
+  "Login Data",
+  "Web Data",
+  "Preferences",
+  "History",
+];
 
 // One owner of the clone dir path (sibling of the isolated profile dir).
 function _resolveUserProfileCloneDir(isolatedDir) {
@@ -155,7 +174,10 @@ function _listSourceProfiles(srcRoot) {
       if (e.isDirectory() && /^Profile \d+$/.test(e.name)) out.push(e.name);
     }
   } catch (e) {
-    noteIssue("userProfileSourceScanFailed", `cannot list profiles in ${srcRoot} — ${(e && e.message) || e}`);
+    noteIssue(
+      "userProfileSourceScanFailed",
+      `cannot list profiles in ${srcRoot} — ${(e && e.message) || e}`,
+    );
   }
   return out;
 }
@@ -167,13 +189,15 @@ function _readLastUsedProfile(srcRoot) {
   const override = process.env.YOY_CHROME_PROFILE;
   if (override && fs.existsSync(path.join(srcRoot, override))) return override;
   try {
-    const ls = JSON.parse(fs.readFileSync(path.join(srcRoot, "Local State"), "utf8"));
+    const ls = JSON.parse(
+      fs.readFileSync(path.join(srcRoot, "Local State"), "utf8"),
+    );
     const last = ls && ls.profile && ls.profile.last_used;
     if (last && fs.existsSync(path.join(srcRoot, last))) return last;
   } catch (e) {
     noteIssue(
       "userProfileCloneLocalStateFailed",
-      `cannot read last_used from ${srcRoot}/Local State — ${(e && e.message) || e}`
+      `cannot read last_used from ${srcRoot}/Local State — ${(e && e.message) || e}`,
     );
   }
   return null;
@@ -205,7 +229,10 @@ function _seedUserProfileClone(cloneDir) {
         fs.copyFileSync(srcLocalState, path.join(cloneDir, "Local State"));
       }
     } catch (e) {
-      noteIssue("userProfileCloneLocalStateFailed", `Local State not copied — ${(e && e.message) || e}`);
+      noteIssue(
+        "userProfileCloneLocalStateFailed",
+        `Local State not copied — ${(e && e.message) || e}`,
+      );
     }
 
     const lastUsed = _readLastUsedProfile(srcRoot);
@@ -220,7 +247,10 @@ function _seedUserProfileClone(cloneDir) {
       try {
         fs.copyFileSync(from, to);
       } catch (e) {
-        noteIssue("userProfileCloneCopyFailed", `${label} not copied — ${(e && e.message) || e}`);
+        noteIssue(
+          "userProfileCloneCopyFailed",
+          `${label} not copied — ${(e && e.message) || e}`,
+        );
       }
     };
 
@@ -231,11 +261,18 @@ function _seedUserProfileClone(cloneDir) {
       try {
         fs.mkdirSync(dstProfile, { recursive: true });
       } catch (e) {
-        noteIssue("userProfileCloneFailed", `${name} dir not created — ${(e && e.message) || e}`);
+        noteIssue(
+          "userProfileCloneFailed",
+          `${name} dir not created — ${(e && e.message) || e}`,
+        );
         continue;
       }
       for (const file of _PROFILE_CARRY) {
-        seedFile(path.join(srcProfile, file), path.join(dstProfile, file), `${name}/${file}`);
+        seedFile(
+          path.join(srcProfile, file),
+          path.join(dstProfile, file),
+          `${name}/${file}`,
+        );
       }
       // Heavy dirs only for the profile we launch, and only if absent.
       if (lastUsed && name !== lastUsed) continue;
@@ -243,15 +280,25 @@ function _seedUserProfileClone(cloneDir) {
         const from = path.join(srcProfile, dirName);
         if (!fs.existsSync(from)) continue;
         try {
-          fs.cpSync(from, path.join(dstProfile, dirName), { recursive: true, force: false, errorOnExist: false });
+          fs.cpSync(from, path.join(dstProfile, dirName), {
+            recursive: true,
+            force: false,
+            errorOnExist: false,
+          });
         } catch (e) {
-          noteIssue("userProfileCloneCopyFailed", `${name}/${dirName} not fully copied — ${(e && e.message) || e}`);
+          noteIssue(
+            "userProfileCloneCopyFailed",
+            `${name}/${dirName} not fully copied — ${(e && e.message) || e}`,
+          );
         }
       }
     }
     return true;
   } catch (e) {
-    noteIssue("userProfileCloneFailed", `clone seed failed (${cloneDir}) — ${(e && e.message) || e}`);
+    noteIssue(
+      "userProfileCloneFailed",
+      `clone seed failed (${cloneDir}) — ${(e && e.message) || e}`,
+    );
     return false;
   }
 }
@@ -267,26 +314,29 @@ function _pickCloneProfileDirectory(cloneDir) {
     if (fs.existsSync(localState)) {
       const ls = JSON.parse(fs.readFileSync(localState, "utf8"));
       const lastUsed = ls && ls.profile && ls.profile.last_used;
-      if (lastUsed && fs.existsSync(path.join(cloneDir, lastUsed))) return lastUsed;
+      if (lastUsed && fs.existsSync(path.join(cloneDir, lastUsed)))
+        return lastUsed;
     }
   } catch (e) {
     noteIssue(
       "userProfileCloneLocalStateFailed",
-      `Local State unreadable in ${cloneDir} — falling back to a directory scan (${(e && e.message) || e})`
+      `Local State unreadable in ${cloneDir} — falling back to a directory scan (${(e && e.message) || e})`,
     );
   }
   try {
-    if (fs.existsSync(path.join(cloneDir, "Default", "Preferences"))) return "Default";
+    if (fs.existsSync(path.join(cloneDir, "Default", "Preferences")))
+      return "Default";
     const entries = fs.readdirSync(cloneDir, { withFileTypes: true });
     for (const e of entries) {
       if (!e.isDirectory()) continue;
       if (!/^Profile \d+$/.test(e.name)) continue;
-      if (fs.existsSync(path.join(cloneDir, e.name, "Preferences"))) return e.name;
+      if (fs.existsSync(path.join(cloneDir, e.name, "Preferences")))
+        return e.name;
     }
   } catch (e) {
     noteIssue(
       "userProfileCloneFailed",
-      `profile directory scan failed in ${cloneDir} — letting Chrome choose (${(e && e.message) || e})`
+      `profile directory scan failed in ${cloneDir} — letting Chrome choose (${(e && e.message) || e})`,
     );
   }
   return null;
@@ -356,7 +406,10 @@ function _buildLaunchArgs(binary, userDataDir) {
       if (pinned) args.push(`--profile-directory=${pinned}`);
     }
     if (!seeded) {
-      noteIssue("userProfileCloneFailed", `user-profile clone not seeded (${cloneDir}) — CDP will work but logins may be missing`);
+      noteIssue(
+        "userProfileCloneFailed",
+        `user-profile clone not seeded (${cloneDir}) — CDP will work but logins may be missing`,
+      );
     }
   }
   return { args, useRealProfile, isHeadlessShell };
@@ -383,18 +436,37 @@ async function _ensureDebuggableInstance(useRealProfile, isHeadlessShell) {
   // browser. Non-destructive by construction — no probe, no kill, no wait.
   if (useRealProfile && !isHeadlessShell) {
     logger?.info?.(
-      "[CDP] real-profile mode: attaching via cloned profile — the user's own Chrome is left untouched"
+      "[CDP] real-profile mode: attaching via cloned profile — the user's own Chrome is left untouched",
     );
   }
 }
 
 async function launchChromeWithDebug() {
+  // [2026-12-25 ROOT FIX] Never spawn the real Chrome from a unit-test run.
+  // Crash reports (coalition com.yoy.pr-gate-sweep / com.yoy.main-fullsuite)
+  // showed Chrome instances launched by vitest crashing hours later with
+  // EXC_BREAKPOINT → macOS "Google Chrome quit unexpectedly" dialogs on the Mac.
+  // Launch-chain tests that stub child_process set YOY_TEST_ALLOW_CHROME_LAUNCH=1.
+  if (process.env.VITEST && process.env.YOY_TEST_ALLOW_CHROME_LAUNCH !== "1") {
+    return {
+      ok: false,
+      error:
+        "Chrome launch disabled during tests (set YOY_TEST_ALLOW_CHROME_LAUNCH=1 for a stubbed launch-chain test).",
+    };
+  }
   const binary = findChromeBinary();
   if (!binary) {
-    return { ok: false, error: "No Chrome/Edge/Chromium binary found. Install Chrome or switch to Playwright mode." };
+    return {
+      ok: false,
+      error:
+        "No Chrome/Edge/Chromium binary found. Install Chrome or switch to Playwright mode.",
+    };
   }
   const userDataDir = _resolveProfileDir();
-  const { args, useRealProfile, isHeadlessShell } = _buildLaunchArgs(binary, userDataDir);
+  const { args, useRealProfile, isHeadlessShell } = _buildLaunchArgs(
+    binary,
+    userDataDir,
+  );
   await _ensureDebuggableInstance(useRealProfile, isHeadlessShell);
 
   try {
@@ -426,9 +498,15 @@ async function launchChromeWithDebug() {
       attempts++;
     }
     if (spawnErr) {
-      return { ok: false, error: `Failed to launch Chrome: ${spawnErr.message}` };
+      return {
+        ok: false,
+        error: `Failed to launch Chrome: ${spawnErr.message}`,
+      };
     }
-    return { ok: false, error: "Chrome launched but CDP port not responding after 15s" };
+    return {
+      ok: false,
+      error: "Chrome launched but CDP port not responding after 15s",
+    };
   } catch (e) {
     return { ok: false, error: `Failed to launch Chrome: ${e.message}` };
   }
@@ -459,11 +537,20 @@ async function probeCDPIdentity(baseUrl = `http://${CDP_HOST}:${CDP_PORT}`) {
     const data = await res.json();
     const browser = String((data && data.Browser) || "");
     if (!/chrome|chromium|edg|brave|vivaldi|opera|arc/i.test(browser)) {
-      return { ok: false, error: `Browser field is not Chromium: ${browser || "(empty)"}` };
+      return {
+        ok: false,
+        error: `Browser field is not Chromium: ${browser || "(empty)"}`,
+      };
     }
     return { ok: true, browser };
   } catch (e) {
-    return { ok: false, error: e && e.name === "AbortError" ? "timeout" : (e && e.message) || "probe failed" };
+    return {
+      ok: false,
+      error:
+        e && e.name === "AbortError"
+          ? "timeout"
+          : (e && e.message) || "probe failed",
+    };
   } finally {
     clearTimeout(t);
   }
@@ -478,18 +565,87 @@ function classifyAttachedCmdline(cmdline) {
   const m = /--user-data-dir=(\S+)/.exec(String(cmdline || ""));
   const dir = m ? m[1] : "";
   if (!dir) return { instance: "user-default", userDataDir: null };
-  return { instance: /chrome-user-clone/.test(dir) ? "yoy-clone" : "other-profile", userDataDir: dir };
+  return {
+    instance: /chrome-user-clone/.test(dir) ? "yoy-clone" : "other-profile",
+    userDataDir: dir,
+  };
 }
 
 async function probeAttachedInstance() {
   try {
     const { execSync } = require("child_process");
-    const pid = String(execSync(`lsof -nP -iTCP:${CDP_PORT} -sTCP:LISTEN -t`, { encoding: "utf8" })).trim().split(/\s+/)[0];
+    const pid = String(
+      execSync(`lsof -nP -iTCP:${CDP_PORT} -sTCP:LISTEN -t`, {
+        encoding: "utf8",
+      }),
+    )
+      .trim()
+      .split(/\s+/)[0];
     if (!pid) return { ok: false, error: "no listener pid" };
     const cmd = execSync(`ps -o command= -p ${pid}`, { encoding: "utf8" });
     return { ok: true, pid: Number(pid), ...classifyAttachedCmdline(cmd) };
   } catch (e) {
     return { ok: false, error: (e && e.message) || "probe failed" };
+  }
+}
+
+// ── [2026-12-22] Usability probe — a Chromium on the port is not a DRIVABLE browser ──
+// ROOT CAUSE (2026-12-22 post-mortem): the user's real Chrome (no debug flag)
+// cannot be attached, and the shared port ${CDP_PORT} was held by ANOTHER agent
+// instance's windowless clone (--no-startup-window -> 0 page targets). This
+// function still answered { alreadyRunning: true } so every CDP call read 0
+// tabs and the whole automation reported "no browser".
+async function probePageTargets(baseUrl = `http://${CDP_HOST}:${CDP_PORT}`) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 1500);
+  try {
+    const res = await fetch(`${baseUrl}/json/list`, { signal: ctl.signal });
+    if (!res.ok) return { ok: false, count: 0, error: `HTTP ${res.status}` };
+    const list = await res.json();
+    const pages = Array.isArray(list)
+      ? list.filter((x) => x && x.type === "page")
+      : [];
+    return {
+      ok: true,
+      count: pages.length,
+      pages: pages.map((p) => ({ url: p.url || "", title: p.title || "" })),
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      count: 0,
+      error:
+        e && e.name === "AbortError"
+          ? "timeout"
+          : (e && e.message) || "probe failed",
+    };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function openBlankPageTarget(baseUrl = `http://${CDP_HOST}:${CDP_PORT}`) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 3000);
+  try {
+    // Chrome 111+ requires PUT on /json/new
+    const res = await fetch(`${baseUrl}/json/new?about:blank`, {
+      method: "PUT",
+      signal: ctl.signal,
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    const data = await res.json().catch(() => null);
+    return { ok: true, targetId: data && data.id ? data.id : null };
+  } catch (e) {
+    return {
+      ok: false,
+      error:
+        e && e.name === "AbortError"
+          ? "timeout"
+          : (e && e.message) || "open failed",
+    };
+  } finally {
+    clearTimeout(t);
   }
 }
 
@@ -501,7 +657,31 @@ async function ensureChromeWithDebug() {
     if (id.ok) {
       const inst = await probeAttachedInstance();
       if (!inst.ok) noteIssue("instanceProbeFailed", inst.error);
-      return { ok: true, port: CDP_PORT, alreadyRunning: true, attached: inst };
+      // [2026-12-22] Usability gate: a Chromium on the port is not proof the
+      // browser is drivable (0 page targets = windowless clone from another
+      // agent instance). Try to open a blank tab; still 0 -> fail honestly.
+      let pages = await probePageTargets();
+      if (pages.ok && pages.count === 0) {
+        const opened = await openBlankPageTarget();
+        if (opened.ok) pages = await probePageTargets();
+        if (pages.count === 0) {
+          noteIssue("attachedNoPages", inst && inst.userDataDir);
+          return {
+            ok: false,
+            port: CDP_PORT,
+            attached: inst,
+            pages: 0,
+            error: `CDP port ${CDP_PORT} is held by a Chromium with 0 page targets (instance=${(inst && inst.instance) || "unknown"}${inst && inst.userDataDir ? `, user-data-dir=${inst.userDataDir}` : ""}) — not a drivable browser. Usually another agent instance's windowless clone (--no-startup-window). Free the port (close that clone) and retry.`,
+          };
+        }
+      }
+      return {
+        ok: true,
+        port: CDP_PORT,
+        alreadyRunning: true,
+        attached: inst,
+        pages: pages.count,
+      };
     }
     return {
       ok: false,
@@ -512,22 +692,29 @@ async function ensureChromeWithDebug() {
 
   if (_launchPromise) return _launchPromise; // dedupe concurrent callers
 
-  if (_launchFailedAt && Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS) {
+  if (
+    _launchFailedAt &&
+    Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS
+  ) {
     return {
       ok: false,
-      error: "Chrome CDP launch previously failed — cooldown active (prevents window spam).",
+      error:
+        "Chrome CDP launch previously failed — cooldown active (prevents window spam).",
     };
   }
 
-  cdpState.set("_launchPromise", (async () => {
-    try {
-      const r = await launchChromeWithDebug();
-      cdpState.set("_launchFailedAt", r && r.ok ? 0 : Date.now());
-      return r;
-    } finally {
-      cdpState.set("_launchPromise", null);
-    }
-  })());
+  cdpState.set(
+    "_launchPromise",
+    (async () => {
+      try {
+        const r = await launchChromeWithDebug();
+        cdpState.set("_launchFailedAt", r && r.ok ? 0 : Date.now());
+        return r;
+      } finally {
+        cdpState.set("_launchPromise", null);
+      }
+    })(),
+  );
 
   return cdpState.get("_launchPromise");
 }
@@ -538,13 +725,16 @@ module.exports = {
     for (const k of Object.keys(launchIssues)) launchIssues[k] = 0;
     for (const k of Object.keys(_warnedIssues)) delete _warnedIssues[k];
   },
-  __laneBProfileWarnOnceForTest: (e) => noteIssue("profileDataDirFailed", _profileTmpDetail(e)),
+  __laneBProfileWarnOnceForTest: (e) =>
+    noteIssue("profileDataDirFailed", _profileTmpDetail(e)),
   CDP_PORT,
   isCDPPortOpen,
   launchChromeWithDebug,
   ensureChromeWithDebug,
   probeCDPIdentity,
   probeAttachedInstance,
+  probePageTargets,
+  openBlankPageTarget,
   classifyAttachedCmdline,
   LAUNCH_FAIL_COOLDOWN_MS,
 };

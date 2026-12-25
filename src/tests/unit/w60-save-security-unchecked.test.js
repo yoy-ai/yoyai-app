@@ -136,3 +136,7 @@ it("app control derives from desktopAutomation alone (no third switch)", () => {
 
 // [guard-drift re-anchor 2026-12-19] src/renderer/js/security-safety.js touched by the Security-tab MCP switch removal;
 // assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20] src/renderer/js/security-safety.js touched by the F1 window-export fix (onSoftwareControlToggle);
+// assertions unchanged — re-verified green by running the suite.
+// [guard-drift re-anchor 2026-12-20g] src/renderer/index.html + src/renderer/js/security-safety.js touched by the security-banner copy fix (PR #5269); this guard's assertions were re-run green in the same change — re-anchored per the guard-drift union rule.

@@ -2,7 +2,7 @@
   "_note": "sha256 content snapshot (Charles 11:05 directive 2026-11-13). Update ONLY via YOY_PIN_UPDATE=1 in the SAME PR as the sanctioned refactor; structural assertions stay unconditional.",
   "pin_commit": "d0281d6f",
   "note": "creative-doc-family _createDocument live zone (post #3522 boundary-fs conversion)",
-  "bytes": 30160,
-  "lines": 705,
-  "sha256": "4531a951b856147acf273261512f9a00ceac94f393ee461e9d827dd7b9f545be"
+  "bytes": 30280,
+  "lines": 709,
+  "sha256": "8d9ab0350361fa72c10be86385f82ad2533c3e29dacab355f677d00ad703a425"
 }

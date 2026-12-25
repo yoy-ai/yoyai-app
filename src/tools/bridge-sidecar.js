@@ -110,6 +110,8 @@ function _handleControl(req, res) {
 }
 
 let _externalStatusAt = 0;
+let _externalFirstTick = null;
+let _externalProbeAt = 0;
 
 /** One loopback HTTP request to the bridge control route. Never throws. */
 function _httpControl(method, pathname, bodyObj, timeoutMs) {
@@ -161,18 +163,38 @@ function _httpControl(method, pathname, bodyObj, timeoutMs) {
 
 /** Keep a fresh snapshot of the owning process's status so sync status() stays honest. */
 function _startExternalPoll() {
-  if (_externalPollTimer) return;
-  const tick = () => {
+  if (_externalPollTimer) return _externalFirstTick || Promise.resolve(null);
+  const tick = () =>
     _httpControl("GET", "/control/status", null, 2000).then((r) => {
       if (r && r.ok) {
         _externalStatus = r;
         _externalStatusAt = Date.now();
       }
+      return r;
     });
-  };
-  tick();
+  _externalFirstTick = tick();
   _externalPollTimer = setInterval(tick, 1500);
   if (_externalPollTimer.unref) _externalPollTimer.unref();
+  return _externalFirstTick;
+}
+
+/** [2026-12-19] Lazy one-shot probe for sync status(): a process that never called
+ *  ensureSidecar() (the common case — the watchdog owns 8771) had no idea the bridge was
+ *  owned elsewhere, so it reported extensionConnected:false — a LIE. Rate-limited; if the
+ *  owner answers we adopt it and keep polling, so the NEXT status() call is honest. */
+function _probeExternalOnce(minIntervalMs = 5000) {
+  if (_externalOwner || isRunning()) return;
+  const now = Date.now();
+  if (now - _externalProbeAt < minIntervalMs) return;
+  _externalProbeAt = now;
+  _httpControl("GET", "/control/status", null, 1500).then((r) => {
+    if (r && r.ok) {
+      _externalOwner = true;
+      _externalStatus = r;
+      _externalStatusAt = Date.now();
+      _startExternalPoll();
+    }
+  });
 }
 
 function _tokenPath() {
@@ -341,14 +363,18 @@ function ensureSidecar() {
       // bridgeCall() tell the truth instead of reporting "extension-not-connected".
       if (e && e.code === "EADDRINUSE") {
         _externalOwner = true;
-        _startExternalPoll();
-        resolve({
-          ok: true,
-          alreadyRunning: true,
-          externalOwner: true,
-          port: BRIDGE_PORT,
-          hint: "another YOY process owns the bridge — proxying status/calls to it",
-        });
+        // [2026-12-19] wait for the FIRST snapshot before resolving: previously the caller got
+        // externalOwner:true while the snapshot was still empty → status() said
+        // extensionConnected:false for up to one poll interval (the same lie, one layer down).
+        Promise.resolve(_startExternalPoll()).then(() =>
+          resolve({
+            ok: true,
+            alreadyRunning: true,
+            externalOwner: true,
+            port: BRIDGE_PORT,
+            hint: "another YOY process owns the bridge — proxying status/calls to it",
+          }),
+        );
         return;
       }
       resolve({
@@ -419,6 +445,11 @@ async function bridgeCall(cmd = {}, opts = {}) {
 
 /** Status for diagnostics + the install flow. Never throws. */
 function status() {
+  if (!_externalOwner && !isRunning()) {
+    // [2026-12-19] neither owning the port nor probed yet — never claim the extension is absent.
+    // Kick a rate-limited probe so the next call knows the truth.
+    _probeExternalOnce();
+  }
   if (_externalOwner) {
     const snap = _externalStatus || {};
     return {
@@ -438,12 +469,18 @@ function status() {
       snapshotAgeMs: _externalStatusAt ? Date.now() - _externalStatusAt : null,
     };
   }
+  const localOwner = isRunning();
   return {
     ok: true,
-    sidecarRunning: isRunning(),
+    sidecarRunning: localOwner,
     port: BRIDGE_PORT,
     bind: "127.0.0.1",
-    extensionConnected: extensionConnected(),
+    // honesty: with no listener of our own we cannot see the extension — null (unknown), not false.
+    extensionConnected: localOwner ? extensionConnected() : null,
+    ownershipKnown: localOwner,
+    hint: localOwner
+      ? undefined
+      : "no bridge listener in this process yet — probed the current owner; call browser_bridge action=ensure for a definitive answer",
     extensionVersion: _ext ? _ext.version : null,
     connectedSince: _ext ? new Date(_ext.since).toISOString() : null,
     pendingCalls: _pending.size,

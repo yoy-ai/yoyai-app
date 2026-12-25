@@ -52,7 +52,7 @@ node -e '
 const fs=require("fs"),https=require("https");
 const local=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
 const lv=(local._meta&&local._meta.version)||local.version||"0";
-const url=process.env.YOY_REGISTRY_URL||"https://raw.githubusercontent.com/yoy-ai/registry/main/ai-model-registry.json";
+const url=process.env.YOY_REGISTRY_URL||"https://yoy-registry.pages.dev/ai-model-registry.json";
 const done=(o)=>{console.log(JSON.stringify(o));};
 https.get(url,{timeout:15000},(res)=>{let d="";res.on("data",c=>d+=c);res.on("end",()=>{
   let rv="?";try{const j=JSON.parse(d);rv=(j._meta&&j._meta.version)||j.version||"?";}catch(_){}
@@ -90,7 +90,7 @@ node -e '
 const fs=require("fs"),https=require("https");
 const p="src/ai/ai-model-registry.json";
 const local=JSON.parse(fs.readFileSync(p,"utf8"));
-const url=process.env.YOY_REGISTRY_URL||"https://raw.githubusercontent.com/yoy-ai/registry/main/ai-model-registry.json";
+const url=process.env.YOY_REGISTRY_URL||"https://yoy-registry.pages.dev/ai-model-registry.json";
 https.get(url,{timeout:20000},(res)=>{let d="";res.on("data",c=>d+=c);res.on("end",()=>{
   const cloud=JSON.parse(d);
   const out=JSON.parse(JSON.stringify(local));

@@ -37,8 +37,36 @@ const TRIVIAL_TURN_WORDS = 12; // a real request needs more words than this
 // "Please continue" is 15 chars / 2 words, so the length heuristic classified it
 // as trivial and cut the live view to the trivial cap at the exact moment the
 // agent most needs the task context. Continue-class turns keep the full 60K lens.
-const CONTINUE_CMD_RX =
-  /^(?:please\s+|pls\s+)?(?:continue|cont\.?|go\s+on|go\s+ahead|carry\s+on|keep\s+going|resume|proceed|next|照跑|繼續跑|继续跑|繼續|继续|再跑|放行)\s*[!！。.…]*$/i;
+// [2026-12-24] ReDoS fix: the single (please)?(cmd) + trailing-punctuation-star regex
+// was flagged security/detect-unsafe-regex (nested optional groups -> exponential
+// backtracking on a long punctuation tail). Same accepted set, linear time:
+// normalise, then look the literal up in a Set.
+const CONTINUE_CMDS = new Set([
+  "continue",
+  "cont",
+  "go on",
+  "go ahead",
+  "carry on",
+  "keep going",
+  "resume",
+  "proceed",
+  "next",
+  "照跑",
+  "繼續跑",
+  "继续跑",
+  "繼續",
+  "继续",
+  "再跑",
+  "放行",
+]);
+function _isContinueCommand(raw) {
+  if (typeof raw !== "string") return false;
+  let s = raw.trim().toLowerCase();
+  s = s.replace(/^(?:please|pls)\s+/, "");
+  s = s.replace(/[\s!！。.…]+$/, "");
+  s = s.replace(/\s+/g, " ");
+  return CONTINUE_CMDS.has(s);
+}
 
 /** Env override wins (operator-set), else the platform default. */
 function _liveViewMaxTokens() {
@@ -59,7 +87,7 @@ function _isTrivialTurn(text) {
   if (t.length > TRIVIAL_TURN_CHARS) return false;
   if (t.includes("?")) return false;
   if (t.split(/\s+/).filter(Boolean).length > TRIVIAL_TURN_WORDS) return false;
-  if (CONTINUE_CMD_RX.test(t)) return false; // [w1222] continuation ≠ trivial
+  if (_isContinueCommand(t)) return false; // [w1222] continuation ≠ trivial
   return true;
 }
 

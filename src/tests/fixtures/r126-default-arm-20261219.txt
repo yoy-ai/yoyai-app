@@ -1,0 +1,21 @@
+    // ── MCP: check MCP Manager for external tools ──────────────────
+    // (no separate MCP security flag since 2026-12-19 — per-server
+    // on/off lives in Extensions; Safe Mode blocks MCP tools upstream)
+    if (global.mcpManager?.hasTool(toolName)) {
+      logger.debug(`[ToolExecutor] MCP tool dispatch: ${toolName}`);
+      return await global.mcpManager.executeTool(toolName, args);
+    }
+    // ── AppControl: gated by appControl security flag ─────────────
+    if (this._dynamicRegistry?.has(toolName)) {
+      if (!this.checkSecurity("appControl")) {
+        logger.debug(`[ToolExecutor] BLOCKED: ${toolName} — App Control disabled in YOY app Security settings`);
+        return {
+          success: false,
+          blocked: true,
+          error: "🔒 App Control is disabled. Enable it in YOY app Settings → 🔐 Security.",
+        };
+      }
+      logger.debug(`[ToolExecutor] AppControl dispatch (switch default): ${toolName}`);
+      return await this._dynamicRegistry.execute(toolName, args);
+    }
+    return { success: false, error: `Tool not implemented: ${toolName}` };

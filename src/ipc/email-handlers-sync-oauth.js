@@ -68,6 +68,35 @@ function _reindexAfterSync(fileAgent) {
         /* best-effort — post-sync fileAgent re-index; sync result unaffected; non-fatal; safe to ignore */
       }
     }
+    // [HUGO 2026-12-21] EmailMemory (per-contact/per-thread long-term memory) was
+    // instantiated and its 4 IPC handlers were registered, but NOTHING ever called
+    // buildIndex() — email-memory-state.json was never written (verified absent on
+    // disk), so the whole memory layer was dead wiring. Build it after every sync
+    // that actually landed mail; best-effort so a memory failure never fails sync.
+    // [2026-12-22] SELF-HEAL: buildIndex() ran ONLY when a sync landed new mail
+    // (result.processed > 0). An already-archived mailbox syncs with processed = 0 on
+    // every tick, so an index that was never built (or whose state file was lost)
+    // stayed empty forever — every email_memory call answered "Email memory is empty".
+    // Build when mail landed OR when the index is still empty. Best-effort, exactly
+    // as before: a memory failure never fails the sync.
+    const mem = global.__emailMemory;
+    if (typeof mem?.buildIndex === "function") {
+      let indexEmpty = false;
+      try {
+        const st = typeof mem.stats === "function" ? mem.stats() : null;
+        indexEmpty = !st || !(st.processed > 0);
+      } catch (_) {
+        /* best-effort — unreadable stats() leaves the processed>0 rule below unchanged; safe to ignore */
+      }
+      if (result.processed > 0 || indexEmpty) {
+        try {
+          const r = await mem.buildIndex({});
+          if (r && r.error) console.warn("[EmailMemory] post-sync buildIndex: " + r.error);
+        } catch (e) {
+          console.warn("[EmailMemory] post-sync buildIndex failed (non-fatal): " + e.message);
+        }
+      }
+    }
   };
 }
 
@@ -83,10 +112,21 @@ function registerAccountHandlers(ipcMain, ctx) {
     }
   });
 
+  // [usr 2026-12-22] Any account mutation must drop the user-situation cache so
+  // the next prompt turn sees the new state (connect Gmail → not stale for 60s).
+  const _usrInvalidate = () => {
+    try {
+      require("../runtime/sdk/user-situation-registry").invalidate();
+    } catch (e) {
+      console.debug("[usr] invalidate skipped:", (e && e.message) || e);
+    }
+  };
+
   ipcMain.handle("email-accounts-add", async (_, acct) => {
     try {
       const res = accountManager.addAccount(acct || {});
       if (res.success) {
+        _usrInvalidate();
         // trigger initial sync for the new account in background (non-blocking)
         setImmediate(() => {
           try {
@@ -104,7 +144,9 @@ function registerAccountHandlers(ipcMain, ctx) {
 
   ipcMain.handle("email-accounts-remove", (_, { id }) => {
     try {
-      return accountManager.removeAccount(id);
+      const res = accountManager.removeAccount(id);
+      if (!res || res.success !== false) _usrInvalidate();
+      return res;
     } catch (e) {
       return _fail(e);
     }
@@ -112,7 +154,9 @@ function registerAccountHandlers(ipcMain, ctx) {
 
   ipcMain.handle("email-accounts-set-enabled", (_, { id, enabled }) => {
     try {
-      return accountManager.setEnabled(id, enabled);
+      const res = accountManager.setEnabled(id, enabled);
+      if (!res || res.success !== false) _usrInvalidate();
+      return res;
     } catch (e) {
       return _fail(e);
     }
@@ -136,15 +180,23 @@ function registerSyncStartHandler(ipcMain, ctx) {
   const progressPing = _progressPing(BrowserWindow);
   const reindexAfterSync = _reindexAfterSync(fileAgent);
 
-  ipcMain.handle("email-sync-start", async (_, opts = {}) => {
+  // [AUTOSYNC 2026-12-21 Hugo] The sync body became a named function so the
+  // auto-sync scheduler can run the SAME code path without going through IPC.
+  async function runEmailSync(opts = {}) {
     try {
       const cfg = loadConfig();
       const emailCfg = cfg.integrations?.email || cfg.connectors?.email;
       const hasRefreshToken = cfg.emailMemory?.oauthRefreshToken || cfg.connectors?.email?.oauthRefreshToken;
+      // [email-sync-wiring] Orphaned OAuth tokens must not hijack an IMAP account.
+      // A disconnect deletes emailMemory.oauthEmail but leaves the refresh token behind, so
+      // keying on the token alone sent an app-password mailbox down the OAuth branch and its
+      // IMAP sync never ran. OAuth is the path only when the token set still names its mailbox.
+      const oauthOwner = cfg.emailMemory?.oauthEmail || null;
+      const oauthUsable = !!(hasRefreshToken && oauthOwner && (!emailCfg?.email || oauthOwner === emailCfg.email));
       const archiveDir = path.join(getPath("knowledgeSource", DATA_DIR), "email-archive");
 
-      if (hasRefreshToken) {
-        const emailAddr = cfg.emailMemory?.oauthEmail || emailCfg?.email;
+      if (oauthUsable) {
+        const emailAddr = oauthOwner;
         if (!emailAddr) return { error: "Email address not found. Re-connect via Google Sign-in." };
 
         const oauthToken = await _validTokenWithPersist(gmailOAuth, loadConfig, saveConfig, cfg);
@@ -152,18 +204,26 @@ function registerSyncStartHandler(ipcMain, ctx) {
           return { error: "OAuth token expired or invalid. Please reconnect via Google Sign-in." };
         }
 
-        const result = await gmailSync.sync({
-          mode: "oauth",
-          email: emailAddr,
-          accessToken: oauthToken.accessToken,
+        // Gmail API mode: the token lives on the sync owner and the API entry point is
+        // syncViaAPI(). sync() is IMAP-only and answers "No credentials configured".
+        gmailSync.setAccessToken(oauthToken.accessToken);
+        const result = await gmailSync.syncViaAPI({
           since: opts.since || "3m",
-          folders: opts.folders,
           maxMessages: opts.maxMessages || 10000,
           outputDir: archiveDir,
           onProgress: progressPing,
         });
 
         await reindexAfterSync(result);
+        try {
+          // [usap-writeside] the sync that just brought mail in is work we DID —
+          // it must reach the user-situation ledger or the next session starts blind.
+          require("../email/sync-usap-recorder").recordSyncToUsap(result, {
+            account: emailAddr || "",
+          });
+        } catch (e) {
+          console.debug("[email-sync] usap record skipped:", (e && e.message) || e); // fail-open
+        }
         return result;
       }
 
@@ -206,6 +266,14 @@ function registerSyncStartHandler(ipcMain, ctx) {
           // password to a guessed server.
           return { error: "IMAP server not configured. Set the IMAP server for this address in Settings → Email." };
         }
+        // [email-sync-wiring] sync() reads this._credentials, which only configure() sets —
+        // and nothing in the app ever called it, so every IMAP sync answered
+        // "No credentials configured" in 0 ms and no email ever reached the archive.
+        gmailSync.configure({
+          email: imapEmail,
+          password: imapPassword,
+          imapServer: imapHost,
+        });
         const result = await gmailSync.sync({
           mode: "imap",
           email: imapEmail,
@@ -220,6 +288,15 @@ function registerSyncStartHandler(ipcMain, ctx) {
         });
 
         await reindexAfterSync(result);
+        try {
+          // [usap-writeside] the sync that just brought mail in is work we DID —
+          // it must reach the user-situation ledger or the next session starts blind.
+          require("../email/sync-usap-recorder").recordSyncToUsap(result, {
+            account: imapEmail || "",
+          });
+        } catch (e) {
+          console.debug("[email-sync] usap record skipped:", (e && e.message) || e); // fail-open
+        }
         return result;
       }
 
@@ -227,7 +304,20 @@ function registerSyncStartHandler(ipcMain, ctx) {
     } catch (e) {
       return { error: e.message || "Email sync failed" };
     }
-  });
+  }
+
+  ipcMain.handle("email-sync-start", (_, opts = {}) => runEmailSync(opts));
+
+  // [AUTOSYNC 2026-12-21 Hugo] Nothing ever fetched new mail on its own: the only
+  // caller of this sync body was the renderer button. Arm the scheduler so the
+  // proactive layer has fresh mail to talk about. Non-fatal — a scheduler that
+  // cannot start must never stop the IPC handlers above from being registered.
+  try {
+    const { startEmailAutoSync } = require("../email/auto-sync-scheduler");
+    startEmailAutoSync({ runSync: runEmailSync, gmailSync, logger: console });
+  } catch (e) {
+    console.warn("[EmailAutoSync] scheduler not started: " + e.message);
+  }
 }
 
 // ── Sync lifecycle + local archive stats ──────────────────────────────
@@ -500,7 +590,7 @@ function registerProviderHandlers(ipcMain, ctx) {
 
 // Orchestrator: wiring + one registrar per handler family (row 231 split).
 function applyEmailSyncOAuthZone(ipcMain, ctx) {
-  ctx.accountManager.init({ config: ctx.loadConfig(), saveConfig: ctx.saveConfig });
+  ctx.accountManager.init({ config: ctx.loadConfig(), saveConfig: ctx.saveConfig, loadConfig: ctx.loadConfig });
   registerAccountHandlers(ipcMain, ctx);
   registerSyncStartHandler(ipcMain, ctx);
   registerSyncLifecycleHandlers(ipcMain, ctx);

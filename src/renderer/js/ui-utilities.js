@@ -303,7 +303,7 @@ function showTab(tab) {
   const _wov = document.getElementById("connect-wizard-overlay");
   if (_wov && _wov.style.display !== "none") _wov.style.display = "none";
   // Remove active from all tabs and content
-  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach((t) => { t.classList.remove("active"); t.setAttribute("aria-selected", "false"); });
   document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
 
   // Find the clicked tab button and add active
@@ -317,15 +317,15 @@ function showTab(tab) {
         "api",
         "security",
         "personality",
-        "memory",
         "channels",
         "ai-assistant",
         "extensions",
         "skills",
+        "team",
         "advanced",
       ].indexOf(tab)
     ];
-  if (activeTab) activeTab.classList.add("active");
+  if (activeTab) { activeTab.classList.add("active"); activeTab.setAttribute("aria-selected", "true"); }
 
   // Show the content
   const content = document.getElementById("content-" + tab);
@@ -411,12 +411,17 @@ window.showTypingIndicator = showTypingIndicator;
 // This file loads LAST, so it must agree with the copy in ai-assistant-tab.js.
 function goToEmailConnect() {
   try {
-    if (typeof renderEmailWizardStep1 === "function") {
-      renderEmailWizardStep1();
+    // 2026-12-20 fix: renderEmailWizardStep1() only paints #wizard-body — it
+    // never un-hides the overlay (index.html sets display:none), so "Connect
+    // your email →" looked completely dead. openConnectWizard("email") shows
+    // the overlay + sets the title + renders step 1 in one place.
+    if (typeof openConnectWizard === "function") {
+      openConnectWizard("email");
       return;
     }
     var overlay = document.getElementById("connect-wizard-overlay");
     if (overlay) overlay.style.display = "flex";
+    if (typeof renderEmailWizardStep1 === "function") renderEmailWizardStep1();
   } catch (e) {
     // Bounded trail: message only — no stack, no account data.
     console.warn("[renderer:email-cta] email connect flow failed:", (e && e.message) || String(e));

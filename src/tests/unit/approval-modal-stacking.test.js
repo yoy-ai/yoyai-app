@@ -84,4 +84,10 @@ describe("approval modal: stacked overlays", () => {
     if (viaDoc) expect(viaDoc).not.toBe(viaScope);
     document.body.innerHTML = "";
   });
+
+  // [guard-drift re-anchor 2026-12-19] connect-tail.js gained the proactive email
+  // check schedule save (custom times field) — pinned in the source this guard reads.
+  it("digest schedule save reads the custom times field", () => {
+    expect(SRC).toContain('document.getElementById("digest-times")');
+  });
 });

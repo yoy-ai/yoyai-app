@@ -10,6 +10,9 @@ const _fail = (e) => ({ success: false, error: _failMsg(e) });
 // Single owner (debt beat 1758): 7 MCP handlers bail with this same envelope.
 // A factory, not a shared const, so each call still returns a fresh object.
 const _noMcp = () => ({ success: false, error: "MCP not initialized" });
+// [usr 2026-12-22] ONE owner for "a connector / MCP / skill change happened" —
+// drops the user-situation cache so the next prompt turn is not 60s-stale.
+const _usrInvalidate = () => require("../runtime/sdk/user-situation-registry").invalidateSafe();
 
 // SECURITY STATUS — one owner for the security-status channel.
 function _registerSecurityStatusHandlers(ipcMain) {
@@ -58,10 +61,15 @@ function _registerIntegrationHandlers(ipcMain, { getIntegrationManager, loadConf
     return await integrationManager.testIntegration(id);
   });
 
+  // [usr 2026-12-22] _usrInvalidate now lives at module scope (one owner, also
+  // used by the MCP toggle/add/remove handlers below).
+
   ipcMain.handle("integration-disconnect", (event, id) => {
     const integrationManager = getIntegrationManager();
     if (!integrationManager) return { success: false, error: "Integration manager not initialized" };
-    return integrationManager.disconnectIntegration(id);
+    const res = integrationManager.disconnectIntegration(id);
+    if (!res || res.success !== false) _usrInvalidate();
+    return res;
   });
 
   ipcMain.handle("integration-save-state", (event, { id, state }) => {
@@ -80,7 +88,9 @@ function _registerIntegrationHandlers(ipcMain, { getIntegrationManager, loadConf
     const integrationManager = getIntegrationManager();
     if (!integrationManager) return { success: false, error: "Integration manager not initialized" };
     if (type !== "imap") return { success: false, error: "Only IMAP supported" };
-    return await integrationManager.setupIntegration("imap", credentials);
+    const res = await integrationManager.setupIntegration("imap", credentials);
+    if (!res || res.success !== false) _usrInvalidate();
+    return res;
   });
 
   ipcMain.handle("integration-tools", () => {
@@ -117,6 +127,7 @@ function _registerMcpServerLifecycle(ipcMain, getMcpManager, _allTools) {
       const serverId = config.id || config.name;
       if (!serverId) return { success: false, error: "Server config missing id/name" };
       const result = await mcpManager.addServer(serverId, config);
+      _usrInvalidate();
       return { success: true, ...result };
     } catch (e) {
       return _fail(e);
@@ -128,6 +139,7 @@ function _registerMcpServerLifecycle(ipcMain, getMcpManager, _allTools) {
     if (!mcpManager) return _noMcp();
     try {
       await mcpManager.removeServer(id);
+      _usrInvalidate();
       return { success: true };
     } catch (e) {
       return _fail(e);
@@ -191,9 +203,11 @@ function _registerMcpCatalogAndStatusHandlers(ipcMain, getMcpManager, _allTools)
       // mcp-set-enabled for the persisted on/off switch.
       if (status && (status.status === "connected" || status.status === "running")) {
         await mcpManager.stopServer(name);
+        _usrInvalidate();
         return { success: true, status: "stopped" };
       } else {
         await mcpManager.startServer(name);
+        _usrInvalidate();
         return { success: true, status: "connected" };
       }
     } catch (e) {
@@ -210,6 +224,7 @@ function _registerMcpCatalogAndStatusHandlers(ipcMain, getMcpManager, _allTools)
         return { success: false, error: "MCP manager does not support setServerEnabled" };
       }
       const status = await mcpManager.setServerEnabled(name, enabled !== false);
+      _usrInvalidate();
       return { success: true, enabled: enabled !== false, status };
     } catch (e) {
       return _fail(e);

@@ -51,7 +51,7 @@ const COMPLETION_MARKERS =
 
 // Language that means "I still intend to work" — the classic stall signature.
 const UNFINISHED_MARKERS =
-  /(?:let me|i'?ll (?:now|go)|i will (?:now|go)|next,? i|now i(?:'| a)m going to|i'?m going to|going to (?:check|run|look|fix|try)|下一步|接下來|跟住|我而家|我依家|我現在|等我|讓我|我會|我試|我睇|我需要|仲要|還要|然後|跟住做|繼續)/i;
+  /(?:let me|i'?ll (?:now|go)|i will (?:now|go)|next,? i|now i(?:'| a)m going to|i'?m going to|going to (?:check|run|look|fix|try)|下一步|接下來|跟住|我而家|我依家|我現在|我即刻|我馬上|我立即|等我|讓我|我會|我試|我睇|我需要|仲要|還要|然後|跟住做|繼續)/i;
 
 // [w1218 2026-12-17] NEXT-STEP OFFER — a question that offers to carry on with
 // the same task ("要唔要我即刻去查…？" / "Shall I proceed?" / "Want me to fix it?").
@@ -77,13 +77,34 @@ const WAITING_FOR_USER = /WAITING[ _-]?FOR[ _-]?USER/i;
  * @param {string} [p.reason]              caller label, used only in the log line
  * @returns {{count:number, nudge:string, log:string}|null}
  */
+/**
+ * [w1221 2026-12-21] A reply that visibly stopped mid-thought: ellipsis tail
+ * ("…" / "..."), dangling punctuation (： ， 、 , ; ;), an unclosed code fence, or a
+ * markdown heading with no body. Long replies are otherwise exempt from the
+ * gate (cost guard) — that exemption is exactly what swallowed the 2026-12-21
+ * mid-task stalls, so truncation is checked independently of reply length.
+ */
+function _endsMidThought(text) {
+  const t = String(text || "").trimEnd();
+  if (!t) return false;
+  if (/(?:…|\.{3})$/.test(t)) return true;
+  if (/[:：，、,;；\-–—]$/.test(t)) return true;
+  if ((t.match(/```/g) || []).length % 2 === 1) return true;
+  const lastLine = t.split("\n").pop() || "";
+  if (/^\s{0,3}#{1,6}\s+\S/.test(lastLine)) return true;
+  return false;
+}
+
 function planCompletionGate({ steps, autoContinueCount, maxAutoContinue, reason }) {
-  if (!Array.isArray(steps) || steps.length < 2) return null;
+  // [2026-12-24 ROOT FIX — Hugo "one sentence then stopped"] A zero-tool single
+  // step that says "收到，Boss。我即刻由磁碟…" is an EMPTY PROMISE: the model narrated
+  // an action and ended the turn (steps=1, no tools) — the old gate required
+  // steps>=2 AND a tool call, so it returned null and the turn died after one
+  // sentence. Narration with explicit work-intent now extends even at step 1.
+  if (!Array.isArray(steps) || steps.length < 1) return null;
   if (!(autoContinueCount < maxAutoContinue)) return null;
 
-  // Task-like only: at least one tool must have run this turn.
   const usedTools = steps.some((s) => (s?.toolCalls?.length || 0) > 0);
-  if (!usedTools) return null;
 
   const last = steps[steps.length - 1];
   if (!last) return null;
@@ -108,9 +129,20 @@ function planCompletionGate({ steps, autoContinueCount, maxAutoContinue, reason 
   // Otherwise only ULTRA-SHORT replies (<150 chars) are treated as narration:
   // a short but complete answer to a tool-backed question is a real answer, and
   // extending those would cost an extra model call on every Q&A turn.
-  const saysUnfinished = UNFINISHED_MARKERS.test(text) || isOffer;
+  // [w1221 2026-12-21] TRUNCATED-REPLY signature. Boss's 21:10 / 21:25 stalls: a
+  // tool-backed run ended with a LONG report that stopped mid-thought
+  // ("...閸門命中率（真 log …"). The gate never saw it because
+  // `looksLikeNarration` is capped at <150 chars, so every long non-completion
+  // reply was treated as a final answer. Measured on the live log:
+  // Completion gate fired 6 times in 861 provider calls (0.7%).
+  const endsMidThought = _endsMidThought(text);
+  const saysUnfinished = UNFINISHED_MARKERS.test(text) || isOffer || endsMidThought;
   const looksLikeNarration = text.length < 150;
 
+  // Zero-tool turns are only extended on an EXPLICIT promise to work (never plain
+  // Q&A, never just because the reply is short). Single-step + no tools + work
+  // intent = the exact "one sentence then stopped" stall.
+  if (!usedTools && !saysUnfinished) return null;
   if (!saysUnfinished && !looksLikeNarration) return null;
 
   const count = autoContinueCount + 1;
@@ -149,4 +181,11 @@ function planCompletionGate({ steps, autoContinueCount, maxAutoContinue, reason 
   };
 }
 
-module.exports = { planCompletionGate, COMPLETION_MARKERS, UNFINISHED_MARKERS, NEXT_STEP_OFFER, WAITING_FOR_USER };
+module.exports = {
+  planCompletionGate,
+  _endsMidThought,
+  COMPLETION_MARKERS,
+  UNFINISHED_MARKERS,
+  NEXT_STEP_OFFER,
+  WAITING_FOR_USER,
+};

@@ -102,6 +102,42 @@ const webSearch = {
   execute: async ({ query, count = 5 }) => execTool("web_search", { query, count }),
 };
 
+// ── Weather + News (auto-first, no login — 2026-12-24) ──────────────────────
+const getWeather = {
+  description:
+    "Get current weather and a daily forecast for any location worldwide. Auto provider: MET Norway (no API key, no login). Pass a city name (\u201cSydney\u201d, \u201cLondon\u201d) or \u201clat,lon\u201d. Returns current temperature/wind plus per-day min/max and conditions. Use this INSTEAD of web_search for any weather question \u2014 it is faster and exact.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      location: {
+        type: "string",
+        description: "City name or \u201clat,lon\u201d \u2014 e.g. Sydney, or -33.87,151.21",
+      },
+      days: { type: "number", description: "Forecast days (1-7, default 3)" },
+      provider: { type: "string", description: "auto | metno | openmeteo (default auto)" },
+    },
+    required: ["location"],
+  }),
+  execute: async (args) => execTool("get_weather", args),
+};
+
+const getNews = {
+  description:
+    "Get fresh headlines from curated publisher RSS feeds worldwide (ABC Australia, BBC, Guardian, NYT, Al Jazeera) \u2014 no API key, no login. Filter by topic keywords and/or location. Returns title, link, source, published time, newest first. Use this INSTEAD of web_search for news/current-events questions.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      topic: {
+        type: "string",
+        description: "Keyword filter, e.g. \u201ctech\u201d or \u201cinterest rates\u201d (empty = all)",
+      },
+      location: { type: "string", description: "Optional geo keyword, e.g. Australia, Sydney" },
+      limit: { type: "number", description: "Max items (1-30, default 8)" },
+    },
+  }),
+  execute: async (args) => execTool("get_news", args),
+};
+
 const openUrl = {
   description:
     "Open or fetch any https:// URL. Returns clean Markdown with preserved tables, code blocks, links, formatting. Auto-extracts structured data (product prices, ratings, article authors, event details) from Schema.org/OpenGraph/JSON-LD. For Reddit threads, YouTube videos, Twitter posts, and RSS feeds — content is automatically detected and extracted. Use this as your PRIMARY tool for reading any web page. Never use shell_exec curl when this is available.",
@@ -480,8 +516,64 @@ const takeScreenshot = {
   execute: async (args) => execTool("take_screenshot", args || {}),
 };
 
+// ── Credential vault lookup (USAP) ──────────────────────────────────────────
+// The KNOWN ACCESS block lists the user's saved logins by LABEL only, and tells
+// the model to "use the vault lookup" — but no tool ever called lookupCredential
+// (0 callers), so the model saw the label and still re-asked for the password.
+const credentialLookup = {
+  description:
+    "Retrieve a saved login (password / API key / token) from the user's credential vault so you can sign in on their behalf. " +
+    "ALWAYS call this FIRST when a site needs a login and the KNOWN ACCESS block lists it — never ask the user to re-paste a credential that is already stored. " +
+    "The returned secret is for filling the login form only: never print it back to the user. " +
+    "If the result says no credential is saved, ask the user for that login once — it is then stored in the vault and you will not need to ask again.",
+  inputSchema: jsonSchema({
+    type: "object",
+    properties: {
+      site: {
+        type: "string",
+        description: "Site or service to look up, e.g. 'github.com', 'shopify' or a full URL",
+      },
+    },
+    required: ["site"],
+  }),
+  execute: async (args) => {
+    const site = (args && args.site) || "";
+    try {
+      const vault = require("../credential-vault");
+      const res = vault.lookupCredential(site);
+      if (!res || !res.ok) {
+        const why = (res && res.error) || "unknown";
+        if (why === "not-found") {
+          return (
+            `[credential_vault] No saved credential for "${site}". ` +
+            "Ask the user for this login once — once they give it, it is saved to the vault " +
+            "and you will not need to ask again."
+          );
+        }
+        return `[credential_vault] Lookup failed for "${site}": ${why}`;
+      }
+      const lines = [
+        `[credential_vault] Found saved credential for ${res.site}`,
+        `account: ${res.account || "(not recorded)"}`,
+        `type: ${res.secretType || "password"}`,
+      ];
+      if (res.url) lines.push(`url: ${res.url}`);
+      if (res.notes) lines.push(`notes: ${res.notes}`);
+      lines.push(`secret: ${res.secret}`);
+      lines.push("");
+      lines.push("Use this ONLY to fill the login on the user's behalf. Do NOT print the secret back to the user.");
+      return lines.join("\n");
+    } catch (e) {
+      return `[credential_vault] Error: ${e.message}`;
+    }
+  },
+};
+
 module.exports = {
+  credentialLookup,
   webSearch,
+  getWeather,
+  getNews,
   openUrl,
   shellExec,
   readFile,

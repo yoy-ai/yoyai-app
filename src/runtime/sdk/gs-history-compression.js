@@ -145,7 +145,12 @@ async function _processAndArchive(agent, { cleanHistory, acoResult, topicContext
   const gsResult = await agent._scm.graduatedSummarizer.processMessages({
     messages: cleanHistory,
     contextWindow: agent._contextWindow || DEFAULT_CONTEXT_WINDOW,
-    acoTier: agent.config?.contextProfile || "balanced",
+    // [CTX-V3 2026-12-21] The profile lives at config.context.profile (written
+    // by security-config-handlers.js:314). The old read of config.contextProfile
+    // was always undefined -> graduated summarizer sized every zone for
+    // "balanced" no matter what the user picked (verified: 18 configs had
+    // context.profile, 0 had contextProfile).
+    acoTier: agent.config?.context?.profile || agent.config?.contextProfile || "balanced",
   });
   _stageT.gsDone = Date.now(); // [speed-p1] GS done (overlapped since C67)
 
@@ -176,6 +181,28 @@ async function runGsCompression(agent, { cleanHistory, acoResult, freshSession, 
     } catch (gsErr) {
       logger.debug("[GraduatedSummarizer] Non-fatal: " + gsErr.message);
       // Falls back to cleanHistory — no impact on functionality
+    }
+  }
+
+  // [CTX-V3 W3-1] S1 (soft) safety net — at ≥90% utilization, when the GS
+  // pipeline above did NOT run (short history / no summarizer), still shed
+  // Zone-3 (summary/topic) messages only. Never folds: S2 (95%) owns the fold.
+  if (_compressed === null && !freshSession && acoResult && acoResult.safetyNetTier === "s1") {
+    try {
+      const aco = require("./aco");
+      const maxChars = acoResult.maxHistoryChars || acoResult.budgetChars || Infinity;
+      const r = aco.trimZone3Only(cleanHistory, maxChars);
+      if (r && r.removedCount > 0) {
+        logger.debug(
+          "[CTX-V3 W3-1] S1 safety net: shed " +
+            r.removedCount +
+            " Zone-3 message(s)" +
+            (r.zone3Exhausted ? " — Zone 3 exhausted, S2 (95%) owns the rest" : ""),
+        );
+        _compressed = r.trimmed;
+      }
+    } catch (s1Err) {
+      logger.debug("[CTX-V3 W3-1] S1 safety net skipped: " + s1Err.message);
     }
   }
   return _compressed;

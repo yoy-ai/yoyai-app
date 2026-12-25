@@ -21,6 +21,19 @@ const os = require("os");
 const MODEL_ID = "Xenova/bge-m3";
 const BATCH_SIZE = 8; // REDUCED: smaller batches = smaller arena allocation = less SIGTRAP risk
 const TEXT_LIMIT = 2000;
+
+// ── ONNX thread cap (2026-12-22) ─────────────────────────────────────────────
+// MEASURED on the owner's 10-core Mac: onnxruntime-node receives NO
+// intraOpNumThreads today, so it defaults to hardware_concurrency and a single
+// bge-m3 embed pegs ALL cores -> the "computer went slow" symptom while the
+// lesson backfill runs. Cap it at half the cores (min 1, max 4) so foreground
+// work keeps headroom. Tunable without a code change: YOY_EMBED_THREADS=1..cores
+const ONNX_THREADS = (() => {
+  const cores = (os.cpus() || []).length || 4;
+  const override = parseInt(process.env.YOY_EMBED_THREADS || "", 10);
+  if (Number.isFinite(override) && override > 0) return Math.min(override, cores);
+  return Math.max(1, Math.min(4, Math.floor(cores / 2)));
+})();
 // [FIX 2026-11-07 Brian] 12000 -> 2000. BGE-M3 accepts 8192 tokens; a
 // 12000-char CJK turn is ~8000 tokens -> single-item inference took minutes
 // on CPU (looked like a deadlock: 4+ min, 0 rows, ONNX Run pegged). The
@@ -182,6 +195,18 @@ async function _loadPipeline() {
 
     const transformers = _getTransformers();
     transformers.env.backends.onnx.wasm.proxy = false;
+    // [2026-12-22] Cap inference threads (see ONNX_THREADS). Node uses
+    // onnxruntime-node and honours session_options below; this covers the wasm
+    // backend if it is ever selected. Both read the same capped value.
+    try {
+      transformers.env.backends.onnx.wasm.numThreads = ONNX_THREADS;
+    } catch (threadErr) {
+      console.warn(
+        "[LocalEmbedder:Child] wasm numThreads not applied (" +
+          (threadErr && threadErr.message ? threadErr.message : "unknown") +
+          ") — Node path still capped via session_options",
+      );
+    }
 
     // Wave A fix: avoid dual-cache bomb. If caller passed a dir that
     // already ends in "models" (or IS the model cache root), use as-is.
@@ -239,6 +264,12 @@ async function _loadPipeline() {
     const makePipeline = () =>
       transformers.pipeline("feature-extraction", MODEL_ID, {
         dtype: "q8",
+        // [2026-12-22] Forwarded verbatim to InferenceSession.create
+        // (onnxruntime-node): cap intra-op threads, single inter-op thread.
+        session_options: {
+          intraOpNumThreads: ONNX_THREADS,
+          interOpNumThreads: 1,
+        },
         progress_callback: (data) => {
           if (data.status === "done") {
             console.log("[LocalEmbedder:Child] ✅ Model loaded: " + MODEL_ID);

@@ -26,29 +26,55 @@ const { DEFAULT_CONTEXT_WINDOW } = require("./context-defaults"); /**
  * @param {Object} o.logger logger with .warn() / .debug()
  * @returns {number} output-token cap to use
  */
-function clampOutputCap({ _outCap, contextWindow, effectiveSystemPrompt, allMessages, logger }) {
+function clampOutputCap({ _outCap, contextWindow, effectiveSystemPrompt, allMessages, tools, logger }) {
   try {
+    // [2026-12-24 ROOT FIX] flat `chars / 4` under-counted CJK/JSON ~1.8-3.6x:
+    // measured live (Brian Dec 24) 1,563,430 chars = 835,655 real tokens but the
+    // clamp estimated ~390k → headroom looked like ~600k → no clamp → request
+    // carried 393,616 completion on top of 835k input → provider 400
+    // context_length_exceeded. Use the ONE CJK-aware estimator + count the tool
+    // schemas + message envelope (JSON) instead.
+    const { estimateTextTokens } = require("./script-weights");
     const _cw = contextWindow || DEFAULT_CONTEXT_WINDOW;
-    let _inChars = (effectiveSystemPrompt || "").length;
-    for (const _m of allMessages) {
-      const _c = _m && _m.content;
-      _inChars += typeof _c === "string" ? _c.length : Array.isArray(_c) ? 2000 : 0;
+    let _inTokens = estimateTextTokens(effectiveSystemPrompt || "");
+    try {
+      _inTokens += estimateTextTokens(JSON.stringify(allMessages || []));
+    } catch (_serErr) {
+      logger.debug(
+        `[SDK:Agent] input sizing fallback (non-serializable messages): ${(_serErr && _serErr.message) || "unknown"}`,
+      );
+      _inTokens += Math.ceil(JSON.stringify(allMessages || [{ content: "" }]).length / 4);
     }
-    const _inTokens = Math.ceil(_inChars / 4); // ~4 chars/token
-    const _safety = Math.max(2048, Math.floor(_cw * 0.05)); // headroom for the reply itself
+    // Tool schemas are sent on every call — 75 tools ≈ tens of thousands of tokens.
+    try {
+      if (tools && typeof tools === "object") {
+        const _brief = Object.entries(tools).map(([n, d]) => ({
+          n,
+          d: d && typeof d === "object" ? d.description : "",
+          s: d && typeof d === "object" ? d.inputSchema || d.parameters : null,
+        }));
+        _inTokens += estimateTextTokens(JSON.stringify(_brief));
+      }
+    } catch (_toolErr) {
+      // tool sizing is best-effort — never break the clamp, but keep a trail
+      logger.debug(`[SDK:Agent] tool-size estimate skipped: ${(_toolErr && _toolErr.message) || "unknown"}`);
+    }
+    const _safety = Math.max(2048, Math.floor(_cw * 0.03));
     const _headroom = _cw - _inTokens - _safety;
-    if (_headroom > 0 && _outCap > _headroom) {
+    if (_headroom <= 0) {
+      // Input alone already fills the window. Sending with a full-size completion
+      // guarantees a 400; clamp to the floor and let prompt-budget/ACO trim next.
+      logger.warn(
+        `[SDK:Agent] ⚠️ Input ≈${_inTokens} tokens exceeds window ${_cw} — output capped to 1024 (request would be rejected otherwise)`,
+      );
+      return 1024;
+    }
+    if (_outCap > _headroom) {
       const _clamped = Math.max(1024, _headroom);
       logger.warn(
         `[SDK:Agent] 📐 Output cap clamped ${_outCap} → ${_clamped} tokens (input ≈${_inTokens}, window ${_cw}) — prevents input+output overflow`,
       );
       _outCap = _clamped;
-    } else if (_headroom <= 0) {
-      // Input alone already fills the window — surface it rather than
-      // sending a guaranteed-to-fail request.
-      logger.warn(
-        `[SDK:Agent] ⚠️ Input ≈${_inTokens} tokens exceeds window ${_cw} — request likely to be rejected (ACO should have trimmed; oversize guard applies to the current message)`,
-      );
     }
   } catch (_clampErr) {
     logger.debug(`[SDK:Agent] Output cap clamp skipped: ${_clampErr.message}`);

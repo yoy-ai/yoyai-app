@@ -120,16 +120,25 @@ describe("[F-03] error-spiral nudge-before-abort (benchmark→production promoti
     expect(nudgeLine).toMatch(/Change strategy NOW/i);
   });
 
-  it("places the nudge BEFORE the error-loop abort (abort is the fallback)", () => {
+  // [2026-12-24 re-anchor — Boss directive] never self-abort the run. At the
+  // threshold the guard now sends ONE escalation nudge (3/3) and keeps stepping;
+  // decision.abort is never set. Identical failing calls are blocked by repeat-guard.
+  it("escalates with a nudge at the threshold instead of aborting", () => {
     const nudgeIdx = ESG_SRC.indexOf("F-03 NUDGE-BEFORE-ABORT");
-    const abortIdx = ESG_SRC.indexOf("if (_consecutiveErrorSteps >= ERROR_LOOP_THRESHOLD) {");
+    const escIdx = ESG_SRC.indexOf("if (_consecutiveErrorSteps >= ERROR_LOOP_THRESHOLD");
     expect(nudgeIdx).toBeGreaterThan(-1);
-    expect(abortIdx).toBeGreaterThan(nudgeIdx);
+    expect(escIdx).toBeGreaterThan(nudgeIdx);
+    expect(ESG_SRC).toMatch(/_consecutiveErrorSteps >= ERROR_LOOP_THRESHOLD[\s\S]{0,300}SYSTEM STRATEGY ESCALATION/);
+    expect(ESG_SRC).not.toMatch(/decision\.abort = true/);
+    expect(ESG_SRC).not.toMatch(/abortLog\s*=\s*`/);
   });
 
-  it("keeps the hard abort intact — nudge must not weaken the stop", () => {
-    // Abort block still exists after our insertion
-    expect(ESG_SRC).toMatch(/_consecutiveErrorSteps >= ERROR_LOOP_THRESHOLD[\s\S]{0,200}Aborting early/s);
+  it("no hard abort exists any more (abort is never set true)", () => {
+    const G = require("../../runtime/sdk/error-spiral-guard");
+    const d = G.checkErrorSpiral({ _consecutiveErrorSteps: 20, _errorNudgesSent: 2, ERROR_LOOP_THRESHOLD: 8 });
+    expect(d.abort).toBe(false);
+    expect(d.message).toBeTruthy();
+    expect(d.message.content).toMatch(/ESCALATION/);
   });
 
   it("caps nudges at 2 so the loop cannot ping-pong forever", () => {

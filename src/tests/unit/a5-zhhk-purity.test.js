@@ -72,7 +72,7 @@ describe("A5 i18n:zh-hk-correction — pack purity", () => {
     // The originally contaminated keys must now carry Traditional/Cantonese text.
     const pack = JSON.stringify(zhHk);
     const checks = {
-      api_key_placeholder: "貼上你嘅API密鑰",
+      api_key_placeholder: "貼上你嘅API key",
       api_key_name_placeholder: "幫佢改個名",
       api_provider_minimax: "編程利器",
       api_provider_anthropic: "擅長推理",

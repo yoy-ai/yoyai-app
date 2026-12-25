@@ -23,6 +23,7 @@ let _calendarProvider = null; // "google" | "outlook" | null
 let _oauthTokens = null;
 let _calendarClient = null;
 let _approvalGateway = null;
+let _icsUrl = null; // no-OAuth calendar source (secret ICS feed URL)
 
 // ── Event cache ───────────────────────────────────────────────────────────
 let _eventsCache = [];
@@ -40,6 +41,7 @@ function _resetCalendarState() {
   _calendarClient = null;
   _eventsCache = [];
   _cacheExpiry = 0;
+  _icsUrl = null;
 }
 
 function initCalendarIntelligence(opts = {}) {
@@ -64,6 +66,9 @@ function _loadCalendarProvider() {
     _calendarProvider = calConfig.provider || emailConfig.provider || null;
     _oauthTokens = calConfig.tokens || emailConfig.tokens || null;
   }
+  // 2026-12-19 — no-OAuth calendar: a secret ICS URL works without Google OAuth
+  const icsUrl = calConfig.icsUrl || (calConfig.ics && calConfig.ics.url) || null;
+  _icsUrl = typeof icsUrl === "string" && icsUrl.trim() ? icsUrl.trim() : null;
 }
 
 // ── Calendar client factory ───────────────────────────────────────────────
@@ -84,7 +89,235 @@ function _getCalendarClient() {
   return null;
 }
 
+// ── Connector-backed calendars (G2) ───────────────────────────────────────
+// CalDAV (iCloud / Fastmail / Nextcloud / Proton / Zoho) and Microsoft
+// Calendar (Outlook / Microsoft 365) store their credentials inside the
+// integrations layer, so they never appear as config.calendar.tokens.
+// Without this layer the assistant answered "No calendar connected" for a
+// user who had a working calendar connector.
+const _CONNECTOR_CALENDAR_IDS = ["caldav", "microsoft-calendar"];
+
+function _getCalendarConnector() {
+  try {
+    const mgr = global.integrationManager;
+    if (!mgr || typeof mgr.getConnector !== "function") return null;
+    for (const id of _CONNECTOR_CALENDAR_IDS) {
+      const conn = mgr.getConnector(id);
+      if (conn && conn.connected) return conn;
+    }
+  } catch (e) {
+    logger.debug("[CalendarIntelligence] connector lookup failed:", e.message);
+  }
+  return null;
+}
+
+// CalDAV returns raw iCal stamps (20261221T090000Z); Microsoft returns ISO.
+function _connectorStampToIso(v) {
+  if (!v) return null;
+  const s = String(v);
+  const m = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7] || "Z"}`;
+  return s;
+}
+
+function _mapConnectorEvent(ev, connectorId) {
+  const start = _connectorStampToIso(ev.start);
+  const end = _connectorStampToIso(ev.end);
+  return {
+    id: ev.uid || ev.id || null,
+    title: ev.summary || ev.subject || "(No title)",
+    description: ev.description || "",
+    location: ev.location || "",
+    start,
+    end,
+    isAllDay: /^\d{4}-\d{2}-\d{2}$/.test(String(start || "")),
+    attendees: ev.attendees || [],
+    organizer: ev.organizer || null,
+    hangoutLink: ev.meetingUrl || ev.url || null,
+    recurrence: null,
+    source: connectorId,
+  };
+}
+
+async function _getUpcomingFromConnector(conn, daysAhead, maxResults) {
+  try {
+    const res = await conn.executeTool("list_events", { days: daysAhead, limit: maxResults });
+    if (!res || res.error) {
+      return { success: false, error: (res && res.error) || "Calendar connector error", events: [] };
+    }
+    const events = (res.events || []).map((ev) => _mapConnectorEvent(ev, conn.id));
+    _eventsCache = events;
+    _cacheExpiry = Date.now() + CACHE_TTL;
+    _maybeRefreshMemory(events);
+    return {
+      success: true,
+      events: events.slice(0, maxResults),
+      count: events.length,
+      cached: false,
+      source: conn.id,
+    };
+  } catch (e) {
+    console.error("[CalendarIntelligence] connector getUpcomingEvents error:", e.message);
+    return { success: false, error: e.message, events: [] };
+  }
+}
+
+async function _createEventViaConnector(conn, d) {
+  const args =
+    conn.id === "caldav"
+      ? {
+          title: d.title,
+          start: d.startTime,
+          end: d.endTime,
+          description: d.description || "",
+          location: d.location || "",
+        }
+      : {
+          subject: d.title,
+          start: d.startTime,
+          end: d.endTime,
+          body: d.description || "",
+          location: d.location || "",
+          attendees: d.attendees || [],
+        };
+  try {
+    const res = await conn.executeTool("create_event", args);
+    if (!res || res.error) return { success: false, error: (res && res.error) || "Connector error" };
+    _eventsCache = [];
+    _cacheExpiry = 0;
+    return {
+      success: true,
+      eventId: res.uid || res.eventId || null,
+      htmlLink: res.url || res.webLink || res.meetingUrl || null,
+      message: "Event created: " + d.title,
+    };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
+async function _updateEventViaConnector(conn, eventId, updates) {
+  const args =
+    conn.id === "caldav"
+      ? {
+          uid: eventId,
+          title: updates.title,
+          start: updates.startTime,
+          end: updates.endTime,
+          description: updates.description,
+          location: updates.location,
+        }
+      : {
+          eventId,
+          subject: updates.title,
+          start: updates.startTime,
+          end: updates.endTime,
+          location: updates.location,
+        };
+  try {
+    const res = await conn.executeTool("update_event", args);
+    if (!res || res.error) return { success: false, error: (res && res.error) || "Connector error" };
+    _eventsCache = [];
+    _cacheExpiry = 0;
+    return { success: true, eventId, message: "Event updated: " + (updates.title || "existing event") };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
+async function _deleteEventViaConnector(conn, eventId) {
+  const args = conn.id === "caldav" ? { uid: eventId } : { eventId };
+  try {
+    const res = await conn.executeTool("delete_event", args);
+    if (!res || res.error) return { success: false, error: (res && res.error) || "Connector error" };
+    _eventsCache = [];
+    _cacheExpiry = 0;
+    return { success: true, message: "Event deleted" };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
 // ── Read events ───────────────────────────────────────────────────────────
+
+/** Map one Google Calendar API item into our event shape (upcoming + past share it). */
+function _mapGoogleEvent(ev) {
+  return {
+    id: ev.id,
+    title: ev.summary || "(No title)",
+    description: ev.description || "",
+    location: ev.location || "",
+    start: ev.start?.dateTime || ev.start?.date,
+    end: ev.end?.dateTime || ev.end?.date,
+    isAllDay: !ev.start?.dateTime,
+    attendees: (ev.attendees || []).map((a) => ({
+      email: a.email,
+      name: a.displayName || a.email,
+      status: a.responseStatus,
+    })),
+    organizer: ev.organizer?.email || null,
+    hangoutLink: ev.hangoutLink || null,
+    recurrence: ev.recurrence || null,
+  };
+}
+
+/**
+ * Fetch PAST events — calendar deep memory needs history ("last met 12-12").
+ * Google OAuth path only: connector list_events is forward-only.
+ * @param {object} opts { daysBack = 90, maxResults = 250 }
+ */
+async function getPastEvents(opts = {}) {
+  const daysBack = opts.daysBack || 90;
+  const maxResults = opts.maxResults || 250;
+  const client = _getCalendarClient();
+  if (!client) return { success: false, error: "No calendar connected", events: [] };
+  try {
+    const now = new Date();
+    const past = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000);
+    const res = await client.events.list({
+      calendarId: "primary",
+      timeMin: past.toISOString(),
+      timeMax: now.toISOString(),
+      maxResults: Math.min(maxResults, 250),
+      singleEvents: true,
+      orderBy: "startTime",
+    });
+    const events = (res.data.items || []).map(_mapGoogleEvent);
+    return { success: true, events, count: events.length };
+  } catch (e) {
+    console.error("[CalendarIntelligence] getPastEvents error:", e.message);
+    return { success: false, error: e.message, events: [] };
+  }
+}
+
+// ── Calendar deep memory ──────────────────────────────────────────────────
+// [2026-12-23] The USR line used to show only title + time. After a successful
+// calendar read we rebuild the per-contact index (past 90 days + upcoming) so
+// the next prompt can say WHO the appointment is with and when we last met.
+// Throttled to once an hour, fire-and-forget — never delays or fails a read.
+const MEMORY_REFRESH_MIN_MS = 60 * 60 * 1000;
+let _memoryRefreshAt = 0;
+
+function _maybeRefreshMemory(upcomingEvents) {
+  if (Date.now() - _memoryRefreshAt < MEMORY_REFRESH_MIN_MS) return;
+  _memoryRefreshAt = Date.now();
+  Promise.resolve()
+    .then(async () => {
+      const mem = require("./calendar-memory");
+      let past = [];
+      try {
+        const p = await getPastEvents({ daysBack: 90, maxResults: 250 });
+        if (p && p.success) past = p.events || [];
+      } catch (e) {
+        console.debug("[CalendarIntelligence] memory past-events skipped:", (e && e.message) || e); // fail-open
+      }
+      const all = past.concat(Array.isArray(upcomingEvents) ? upcomingEvents : []);
+      if (all.length) mem.rebuildFromEvents(all);
+    })
+    .catch((e) => {
+      console.debug("[CalendarIntelligence] memory refresh skipped:", (e && e.message) || e); // fail-open
+    });
+}
 
 /**
  * Fetch upcoming events from the connected calendar.
@@ -104,6 +337,12 @@ async function getUpcomingEvents(opts = {}) {
 
   const client = _getCalendarClient();
   if (!client) {
+    // 2026-12-19 — no-OAuth path: a configured secret ICS URL still gives read-only events
+    if (_icsUrl) return _getUpcomingFromIcs(daysAhead, maxResults);
+    // G2 — connector-backed calendars (CalDAV / Microsoft Calendar) carry their
+    // own credentials, so they work without OAuth tokens in config.calendar.
+    const conn = _getCalendarConnector();
+    if (conn) return _getUpcomingFromConnector(conn, daysAhead, maxResults);
     return { success: false, error: "No calendar connected", events: [] };
   }
 
@@ -120,28 +359,13 @@ async function getUpcomingEvents(opts = {}) {
       orderBy: "startTime",
     });
 
-    const events = (res.data.items || []).map((ev) => ({
-      id: ev.id,
-      title: ev.summary || "(No title)",
-      description: ev.description || "",
-      location: ev.location || "",
-      start: ev.start?.dateTime || ev.start?.date,
-      end: ev.end?.dateTime || ev.end?.date,
-      isAllDay: !ev.start?.dateTime,
-      attendees: (ev.attendees || []).map((a) => ({
-        email: a.email,
-        name: a.displayName || a.email,
-        status: a.responseStatus,
-      })),
-      organizer: ev.organizer?.email || null,
-      hangoutLink: ev.hangoutLink || null,
-      recurrence: ev.recurrence || null,
-    }));
+    const events = (res.data.items || []).map(_mapGoogleEvent);
 
     // Update cache
     _eventsCache = events;
     _cacheExpiry = Date.now() + CACHE_TTL;
 
+    _maybeRefreshMemory(events);
     return { success: true, events: events.slice(0, maxResults), count: events.length, cached: false };
   } catch (e) {
     console.error("[CalendarIntelligence] getUpcomingEvents error:", e.message);
@@ -341,7 +565,10 @@ async function generateMeetingPrep(eventId) {
 async function createEvent(eventDetails) {
   const client = _getCalendarClient();
   if (!client) {
-    return { success: false, error: "No calendar connected" };
+    // G2 — connector-backed calendars: route the write through the connector
+    const conn = _getCalendarConnector();
+    if (conn) return _createEventViaConnector(conn, eventDetails);
+    return _notWritableError();
   }
 
   // Check for conflicts first
@@ -392,7 +619,10 @@ async function createEvent(eventDetails) {
 async function deleteEvent(eventId) {
   const client = _getCalendarClient();
   if (!client) {
-    return { success: false, error: "No calendar connected" };
+    // G2 — connector-backed calendars: route the delete through the connector
+    const conn = _getCalendarConnector();
+    if (conn) return _deleteEventViaConnector(conn, eventId);
+    return _notWritableError();
   }
 
   try {
@@ -418,7 +648,10 @@ async function deleteEvent(eventId) {
 async function updateEvent(eventId, updates) {
   const client = _getCalendarClient();
   if (!client) {
-    return { success: false, error: "No calendar connected" };
+    // G2 — connector-backed calendars: route the update through the connector
+    const conn = _getCalendarConnector();
+    if (conn) return _updateEventViaConnector(conn, eventId, updates);
+    return _notWritableError();
   }
 
   try {
@@ -499,8 +732,45 @@ function _formatTimeUntil(targetDate) {
   return minutes + "m";
 }
 
+// 2026-12-19 — no-OAuth calendar source: read-only events from a secret ICS feed URL
+async function _getUpcomingFromIcs(daysAhead, maxResults) {
+  try {
+    const icsFeed = require("./ics-feed.js");
+    const res = await icsFeed.fetchIcsFeed(_icsUrl);
+    if (!res.success) {
+      return { success: false, error: res.error || "ICS feed unavailable", events: [] };
+    }
+    const now = new Date();
+    const future = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+    const events = res.events.filter((ev) => {
+      const s = new Date(ev.start);
+      const e = new Date(ev.end);
+      return e >= now && s <= future;
+    });
+    _eventsCache = events;
+    _cacheExpiry = Date.now() + CACHE_TTL;
+    return { success: true, events: events.slice(0, maxResults), count: events.length, cached: false, source: "ics" };
+  } catch (e) {
+    return { success: false, error: e.message, events: [] };
+  }
+}
+
+// 2026-12-21 — G3: an ICS-only calendar is connected (isConnected() === true)
+// but read-only. Write ops used to answer "No calendar connected", which
+// contradicted the connected state shown in Settings.
+const ICS_READONLY_ERROR =
+  "Calendar is connected as a read-only ICS feed. To add, edit or delete events, connect Google Calendar in Settings → Connections.";
+
+function _notWritableError() {
+  if (_icsUrl) {
+    return { success: false, error: ICS_READONLY_ERROR, readOnly: true };
+  }
+  return { success: false, error: "No calendar connected" };
+}
+
 function isConnected() {
-  return !!_calendarProvider && !!_oauthTokens;
+  // G2 — a connected CalDAV / Microsoft Calendar connector counts as connected
+  return (!!_calendarProvider && !!_oauthTokens) || !!_icsUrl || !!_getCalendarConnector();
 }
 
 function getStatus() {
@@ -518,11 +788,32 @@ const findFreeSlots = findAvailableSlots;
 const getTodaySchedule = getTodaySummary;
 const getMeetingPrep = generateMeetingPrep;
 
+/**
+ * Synchronous peek at the cached upcoming events — prompt builders are sync and
+ * cannot await getUpcomingEvents(). Returns [] when the cache is empty or stale
+ * (no network, never throws).
+ * [usr 2026-12-22] Lets the USER SETUP block show the next appointments instead
+ * of only "Calendar: connected".
+ */
+function peekCachedEvents(limit = 3) {
+  try {
+    const n = Math.max(1, Number(limit) || 3);
+    if (!Array.isArray(_eventsCache) || _eventsCache.length === 0) return [];
+    if (Date.now() >= _cacheExpiry) return [];
+    return _eventsCache.slice(0, n);
+  } catch (e) {
+    console.debug("[CalendarIntelligence] peekCachedEvents skipped:", (e && e.message) || e);
+    return [];
+  }
+}
+
 // ── Module exports ────────────────────────────────────────────────────────
 module.exports = {
   initCalendarIntelligence,
   updateConfig,
   getUpcomingEvents,
+  getPastEvents,
+  peekCachedEvents,
   checkConflicts,
   findAvailableSlots,
   generateMeetingPrep,

@@ -100,7 +100,10 @@ const ZONE_S = "function applyShellRunMixin(ToolExecutor) {";
 // `description:` / `cmdRisk === "high"` pair, re-emitted as the first two arms of the new ternary.
 // Risk classification, when the modal appears and Allow/Deny are untouched: pinned by
 // w1207-192-clipboard-read-approval-notice.test.js. Re-anchored 5fe565bf -> 4237e66e.
-const ZONE_SHA256 = "4237e66ead9194bebb1ab2622fd41886e6c8960ff52a4f1acfd8e686a5c3b51e";
+// [2026-12-23 re-pin — fix/rootcause-exec-env-1223] shell-exec-engine-family.js zone changed by the
+// exec-env root-cause fix (the 4 recurring failure classes blocked at the shell-exec layer).
+// Declared re-pin: zone sha 4237e66e -> 6dc05bc8, computed from the branch's zone (s=254,e=756).
+const ZONE_SHA256 = "6dc05bc8ae55f811995313d1b097d1b865d6f31f0e19872596c23fb415b89cc3";
 
 describe("r141: shell-run-command exec engine split (C592)", () => {
   test("G1 lineage: mixin zone ZONE_SHA256-pinned between boundary markers", () => {

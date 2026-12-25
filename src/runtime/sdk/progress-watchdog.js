@@ -22,7 +22,9 @@
 // is dead, not busy — but it is now a last-resort ceiling, not a budget meter.
 // Every trip logs one WARN line naming the phase, so an audit can always tell
 // what went quiet (P3-139). Nothing in this file counts actions, tokens or spend.
-const DEFAULT_NO_PROGRESS_MS = 1800000; // 30 min true stall (Boss 2026-11-02)
+// [2026-12-24] busy (tool running) 30 min → 2 h: long research jobs legitimately run
+// for hours (Boss: 唔應該自己斷). A genuinely hung tool is the only thing this catches.
+const DEFAULT_NO_PROGRESS_MS = 7200000; // 2 h true stall
 // [P0 2026-10-28] Two-tier stall thresholds. A model round trip that never
 // produces a byte is NOT the same as a long shell/tool run:
 //   idle  — no tool in flight: total silence means the provider call is
@@ -40,7 +42,8 @@ const DEFAULT_NO_PROGRESS_MS = 1800000; // 30 min true stall (Boss 2026-11-02)
 // [W1217 2026-12-17] 240s -> 600s: 4 min of silence still killed legitimate
 // thinking-model TTFT waits on long-context turns (z.ai 429 load sits 2-3 min).
 // Still a stall ceiling, not a budget: a truly wedged call fails over at 10 min.
-const DEFAULT_IDLE_NO_PROGRESS_MS = 600000;
+// [2026-12-24] waiting-on-model silence 10 min → 30 min (long reasoning / big prompts).
+const DEFAULT_IDLE_NO_PROGRESS_MS = 1800000;
 const DEFAULT_INTERVAL_MS = 15000;
 
 /**

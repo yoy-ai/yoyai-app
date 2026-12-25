@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-22] src/tool-executor.js + src/tool-handlers/executor-prelude-family.js + src/tool-handlers/tool-enabled-set.js touched by situation_record tool (user-situation registry write side) — this guard re-run green in the same change.
 // [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js —
 // additive only (one new tool registration alongside web_agent_extract; no existing
 // behaviour changed). Pin re-verified green after the touch.
@@ -197,6 +198,7 @@ describe("r79 G7 — watch-list = live dispatch family, a11y_record excluded", (
     "a11y_replay",
     "a11y_snapshot",
     "desktop_agent",
+    "desktop_verify", // [re-anchor 2026-12-25] desktop-lane wire (PR #5580) — new dispatch case, watched like its desktop_agent sibling
     "keyboard_type",
     "mouse_click",
     "mouse_drag",
@@ -209,7 +211,7 @@ describe("r79 G7 — watch-list = live dispatch family, a11y_record excluded", (
     for (const t of FAMILY) expect(DEFAULT_WATCH.has(t)).toBe(true);
     expect(DEFAULT_WATCH.has("a11y_record")).toBe(false); // user-driven, minutes-legit
     expect(DEFAULT_WATCH.has("web_search")).toBe(false);
-    expect(DEFAULT_WATCH.size).toBe(12);
+    expect(DEFAULT_WATCH.size).toBe(13); // 12 (2026-10-20) + desktop_verify (2026-12-25)
   });
 });
 

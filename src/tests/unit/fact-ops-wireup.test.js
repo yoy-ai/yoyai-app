@@ -48,9 +48,27 @@ function withEnv(name, value, fn) {
   }
 }
 
-const EMAIL = () => ({ subject: "Andy Tse", predicate: "email is", object: "andy@liteco.com.au", category: "contact", date: "2026-11-01" });
-const CITY_SYD = () => ({ subject: "Andy Tse", predicate: "lives in", object: "lives in Sydney", category: "personal", date: "2026-01-10" });
-const CITY_MEL = () => ({ subject: "Andy Tse", predicate: "lives in", object: "lives in Melbourne", category: "personal", date: "2026-09-01" });
+const EMAIL = () => ({
+  subject: "Andy Tse",
+  predicate: "email is",
+  object: "user@example.com",
+  category: "contact",
+  date: "2026-11-01",
+});
+const CITY_SYD = () => ({
+  subject: "Andy Tse",
+  predicate: "lives in",
+  object: "lives in Sydney",
+  category: "personal",
+  date: "2026-01-10",
+});
+const CITY_MEL = () => ({
+  subject: "Andy Tse",
+  predicate: "lives in",
+  object: "lives in Melbourne",
+  category: "personal",
+  date: "2026-09-01",
+});
 
 describe("wire-up: NOOP dedupe on the production ingest path", () => {
   it("identical restatement across sessions is indexed ONCE", () => {
@@ -66,7 +84,11 @@ describe("wire-up: NOOP dedupe on the production ingest path", () => {
   it("normalization (case / whitespace / trailing period) still dedupes", () => {
     const idx = mkIndex();
     idx.addFacts("sess-a", [EMAIL()], "2026-11-01");
-    const st = idx.addFacts("sess-b", [{ subject: "  ANDY   TSE ", object: "  Andy@Liteco.COM.au.  ", category: "contact" }], "2026-11-02");
+    const st = idx.addFacts(
+      "sess-b",
+      [{ subject: "  ANDY   TSE ", object: "  user@example.com.  ", category: "contact" }],
+      "2026-11-02",
+    );
     expect(st.deduped).toBe(1);
     expect(idx._facts.length).toBe(1);
   });
@@ -96,8 +118,32 @@ describe("wire-up: NOOP dedupe on the production ingest path", () => {
     expect(old.superseded).toBe(true);
     // but a multi-valued predicate still side-by-sides
     const idx2 = mkIndex();
-    idx2.addFacts("sess-a", [{ subject: "Andy Tse", predicate: "works on", object: "YOY AI assistant", category: "work_project", date: "2026-01-10" }], "2026-01-10");
-    const st2 = idx2.addFacts("sess-b", [{ subject: "Andy Tse", predicate: "works on", object: "masked video project", category: "work_project", date: "2026-09-01" }], "2026-09-01");
+    idx2.addFacts(
+      "sess-a",
+      [
+        {
+          subject: "Andy Tse",
+          predicate: "works on",
+          object: "YOY AI assistant",
+          category: "work_project",
+          date: "2026-01-10",
+        },
+      ],
+      "2026-01-10",
+    );
+    const st2 = idx2.addFacts(
+      "sess-b",
+      [
+        {
+          subject: "Andy Tse",
+          predicate: "works on",
+          object: "masked video project",
+          category: "work_project",
+          date: "2026-09-01",
+        },
+      ],
+      "2026-09-01",
+    );
     expect(st2.superseded).toBe(0);
     expect(idx2._facts.filter((f) => f.superseded === true)).toHaveLength(0);
   });
@@ -240,8 +286,20 @@ describe("wire-up: NOOP bookkeeping resolves the RIGHT record (PRED-GUARD-2)", (
   // predicates (PRED-GUARD). The NOOP handle must therefore carry the
   // predicate, otherwise _resolveFactByHandle() returns whichever record was
   // indexed first and provenance/lastSeen land on the wrong fact.
-  const INJ_HAD = () => ({ subject: "melanie", predicate: "had", object: "an injury in september", category: "health", date: "2022-09-01" });
-  const INJ_HURTS = () => ({ subject: "melanie", predicate: "still hurts from", object: "an injury in september", category: "health", date: "2022-10-01" });
+  const INJ_HAD = () => ({
+    subject: "melanie",
+    predicate: "had",
+    object: "an injury in september",
+    category: "health",
+    date: "2022-09-01",
+  });
+  const INJ_HURTS = () => ({
+    subject: "melanie",
+    predicate: "still hurts from",
+    object: "an injury in september",
+    category: "health",
+    date: "2022-10-01",
+  });
 
   for (const order of ["had-first", "hurts-first"]) {
     it(`resolves the matching fact regardless of insertion order (${order})`, () => {
@@ -265,7 +323,11 @@ describe("wire-up: NOOP bookkeeping resolves the RIGHT record (PRED-GUARD-2)", (
 
   it("legacy 2-segment anon handles still resolve (backward compatibility)", () => {
     const idx = mkIndex();
-    idx.addFacts("sess-a", [{ subject: "nate", object: "a dog named max", category: "pets", date: "2022-05-15" }], "2022-05-15");
+    idx.addFacts(
+      "sess-a",
+      [{ subject: "nate", object: "a dog named max", category: "pets", date: "2022-05-15" }],
+      "2022-05-15",
+    );
     const target = idx._resolveFactByHandle("anon:nate|a dog named max");
     expect(target).not.toBeNull();
     expect(target.subject).toBe("nate");
@@ -297,7 +359,12 @@ describe("wire-up: NOOP bookkeeping resolves the RIGHT record (PRED-GUARD-2)", (
 // _normalize so a bug there cannot hide behind shared code (same property as
 // the canary harness).
 const pinNorm = (s) =>
-  String(s == null ? "" : s).toLowerCase().replace(/\s+/g, " ").trim().replace(/[.,;:!?]+$/, "").trim();
+  String(s == null ? "" : s)
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.,;:!?]+$/, "")
+    .trim();
 const pinTripleKey = (f) => `${pinNorm(f.subject)}|${pinNorm(f.predicate)}|${pinNorm(f.object)}`;
 
 // Three chronological sessions, corpus-shaped.
@@ -310,10 +377,22 @@ const PIN_SESSIONS = [
     sessionId: "sess-2026-01-15",
     date: "2026-01-15",
     facts: [
-      { subject: "Andy Tse", predicate: "email is", object: "andy@liteco.com.au", category: "contact", date: "2026-01-15" },
+      {
+        subject: "Andy Tse",
+        predicate: "email is",
+        object: "user@example.com",
+        category: "contact",
+        date: "2026-01-15",
+      },
       { subject: "Andy Tse", predicate: "visited", object: "Japan", category: "travel", date: "2026-03-01" },
       { subject: "Andy Tse", predicate: "visited", object: "Japan", category: "travel", date: "2026-08-01" },
-      { subject: "melanie", predicate: "had", object: "an injury in september", category: "health", date: "2025-09-01" },
+      {
+        subject: "melanie",
+        predicate: "had",
+        object: "an injury in september",
+        category: "health",
+        date: "2025-09-01",
+      },
     ],
   },
   {
@@ -321,11 +400,29 @@ const PIN_SESSIONS = [
     date: "2026-02-20",
     facts: [
       // same contact fact with case/whitespace/trailing-period drift → restatement
-      { subject: "  ANDY TSE ", predicate: "email is", object: "  Andy@Liteco.COM.au.  ", category: "contact", date: "2026-02-20" },
-      { subject: "Andy Tse", predicate: "lives in", object: "lives in Sydney", category: "personal", date: "2026-02-20" },
+      {
+        subject: "  ANDY TSE ",
+        predicate: "email is",
+        object: "  user@example.com.  ",
+        category: "contact",
+        date: "2026-02-20",
+      },
+      {
+        subject: "Andy Tse",
+        predicate: "lives in",
+        object: "lives in Sydney",
+        category: "personal",
+        date: "2026-02-20",
+      },
       // PRED-GUARD sibling: identical subject+object to melanie/had, different
       // predicate — must coexist, never collapse.
-      { subject: "melanie", predicate: "still hurts from", object: "an injury in september", category: "health", date: "2026-02-20" },
+      {
+        subject: "melanie",
+        predicate: "still hurts from",
+        object: "an injury in september",
+        category: "health",
+        date: "2026-02-20",
+      },
     ],
   },
   {
@@ -333,8 +430,20 @@ const PIN_SESSIONS = [
     date: "2026-03-30",
     facts: [
       // exact restatement of the first session's contact fact
-      { subject: "Andy Tse", predicate: "email is", object: "andy@liteco.com.au", category: "contact", date: "2026-03-30" },
-      { subject: "Andy Tse", predicate: "works as", object: "works as a builder", category: "work", date: "2026-03-30" },
+      {
+        subject: "Andy Tse",
+        predicate: "email is",
+        object: "user@example.com",
+        category: "contact",
+        date: "2026-03-30",
+      },
+      {
+        subject: "Andy Tse",
+        predicate: "works as",
+        object: "works as a builder",
+        category: "work",
+        date: "2026-03-30",
+      },
     ],
   },
 ];

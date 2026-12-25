@@ -59,12 +59,15 @@
 }
 #onboarding-modal .obw-brand { display: flex; align-items: center; gap: 10px; }
 #onboarding-modal .obw-brand-logo {
-  width: 34px; height: 34px; border-radius: 8px;
-  background: linear-gradient(135deg, var(--obw-primary-bright), var(--obw-primary-dark));
+  width: 44px; height: 44px; border-radius: 10px;
+  background: transparent;
   display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
   color: var(--obw-white); font-weight: 800; font-size: 13px;
 }
-#onboarding-modal .obw-brand-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; }
+/* The logo PNG has transparent padding around the badge; scaling it up lets the
+   badge fill the tile instead of floating inside a coloured box. */
+#onboarding-modal .obw-brand-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; transform: scale(1.19); }
 #onboarding-modal .obw-brand-logo.obw-logo-fallback { background: var(--obw-primary, #2563eb); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
 #onboarding-modal .obw-brand-logo.obw-logo-fallback::before { content: 'YOY'; }
 #onboarding-modal .obw-brand-name { font-weight: 700; font-size: 17px; color: var(--obw-text); }

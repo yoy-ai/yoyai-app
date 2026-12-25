@@ -34,6 +34,19 @@ function _syncOAuthConnector(integrationManager, service) {
   }
 }
 
+// ── Single owner: User Situation Registry cache drop ─────────────────────────
+// [usr 2026-12-23] OAuth connect/disconnect changes connector + calendar state,
+// but nothing dropped the USR cache — the prompt could keep saying "not
+// connected" for up to 60s after the user finished the OAuth flow. Reuses the
+// existing never-throwing invalidateSafe() (no new layer).
+function _usrInvalidate() {
+  try {
+    require("../runtime/sdk/user-situation-registry").invalidateSafe();
+  } catch (e) {
+    console.debug("[usr] oauth invalidate skipped:", (e && e.message) || e); // fail-open
+  }
+}
+
 // ── Single owner: ComfyUI safety scanner channel ─────────────────────────────
 function _registerComfyUiSafetyScanner(ipcMain, deps) {
   const { _safetyScanner } = deps;
@@ -96,6 +109,7 @@ function _registerOAuthHandlers(ipcMain, deps, helpers) {
     if (result?.success) {
       // CRITICAL: mark connectors connected so LLM tools activate immediately
       syncOAuthConnector(serviceName);
+      _usrInvalidate();
     }
     return result;
   });
@@ -107,6 +121,7 @@ function _registerOAuthHandlers(ipcMain, deps, helpers) {
 
     // CRITICAL: mark connectors connected so LLM tools activate immediately
     syncOAuthConnector(service);
+    _usrInvalidate();
 
     return { ...exchanged, ...saved };
   });
@@ -120,7 +135,13 @@ function _registerOAuthHandlers(ipcMain, deps, helpers) {
   });
 
   ipcMain.handle("oauth.disconnect", async (event, serviceName) => {
-    return oauth.disconnectService(serviceName);
+    try {
+      const result = await oauth.disconnectService(serviceName);
+      _usrInvalidate();
+      return result;
+    } catch (e) {
+      return { success: false, error: (e && e.message) || String(e) };
+    }
   });
 
   ipcMain.handle("oauth.save-credentials", async (event, { provider, clientId, clientSecret }) => {
@@ -130,7 +151,9 @@ function _registerOAuthHandlers(ipcMain, deps, helpers) {
 
   ipcMain.handle("oauth.connect-microsoft", async (event) => {
     startOAuthCallbackServer();
-    return await oauth.connectService("microsoft");
+    const result = await oauth.connectService("microsoft");
+    if (result?.success) _usrInvalidate();
+    return result;
   });
 
   ipcMain.handle("oauth.check-configured", async (event, serviceName) => {

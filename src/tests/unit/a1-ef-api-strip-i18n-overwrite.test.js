@@ -1,3 +1,17 @@
+// [guard-drift re-anchor 2026-12-23-DP5476] touched source re-verified, assertions unchanged
+// [guard-drift re-anchor 2026-12-23 — PR #5462 i18n final cells] src/renderer/i18n/packs/zh-CN.js + zh-HK.js + zh-TW.js touched (4 EN-leaking cells translated); no byte/geometry assertion in this file moved — suite re-run green.
+// [guard-drift re-anchor 2026-12-23 — PR #5461 i18n pack translations] src/renderer/i18n/packs/zh-HK.js + zh-TW.js touched (UI label translations only); no byte/geometry assertion in this file moved — suite re-run green.
+// [guard-drift re-anchor 2026-12-23] src/renderer/i18n/packs/*.js touched by i18n batch L (8 leaked UI labels translated across 22 locales, PR #5443) — this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-23 — PR #5446 i18n pack translations] src/renderer/i18n/packs/zh-HK.js + zh-TW.js touched (UI label translations only); no byte/geometry assertion in this file moved — suite re-run green.
+// [guard-drift re-anchor 2026-12-23 — PR #5447 i18n pack translations] src/renderer/i18n/packs/zh-HK.js + zh-TW.js touched (UI label translations only); no byte/geometry assertion in this file moved — suite re-run green.
+// [guard-drift re-anchor 2026-12-22] src/renderer/i18n/packs/zh-HK.js touched by i18n Batch I (remaining zh-HK/zh-TW/zh-CN English copy translated) — behaviour-only guard (evals the pack, asserts non-empty text); re-run locally green, assertions unchanged; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/i18n/packs/{zh-HK,zh-TW}.js touched by the i18n glossary consistency fix (API-key terminology normalised to one canonical spelling per locale; ja/zh/ko/ru English copy translated) — this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Settings UI-copy i18n gap fix (extensions-tab data-i18n wiring + 5 new ext_* keys in all 23 packs) — this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/renderer/i18n/packs/zh-HK.js touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + i18n packs touched by the
+// Proactive-tab Morning Briefing controls (PR #5267); guard re-run locally and still green —
+// assertions unchanged.
 // @vitest-environment jsdom
 // [A1-code-review] #ef-api-strip-text is declared translatable (data-i18n) and
 // every pack carries a copy for its key — but enhanced-functions.js rewrites its
@@ -85,3 +99,10 @@ describe("A1 api-tab strip keeps the language the user picked", () => {
     expect(text).not.toContain(KEY);
   });
 });
+
+// [guard-drift re-anchor 2026-12-20b] src/renderer/i18n/packs/zh-HK.js touched by dead-i18n-key cleanup;
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Anywhere-tab intro card (launch-visible explanation + Telegram Recommended badge) and the six new any_intro_* / any_recommended i18n keys — re-anchored; guard re-run locally.
+
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Anywhere-tab intro card (launch-visible explanation + Telegram Recommended badge) and the six new any_intro_* / any_recommended i18n keys — re-anchored; guard re-run locally.

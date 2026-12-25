@@ -252,6 +252,37 @@ class EmailIntelligence {
   async searchEmails(query, opts = {}) {
     this._ensureInit();
     try {
+      // [G9 2026-12-22 Hugo] `thread:<key>` — email_get_thread (agent tool) calls
+      // searchEmails({ query: `thread:${threadId}` }). There is no IMAP `thread:`
+      // operator, so the token-AND scan below matched the literal string and the
+      // tool ALWAYS returned zero emails. Resolve the chain from EmailMemory
+      // (RFC 5322 References root) instead — same source email_memory uses.
+      const _rawQ = typeof query === "string" ? query : (query && (query.query || query.q)) || "";
+      const _tm = /^thread:\s*(.+)$/i.exec(String(_rawQ).trim());
+      if (_tm) {
+        const _key = _tm[1].trim();
+        const _mem = global.__emailMemory;
+        if (_mem && typeof _mem.threadMessages === "function") {
+          const _lim = (typeof query === "object" && query && query.limit) || opts.limit || opts.count || 20;
+          const _msgs = _mem.threadMessages(_key, { limit: _lim }) || [];
+          return {
+            success: true,
+            source: "email-memory-thread",
+            threadKey: _key,
+            count: _msgs.length,
+            emails: _msgs.map((m, i) => ({
+              id: m.messageId || `${_key}#${i}`,
+              subject: m.subject,
+              from: m.from,
+              to: m.to,
+              date: m.at,
+              snippet: m.snippet,
+            })),
+            messages: _msgs,
+          };
+        }
+        // Email memory unavailable — fall through to the legacy keyword path.
+      }
       // Wave 5: semantic-first (falls through to keyword when null/empty)
       try {
         if (this._semanticSearchFn && (opts.mode === "semantic" || !opts.mode)) {

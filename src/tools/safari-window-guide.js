@@ -21,12 +21,16 @@
  * (no-window). ` prefix stay byte-identical — telemetry, repeat-guard and the
  * failure-log signature all key off them.
  */
+// [2026-12-24 LANE-WORKFLOW] The old remedy told the agent to run
+// `open -a Safari <url>` from shell_exec. That is what launched Safari with a
+// website nobody asked to see (and a blank window when the URL was omitted).
+// Safari is a USER-lane surface: the answer is the backend lane instead.
 const SAFARI_NO_WINDOW_GUIDE =
   "Safari is running but has no window, so there is nothing to read or drive — and Cmd+N is a " +
-  "menu shortcut you cannot press, so calling this again cannot succeed. Open a window from the " +
-  'shell: shell_exec { command: "open -a Safari https://example.com" } — `open -a` creates a ' +
-  "window even when Safari is already running — then retry once. Do that before get_state or " +
-  "do_js (both need an existing window); the Chrome lane (browser_tab_arbitrate + web_* tools) " +
-  "needs no window at all.";
+  "menu shortcut you cannot press, so calling this again cannot succeed. Do NOT launch Safari " +
+  "from the shell. For any web reading / research use the YOY backend browser: automate_browser " +
+  "then web_navigate / web_get_text (the Chrome lane — browser_tab_arbitrate + web_* tools — " +
+  "needs no window at all). If you truly need the user's own Safari, call control_user_browser " +
+  "first (user lane) — then this call has a window to drive.";
 
 module.exports = { SAFARI_NO_WINDOW_GUIDE };

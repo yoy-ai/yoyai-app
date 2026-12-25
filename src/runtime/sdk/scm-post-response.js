@@ -40,7 +40,9 @@ async function fireScmPostResponse({ scm, ledger, effectiveSystemPrompt, fullTex
       if (fmtCheck.shouldHaveCreatedFile) {
         console.warn(`[SCM:Guardian:Format] Missing ${fmtCheck.missingType}: ${fmtCheck.hint}`);
         // Original appended to fullText here; now returned to the caller.
-        formatNote = `\n\n*Note: This response could be enhanced with a ${fmtCheck.missingType} file. Let me know if you'd like me to create one.*`;
+        // Statement only — never a question: a "Let me know…" footer contradicts
+        // "NEVER ask mid-task" and makes a finished reply look unfinished.
+        formatNote = `\n\n*Note: deliverable-type content detected (${fmtCheck.missingType}) — kept in chat.*`;
       }
     }
   }

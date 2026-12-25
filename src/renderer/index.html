@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: file: https:; media-src 'self' data: blob: file:; connect-src https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self';"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: file: https:; media-src 'self' data: blob: file:; connect-src https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; frame-src 'self' blob: file: data:; base-uri 'self'; form-action 'self';"
     />
     <!-- HOTFIX (Charles, Aug 30): added 'unsafe-inline' to script-src — 442 inline event handlers
          were blocked by strict CSP (commit 558cbe51), freezing the entire UI (send button, toggles,
@@ -94,7 +94,7 @@
       <header class="header">
         <div class="header-left">
           <!-- Topics sidebar toggle → HAMBURGER MENU (Boss directive 2026-10-15) -->
-          <button id="yoy-topic-toggle" class="yoy-topic-toggle-btn" title="Menu (Ctrl+Shift+T)" onclick="if(window.HamburgerMenu){HamburgerMenu.toggle();}" style="background:none;border:none;cursor:pointer;padding:4px 6px;margin-right:4px;display:flex;align-items:center;color:var(--navy,#1e293b);border-radius:6px;transition:background 0.15s;" onmouseover="this.style.background='rgba(0,0,0,0.05)'" onmouseout="this.style.background='none'">
+          <button id="yoy-topic-toggle" class="yoy-topic-toggle-btn" title="Menu (Ctrl+Shift+T)" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="yoy-hamburger-menu" onclick="if(window.HamburgerMenu){HamburgerMenu.toggle();}" style="background:none;border:none;cursor:pointer;padding:4px 6px;margin-right:4px;display:flex;align-items:center;color:var(--navy,#1e293b);border-radius:6px;transition:background 0.15s;" onmouseover="this.style.background='rgba(0,0,0,0.05)'" onmouseout="this.style.background='none'">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="4" y1="6" x2="20" y2="6"/>
               <line x1="4" y1="12" x2="20" y2="12"/>
@@ -153,7 +153,7 @@
               id="api-text"
               style="cursor: pointer"
               onclick="openSettings('api')"
-              >Loading…</span
+               data-i18n="mem_loading">Loading…</span
             >
           </div>
           <span
@@ -899,18 +899,18 @@
           <h2>• Settings</h2>
           <button class="modal-close" onclick="closeSettings()">✕</button>
         </div>
-        <div class="tabs">
-          <button
+        <div class="tabs" role="tablist" aria-label="Settings sections">
+          <button role="tab" aria-selected="true" aria-controls="content-account"
             class="tab active"
             onclick="showTab('account')" data-tab="account"
             data-i18n="tab_account"
           >
             Account
           </button>
-          <button class="tab" onclick="showTab('api')" data-tab="api" data-i18n="tab_api">
+          <button role="tab" aria-selected="false" aria-controls="content-api" class="tab" onclick="showTab('api')" data-tab="api" data-i18n="tab_api">
             API Keys
           </button>
-          <button
+          <button role="tab" aria-selected="false" aria-controls="content-security"
             class="tab"
             onclick="showTab('security')" data-tab="security"
             data-i18n="tab_security"
@@ -918,7 +918,7 @@
             Security
           </button>
           <span class="tab-divider" aria-hidden="true"></span>
-          <button
+          <button role="tab" aria-selected="false" aria-controls="content-personality"
             class="tab"
             onclick="showTab('personality')" data-tab="personality"
             data-i18n="tab_personality"
@@ -927,22 +927,29 @@
           </button>
           <button
             class="tab"
+            onclick="showTab('memory')" data-tab="memory"
+            data-i18n="tab_memory"
+          >
+            Memory
+          </button>
+          <button role="tab" aria-selected="false" aria-controls="content-channels"
+            class="tab"
             onclick="showTab('channels')" data-tab="channels"
             data-i18n="tab_anywhere"
           >
             AnyWhere
           </button>
-          <button class="tab" onclick="showTab('ai-assistant')" data-tab="ai-assistant" id="tab-ai-assistant" data-i18n="tab_ai_assistant">
+          <button role="tab" aria-selected="false" aria-controls="content-ai-assistant" class="tab" onclick="showTab('ai-assistant')" data-tab="ai-assistant" id="tab-ai-assistant" data-i18n="tab_ai_assistant">
             AI Assistant
           </button>
           <span class="tab-divider" aria-hidden="true"></span>
-          <button class="tab" onclick="showTab('extensions')" data-tab="extensions" data-i18n="tab_extensions">
+          <button role="tab" aria-selected="false" aria-controls="content-extensions" class="tab" onclick="showTab('extensions')" data-tab="extensions" data-i18n="tab_extensions">
             Extensions
           </button>
-          <button class="tab" onclick="showTab('skills')" data-tab="skills" data-i18n="tab_capabilities">Capabilities</button>
+          <button role="tab" aria-selected="false" aria-controls="content-skills" class="tab" onclick="showTab('skills')" data-tab="skills" data-i18n="tab_capabilities">Capabilities</button>
           <span class="tab-divider" aria-hidden="true"></span>
-          <button class="tab" onclick="showTab('team')" data-tab="team" data-i18n="tab_team" hidden>Team</button>
-          <button class="tab" onclick="showTab('advanced')" data-tab="advanced" data-i18n="tab_advanced">Advanced</button>
+          <button role="tab" aria-selected="false" aria-controls="content-team" class="tab" onclick="showTab('team')" data-tab="team" data-i18n="tab_team" hidden>Team</button>
+          <button role="tab" aria-selected="false" aria-controls="content-advanced" class="tab" onclick="showTab('advanced')" data-tab="advanced" data-i18n="tab_advanced">Advanced</button>
         </div>
         <div class="modal-body">
           <!-- Account Tab — Option B 5-state (2026-04-02) -->
@@ -1158,21 +1165,21 @@
                     style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--surface);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;margin-bottom:10px;"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-                    <span>Continue with Apple</span>
+                    <span data-i18n="acc_continue_apple">Continue with Apple</span>
                   </button>
                   <button
                     onclick="accMicrosoftSignIn()"
                     style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--surface);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;margin-bottom:10px;"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>
-                    <span>Continue with Microsoft</span>
+                    <span data-i18n="acc_continue_microsoft">Continue with Microsoft</span>
                   </button>
                   <button
                     onclick="accFacebookSignIn()"
                     style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--surface);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;margin-bottom:10px;"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.95h-1.51c-1.49 0-1.96.93-1.96 1.89v2.27h3.33l-.53 3.49h-2.8V24C19.61 23.09 24 18.1 24 12.07z"/></svg>
-                    <span>Continue with Facebook</span>
+                    <span data-i18n="acc_continue_facebook">Continue with Facebook</span>
                   </button>
                   <div style="text-align: center">
                     <a
@@ -1453,21 +1460,21 @@
                   style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--surface);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;margin-bottom:10px;"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-                  <span>Continue with Apple</span>
+                  <span data-i18n="acc_continue_apple">Continue with Apple</span>
                 </button>
                 <button
                   onclick="accMicrosoftSignIn()"
                   style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--surface);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;margin-bottom:10px;"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#f25022" d="M1 1h10v10H1z"/><path fill="#7fba00" d="M13 1h10v10H13z"/><path fill="#00a4ef" d="M1 13h10v10H1z"/><path fill="#ffb900" d="M13 13h10v10H13z"/></svg>
-                  <span>Continue with Microsoft</span>
+                  <span data-i18n="acc_continue_microsoft">Continue with Microsoft</span>
                 </button>
                 <button
                   onclick="accFacebookSignIn()"
                   style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px;border:1.5px solid var(--border);border-radius:9px;background:var(--surface);font-size:13px;font-weight:600;color:var(--text);cursor:pointer;margin-bottom:10px;"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.95h-1.51c-1.49 0-1.96.93-1.96 1.89v2.27h3.33l-.53 3.49h-2.8V24C19.61 23.09 24 18.1 24 12.07z"/></svg>
-                  <span>Continue with Facebook</span>
+                  <span data-i18n="acc_continue_facebook">Continue with Facebook</span>
                 </button>
                 <div
                   style="
@@ -2714,7 +2721,7 @@
                           );
                         "
                         style="color: var(--brand-teal)"
-                        >Privacy Policy</a
+                         data-i18n="acc_privacy_policy">Privacy Policy</a
                       >
                       <span style="color: #ef4444">*</span></span
                     >
@@ -3485,6 +3492,7 @@
                       ><input
                         type="checkbox"
                         id="toggle-startup"
+                        checked
                         onchange="saveAppBehaviour()"
                       /><span class="acc-toggle-track"></span
                       ><span class="acc-toggle-thumb"></span>
@@ -5985,12 +5993,6 @@
                 ><button id="btn-install-32b"></button>
               </div>
             </div>
-            <!-- Enhanced Functions summary — links to Capabilities tab -->
-            <div id="ef-api-strip" style="display:flex;align-items:center;gap:10px;margin:16px 0 0;padding:12px 14px;border-radius:10px;background:#f9fafb;border:1px dashed #d1d5db;">
-              <span style="font-size:15px;">⚡</span>
-              <span id="ef-api-strip-text" style="font-size:11px;color:#4b5563;flex:1;line-height:1.5;" data-i18n="api_enhanced_functions_unlock_with_an_api_">Enhanced functions unlock with an API key.</span>
-              <a href="#" onclick="showTab('skills');return false;" style="font-size:11px;font-weight:700;color:#1d4ed8;text-decoration:none;white-space:nowrap;" data-i18n="api_manage_in_capabilities">Manage in Capabilities →</a>
-            </div>
           </div>
 
           <div id="content-security" class="tab-content">
@@ -6008,7 +6010,7 @@
                 font-size: 13px;
                 color: #c0c0d0;
               ">
-                <span style="font-size: 16px;">🔒</span>
+                <span id="security-active-icon" style="font-size: 16px;">🔒</span>
                 <span style="font-weight: 600; color: #e0e0f0;" data-i18n="sec_ai_agent_mode">AI Agent Mode:</span>
                 <span id="security-active-status" style="font-weight: 700; color: #ff6b6b;" data-i18n="sec_locked_2">LOCKED</span>
                 <span style="margin-left: 8px; color: #888;">|</span>
@@ -6022,7 +6024,7 @@
                   margin-bottom: 4px;
                 "
               >
-                <h3 style="margin: 0">Safety &amp; Access</h3>
+                <h3 style="margin: 0" data-i18n="sec_safety_access">Safety &amp; Access</h3>
                 <span style="font-size: 12px; color: var(--text-muted); font-weight: 500;" data-i18n="sec_autosaves_on_change">
                   ✓ Auto-saves on change
                 </span>
@@ -7434,6 +7436,105 @@
                   margin-bottom: 12px;
                 "
               ></div>
+
+              <!-- ── PROFILES & PRESETS ── -->
+              <div
+                style="
+                  background: var(--card-bg, #f8fafc);
+                  border-radius: 12px;
+                  padding: 20px;
+                  margin-bottom: 16px;
+                  border: 1px solid var(--border);
+                "
+              >
+                <div
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin-bottom: 4px;
+                  "
+                >
+                  <span style="font-size: 16px">🎛️</span>
+                  <b
+                    style="
+                      font-size: 13px;
+                      text-transform: uppercase;
+                      letter-spacing: 0.4px;
+                      color: var(--text-secondary);
+                    "
+                    >Profiles &amp; Presets</b
+                  >
+                </div>
+                <p
+                  style="
+                    font-size: 11px;
+                    color: var(--text-muted);
+                    margin: 0 0 12px;
+                    line-height: 1.5;
+                  "
+                >
+                  One click to switch how I think and write. Save your own
+                  profile to recall any combination of settings later.
+                </p>
+                <div
+                  id="p-profiles-row"
+                  style="
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 8px;
+                    align-items: center;
+                  "
+                ></div>
+                <p
+                  id="p-profiles-empty"
+                  style="
+                    display: none;
+                    font-size: 11px;
+                    color: var(--text-muted);
+                    margin: 10px 0 0;
+                  "
+                ></p>
+                <div
+                  style="
+                    display: flex;
+                    gap: 8px;
+                    margin-top: 14px;
+                    align-items: center;
+                  "
+                >
+                  <input
+                    type="text"
+                    id="p-profile-name"
+                    maxlength="24"
+                    placeholder="Name this profile (e.g. Work mode)"
+                    style="
+                      flex: 1;
+                      padding: 8px 10px;
+                      border-radius: 8px;
+                      border: 1px solid var(--border);
+                      background: var(--input-bg, #ffffff);
+                      font-size: 12px;
+                    "
+                  />
+                  <button
+                    type="button"
+                    onclick="savePersonalityProfile()"
+                    style="
+                      padding: 8px 14px;
+                      border-radius: 8px;
+                      border: none;
+                      background: var(--primary);
+                      color: #fff;
+                      font-size: 12px;
+                      font-weight: 600;
+                      cursor: pointer;
+                    "
+                  >
+                    Save profile
+                  </button>
+                </div>
+              </div>
 
               <div
                 style="
@@ -9050,8 +9151,8 @@
               <div
                 class="card"
                 style="
-                  background: linear-gradient(135deg, #e8f5e9 0%, #f1f8ff 100%);
-                  border: 1px solid #66bb6a;
+                  background: var(--success-light, #f0fdf4);
+                  border: 1px solid var(--success-border, #86efac);
                   margin-bottom: 16px;
                 "
               >
@@ -9064,13 +9165,13 @@
                   "
                 >
                   <div style="display: flex; align-items: center; gap: 10px">
-                    <span style="font-size: 14px; font-weight: 700; color: #1b5e20">●</span>
+                    <span style="font-size: 14px; font-weight: 700; color: var(--success-dark)">●</span>
                     <div>
                       <div
                         style="
                           font-size: 15px;
                           font-weight: 700;
-                          color: #1b5e20;
+                          color: var(--success-dark);
                         "
                        data-i18n="mem_your_yoy_profile">
                         Your YOY profile
@@ -9084,7 +9185,7 @@
                 <p
                   style="
                     font-size: 11px;
-                    color: #388e3c;
+                    color: var(--success-dark);
                     margin: 0 0 12px;
                     line-height: 1.5;
                   "
@@ -9094,7 +9195,7 @@
                 <div
                   style="
                     display: grid;
-                    grid-template-columns: repeat(4, 1fr);
+                    grid-template-columns: repeat(5, 1fr);
                     gap: 8px;
                   "
                 >
@@ -9181,7 +9282,7 @@
                     <div
                       id="stat-vectors"
                       style="font-size: 20px; font-weight: 700; color: #00695c"
-                     data-i18n="mem_0_mb">
+                     >
                       0 MB
                     </div>
                     <div
@@ -9433,7 +9534,7 @@
                   <div style="display:flex;align-items:center;gap:8px">
                     <span style="font-size:14px;animation:spin 1s linear infinite;display:inline-block;">⚙</span>
                     <div id="kb-scan-text" style="font-size:11px;color:var(--primary, #1976d2);flex:1" data-i18n="mem_scanning">Scanning…</div>
-                    <button id="kb-scan-cancel-btn" style="display:none;font-size:10px;padding:2px 10px;border-radius:4px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;cursor:pointer;white-space:nowrap;" data-i18n="mem_cancel">✕ Cancel</button>
+                    <button id="kb-scan-cancel-btn" style="display:none;font-size:10px;padding:2px 10px;border-radius:4px;background:#fee2e2;color:#b91c1c;border:1px solid var(--danger-border);cursor:pointer;white-space:nowrap;" data-i18n="mem_cancel">✕ Cancel</button>
                     <button id="kb-scan-pause-btn" style="display:none;font-size:10px;padding:2px 10px;border-radius:4px;background:#e0e7ff;color:#4338ca;border:1px solid #c7d2fe;cursor:pointer;white-space:nowrap;" data-i18n="mem_pause">⏸ Pause</button>
                   </div>
                 </div>
@@ -9442,7 +9543,7 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">
                   <div style="font-size:11px;color:var(--gray)" id="kb-last-scan" data-i18n="mem_last_scan_never">Last scan: Never</div>
                   <div style="display:flex;gap:6px;align-items:center;">
-                    <div id="kb-watch-badge" style="display:none;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:#dcfce7;color:#15803d;" data-i18n="mem_autowatching">
+                    <div id="kb-watch-badge" style="display:none;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--success-light);color:#15803d;" data-i18n="mem_autowatching">
                       ● Auto-watching
                     </div>
                     <button class="btn btn-primary" id="kb-scan-btn" onclick="kbScanNow()" style="font-size:11px;padding:4px 12px;" data-i18n="mem_scan_now">
@@ -9482,7 +9583,7 @@
                 <!-- ── Skipped Files (collapsible) ──────────────────────────────── -->
                 <div id="kb-skipped-section" style="display:none;padding-top:10px;border-top:1px solid var(--border);margin-bottom:10px;">
                   <div onclick="toggleKbSkipped()" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
-                    <div style="font-size:11px;font-weight:600;color:#b45309;">
+                    <div style="font-size:11px;font-weight:600;color:var(--warning-dark);">
                       ⚠️ <span id="kb-skipped-count">0</span> <span data-i18n="mem_files_skipped">files skipped</span>
                     </div>
                     <span id="kb-skipped-toggle" style="font-size:10px;color:var(--gray);" data-i18n="mem_show">▶ show</span>
@@ -9852,7 +9953,7 @@
                 id="export-modal"
                 style="
                   display: none;
-                  background: var(--card-bg, #f8fafc);
+                  background: var(--card-bg, var(--background));
                   border: 2px solid var(--primary, #7c3aed);
                   border-radius: 14px;
                   padding: 20px;
@@ -9967,7 +10068,7 @@
                       border-radius: 10px;
                       border: 2px solid var(--border);
                       cursor: pointer;
-                      background: var(--card-bg, #f8fafc);
+                      background: var(--card-bg, var(--background));
                     "
                   >
                     <span style="font-size: 22px; margin-top: 1px">📦</span>
@@ -10045,7 +10146,7 @@
                 id="import-modal"
                 style="
                   display: none;
-                  background: var(--card-bg, #f8fafc);
+                  background: var(--card-bg, var(--background));
                   border: 2px solid #ff8f00;
                   border-radius: 14px;
                   padding: 20px;
@@ -10146,7 +10247,7 @@
                       border-radius: 10px;
                       border: 2px solid var(--border);
                       cursor: pointer;
-                      background: var(--card-bg, #f8fafc);
+                      background: var(--card-bg, var(--background));
                     "
                   >
                     <span style="font-size: 22px; margin-top: 1px">🗑️</span>
@@ -10212,7 +10313,7 @@
                       font-size: 13px;
                       font-weight: 700;
                       background: #ff8f00;
-                      color: #fff;
+                      color: var(--white);
                       border: none;
                     "
                   >
@@ -10339,7 +10440,7 @@
                       <option value="gemini">Gemini</option>
                       <option value="muse">Muse</option>
                       <option value="grok">Grok</option>
-                      <option value="other">Other</option>
+                      <option value="other" data-i18n="acc_other">Other</option>
                     </select>
                     <button type="button" class="btn btn-secondary" onclick="pasteMemoryImport(true)" data-i18n="mem_paste_preview">
                       Preview
@@ -10422,7 +10523,7 @@
                       text-align: left;
                       transition: border-color 0.15s;
                     "
-                    onmouseover="this.style.borderColor = '#d97706'"
+                    onmouseover="this.style.borderColor = 'var(--warning)'"
                     onmouseout="this.style.borderColor = 'var(--border)'"
                   >
                     <span style="font-size: 20px">🟠</span>
@@ -10593,7 +10694,7 @@
                 class="card"
                 style="
                   background: #f0fdf4;
-                  border: 1px solid #86efac;
+                  border: 1px solid var(--success-border);
                   margin-bottom: 16px;
                 "
               >
@@ -10629,7 +10730,7 @@
                   style="
                     width: 100%;
                     background: #15803d;
-                    color: #fff;
+                    color: var(--white);
                     border: none;
                     font-size: 12px;
                     font-weight: 600;
@@ -10718,7 +10819,7 @@
                       text-transform: uppercase;
                       box-sizing: border-box;
                       margin-bottom: 8px;
-                      background: #fff;
+                      background: var(--white);
                     "
                   />
                   <button
@@ -10752,7 +10853,7 @@
                   style="
                     width: 100%;
                     background: #ef5350;
-                    color: #fff;
+                    color: var(--white);
                     border: none;
                     font-size: 12px;
                     font-weight: 600;
@@ -10768,6 +10869,56 @@
           <!-- Channels Tab -->
           <div id="content-channels" class="tab-content">
             <div class="settings-section">
+              <!-- ── AnyWhere intro (LAUNCH-VISIBLE, 2026-12-20) ── -->
+              <!-- With the Chat Link hero hidden for launch, this card is the only explanation
+                   a user gets for this tab. It states what the tab does, that Telegram is the
+                   recommended option, and that the computer must stay on. -->
+              <div
+                id="anywhere-intro-card"
+                style="
+                  background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
+                  border: 1px solid #c8e6c9;
+                  border-radius: 12px;
+                  padding: 16px 18px;
+                  margin-bottom: 18px;
+                "
+              >
+                <h2
+                  style="margin: 0 0 6px; font-size: 17px; font-weight: 800; color: #1b5e20"
+                  data-i18n="any_intro_title"
+                >
+                  Chat with YOY inside your messaging app
+                </h2>
+                <p
+                  style="margin: 0 0 10px; font-size: 13px; color: #1f3d2b; line-height: 1.6"
+                  data-i18n="any_intro_body"
+                >
+                  Connect YOY to a messaging app you already use. Your assistant
+                  travels with you — same brain, same memories, same settings. Ask
+                  questions, send files, or run tasks right from that app.
+                </p>
+                <div
+                  style="
+                    background: #ffffff;
+                    border: 1px solid #a5d6a7;
+                    border-radius: 10px;
+                    padding: 10px 12px;
+                    margin-bottom: 8px;
+                  "
+                >
+                  <div style="font-size: 13px; font-weight: 700; color: #1b5e20" data-i18n="any_intro_recommended">
+                    ⭐ Recommended: Telegram — easiest to set up, about 5 minutes
+                  </div>
+                  <div style="font-size: 12px; color: #33691e; margin-top: 3px" data-i18n="any_intro_recommended_why">
+                    No business account, no server, no verification. Pick Telegram
+                    below and follow three short steps.
+                  </div>
+                </div>
+                <div style="font-size: 12px; color: #4b6b57; line-height: 1.6" data-i18n="any_intro_pc_note">
+                  Keep your computer on — YOY runs on your computer and replies from
+                  there.
+                </div>
+              </div>
               <!-- ── AnyWhere intro ── -->
               <!-- OFF FOR LAUNCH (Boss directive 2026-12-07): this hero card sold phone chat +
                    QR pairing, i.e. Chat Link, which is hidden below. The Telegram card and the
@@ -11048,7 +11199,7 @@
                   <span style="font-size: 17px">🏠</span>
                   <span
                     style="font-size: 13px; font-weight: 700; color: #1d4ed8"
-                    >Share YOY with Family &amp; Team</span
+                     data-i18n="any_share_yoy_with_family_team">Share YOY with Family &amp; Team</span
                   >
                 </div>
                 <div
@@ -11712,8 +11863,24 @@
                       >🟢</span
                     >
                     <div>
-                      <div style="font-size: 14px; font-weight: 700" data-i18n="any_telegram">
-                        Telegram
+                      <div style="display: flex; align-items: center; gap: 6px">
+                        <span style="font-size: 14px; font-weight: 700" data-i18n="any_telegram">
+                          Telegram
+                        </span>
+                        <span
+                          style="
+                            font-size: 10px;
+                            font-weight: 800;
+                            color: #1b5e20;
+                            background: #c8e6c9;
+                            padding: 2px 7px;
+                            border-radius: 20px;
+                            letter-spacing: 0.3px;
+                            white-space: nowrap;
+                          "
+                          data-i18n="any_recommended"
+                          >⭐ Recommended</span
+                        >
                       </div>
                       <div
                         style="
@@ -13062,121 +13229,6 @@
                 </div>
               </div>
 
-              <!-- Weixin (Personal WeChat) card -->
-              <div
-                class="card"
-                style="
-                  background: var(--surface);
-                  border: 1px solid var(--border);
-                  border-radius: 14px;
-                  padding: 18px;
-                  margin-bottom: 14px;
-                "
-              >
-                <div
-                  class="card-header"
-                  onclick="collapseChannelCard('weixin-card-body', 'weixin-card-chevron')"
-                  style="cursor: pointer; display: flex; justify-content: space-between; align-items: center"
-                >
-                  <div style="display: flex; align-items: center; gap: 10px">
-                    <span style="font-size: 20px">💬</span>
-                    <span style="font-weight: 600" data-i18n="any_weixin">Weixin</span>
-                    <span style="font-size: 12px; color: var(--gray)" data-i18n="any_personal_wechat">Personal WeChat</span>
-                  </div>
-                  <span
-                    id="weixin-card-chevron"
-                    style="font-size: 14px; color: var(--gray); transition: transform 0.25s"
-                    >&#8250;</span
-                  >
-                </div>
-                <div id="weixin-card-body" style="display: none; margin-top: 14px">
-                  <p style="font-size: 12px; color: var(--gray); margin: 0 0 12px" data-i18n="any_connect_your_personal_wechat_via_tence">
-                    Connect your personal WeChat via Tencent's iLink Bot API — long-polling, no public webhook needed.
-                    Scan a QR code to obtain your Account ID + Token, then paste them below.
-                  </p>
-                  <div
-                    id="weixin-qr-section"
-                    style="
-                      border: 1px dashed var(--border);
-                      border-radius: 10px;
-                      padding: 12px;
-                      margin-bottom: 14px;
-                      background: var(--bg, #fafafa);
-                      text-align: center;
-                    "
-                  >
-                    <div style="font-size: 13px; font-weight: 600; margin-bottom: 6px" data-i18n="any_oneclick_login">
-                      🔑 One-click login
-                    </div>
-                    <div style="font-size: 12px; color: var(--gray); margin-bottom: 10px" data-i18n="any_scan_with_wechat_to_autofill_your_acco">
-                      Scan with WeChat to auto-fill your Account ID + Token.
-                    </div>
-                    <button
-                      class="btn btn-primary"
-                      onclick="startWeixinQR()"
-                      id="weixin-qr-start"
-                      style="width: 100%"
-                     data-i18n="any_scan_qr_to_login">
-                      📱 Scan QR to login
-                    </button>
-                    <div
-                      id="weixin-qr-display"
-                      style="display: none; margin-top: 10px"
-                    >
-                      <div
-                        id="weixin-qr-img-wrap"
-                        style="
-                          display: inline-block;
-                          background: #fff;
-                          border-radius: 8px;
-                          padding: 8px;
-                          border: 1px solid var(--border);
-                        "
-                      >
-                        <img
-                          id="weixin-qr-img"
-                          alt="Weixin login QR"
-                          style="width: 180px; height: 180px; display: block"
-                        />
-                      </div>
-                      <div
-                        id="weixin-qr-status"
-                        style="font-size: 12px; color: var(--gray); margin-top: 8px"
-                       data-i18n="any_waiting_for_scan">
-                        Waiting for scan...
-                      </div>
-                      <button
-                        class="btn"
-                        onclick="cancelWeixinQR()"
-                        style="width: 100%; margin-top: 8px"
-                       data-i18n="mem_cancel_2">
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label><b data-i18n="any_account_id">Account ID</b> <span style="color: #ef4444">*</span></label>
-                    <input  data-i18n-placeholder="any_ph_ilinkbotaccountidilinkbotid" type="text" id="weixin-account-id" placeholder="iLink bot account ID (ilink_bot_id)" style="width: 100%; padding: 10px; margin-top: 4px" />
-                  </div>
-                  <div class="form-group">
-                    <label><b data-i18n="any_token">Token</b> <span style="color: #ef4444">*</span></label>
-                    <input  data-i18n-placeholder="any_ph_ilinkbottoken" type="password" id="weixin-token" placeholder="iLink bot token" style="width: 100%; padding: 10px; margin-top: 4px" />
-                  </div>
-                  <div class="form-group">
-                    <label><b data-i18n="any_base_url_optional">Base URL (optional)</b></label>
-                    <input type="text" id="weixin-base-url" placeholder="https://ilinkai.weixin.qq.com" style="width: 100%; padding: 10px; margin-top: 4px" />
-                  </div>
-                  <button class="btn btn-primary" onclick="saveWeixin()" style="width: 100%; margin-top: 10px" data-i18n="any_connect_weixin">✅ Connect Weixin</button>
-                  <button
-                    class="btn"
-                    onclick="collapseChannelCard('weixin-card-body', 'weixin-card-chevron')"
-                    style="width: 100%; margin-top: 6px"
-                   data-i18n="mem_cancel_2">
-                    Cancel
-                  </button>
-                </div>
-              </div>
-
               <!-- Hidden select + form stubs — JS compatibility -->
               <select
                 id="new-channel-type"
@@ -13494,6 +13546,208 @@
                 </div>
               </div>
 
+              <!-- WEATHER -->
+              <div class="sk-card">
+                <div class="sk-card-hdr">
+                  <div class="sk-card-title">
+                    <span style="font-size: 18px">&#9925;</span
+                    ><b style="font-size: 14px">Weather</b>
+                  </div>
+                  <span id="sk-weather-badge" class="sk-active-badge"
+                    >&#9679; Built-in Weather</span
+                  >
+                </div>
+                <p
+                  style="
+                    font-size: 12px;
+                    color: var(--text-muted);
+                    margin: 0 0 4px;
+                  "
+                >
+                  Live forecast by location. Built-in forecast is always
+                  available — no key needed.
+                </p>
+                <label class="sk-auto-row"
+                  ><input
+                    type="checkbox"
+                    id="sk-weather-auto"
+                    checked
+                    onchange="skToggleAuto('weather')"
+                  />
+                  <div>
+                    <b style="font-size: 12px">Use the built-in provider automatically</b
+                    ><br /><span
+                      style="font-size: 11px; color: var(--text-muted)"
+                      >Priority: Built-in (MET Norway) &#8594; Open-Meteo</span
+                    >
+                  </div></label
+                >
+                <div id="sk-weather-chain" class="sk-chain">
+                  &#9203; Detecting...
+                </div>
+                <div
+                  id="sk-weather-custom"
+                  class="sk-custom"
+                  style="display: none"
+                >
+                  <label class="sk-field-lbl">Provider</label
+                  ><select
+                    id="sk-weather-provider"
+                    class="sk-select"
+                    onchange="skOnProviderChange('weather')"
+                  ></select>
+                  <label class="sk-field-lbl">Model</label
+                  ><select id="sk-weather-model" class="sk-select"></select>
+                  <label class="sk-field-lbl"
+                    >API Key
+                    <span style="font-weight: 400">(if required)</span></label
+                  >
+                  <input
+                    type="password"
+                    id="sk-weather-key"
+                    class="sk-input"
+                    placeholder="Paste key or leave blank if already saved"
+                  />
+                  <div
+                    style="
+                      display: flex;
+                      gap: 8px;
+                      align-items: center;
+                      margin-top: 10px;
+                    "
+                  >
+                    <button
+                      class="sk-save-btn"
+                      style="flex: 1; margin-top: 0"
+                      onclick="skSave('weather')"
+                    >
+                      Save
+                    </button>
+                    <button class="sk-test-btn" onclick="skTest('weather')">
+                      Test
+                    </button>
+                    <span
+                      id="sk-weather-test-result"
+                      style="font-size: 12px"
+                    ></span>
+                  </div>
+                  <div
+                    id="sk-weather-provider-desc"
+                    style="
+                      display: none;
+                      font-size: 11px;
+                      color: var(--text-muted);
+                      margin-top: 6px;
+                      padding: 6px 10px;
+                      background: var(--bg-secondary);
+                      border-radius: 6px;
+                      line-height: 1.5;
+                    "
+                  ></div>
+                </div>
+              </div>
+
+              <!-- NEWS -->
+              <div class="sk-card">
+                <div class="sk-card-hdr">
+                  <div class="sk-card-title">
+                    <span style="font-size: 18px">&#128240;</span
+                    ><b style="font-size: 14px">News</b>
+                  </div>
+                  <span id="sk-news-badge" class="sk-active-badge"
+                    >&#9679; Built-in News</span
+                  >
+                </div>
+                <p
+                  style="
+                    font-size: 12px;
+                    color: var(--text-muted);
+                    margin: 0 0 4px;
+                  "
+                >
+                  Headlines by topic &amp; region. Built-in news is always
+                  available — no key needed.
+                </p>
+                <label class="sk-auto-row"
+                  ><input
+                    type="checkbox"
+                    id="sk-news-auto"
+                    checked
+                    onchange="skToggleAuto('news')"
+                  />
+                  <div>
+                    <b style="font-size: 12px">Use the built-in provider automatically</b
+                    ><br /><span
+                      style="font-size: 11px; color: var(--text-muted)"
+                      >Priority: Built-in RSS &#8594; NewsAPI &#8594; GNews</span
+                    >
+                  </div></label
+                >
+                <div id="sk-news-chain" class="sk-chain">
+                  &#9203; Detecting...
+                </div>
+                <div
+                  id="sk-news-custom"
+                  class="sk-custom"
+                  style="display: none"
+                >
+                  <label class="sk-field-lbl">Provider</label
+                  ><select
+                    id="sk-news-provider"
+                    class="sk-select"
+                    onchange="skOnProviderChange('news')"
+                  ></select>
+                  <label class="sk-field-lbl">Model</label
+                  ><select id="sk-news-model" class="sk-select"></select>
+                  <label class="sk-field-lbl"
+                    >API Key
+                    <span style="font-weight: 400">(if required)</span></label
+                  >
+                  <input
+                    type="password"
+                    id="sk-news-key"
+                    class="sk-input"
+                    placeholder="Paste key or leave blank if already saved"
+                  />
+                  <div
+                    style="
+                      display: flex;
+                      gap: 8px;
+                      align-items: center;
+                      margin-top: 10px;
+                    "
+                  >
+                    <button
+                      class="sk-save-btn"
+                      style="flex: 1; margin-top: 0"
+                      onclick="skSave('news')"
+                    >
+                      Save
+                    </button>
+                    <button class="sk-test-btn" onclick="skTest('news')">
+                      Test
+                    </button>
+                    <span
+                      id="sk-news-test-result"
+                      style="font-size: 12px"
+                    ></span>
+                  </div>
+                  <div
+                    id="sk-news-provider-desc"
+                    style="
+                      display: none;
+                      font-size: 11px;
+                      color: var(--text-muted);
+                      margin-top: 6px;
+                      padding: 6px 10px;
+                      background: var(--bg-secondary);
+                      border-radius: 6px;
+                      line-height: 1.5;
+                    "
+                  ></div>
+                </div>
+              </div>
+
               <!-- IMAGE GENERATION -->
               <div class="sk-card">
                 <div class="sk-card-hdr">
@@ -13650,6 +13904,24 @@
                  data-i18n="sk_video_generation_uses_your_chosen_prov">
                   Video generation uses your chosen provider and model below.
                   It does not fall back to your main chat key.
+                </div>
+                <label class="sk-auto-row"
+                  ><input
+                    type="checkbox"
+                    id="sk-videogen-auto"
+                    checked
+                    onchange="skToggleAuto('videogen')"
+                  />
+                  <div>
+                    <b style="font-size: 12px" data-i18n="sk_use_my_ai_key_automatically"
+                      >Use my AI key automatically</b
+                    ><br /><span style="font-size: 11px; color: var(--text-muted)"
+                      >Priority: fal &#8594; Runway &#8594; Kling &#8594; MiniMax</span
+                    >
+                  </div></label
+                >
+                <div id="sk-videogen-chain" class="sk-chain">
+                  &#9203; Detecting...
                 </div>
                 <div
                   id="sk-videogen-custom"
@@ -13884,8 +14156,79 @@
                   Read and understand images. Auto-routes to a vision model from
                   your chat provider first, then other saved keys.
                 </p>
+                <label class="sk-auto-row"
+                  ><input
+                    type="checkbox"
+                    id="sk-vision-auto"
+                    checked
+                    onchange="skToggleAuto('vision')"
+                  />
+                  <div>
+                    <b style="font-size: 12px" data-i18n="sk_use_my_ai_key_automatically"
+                      >Use my AI key automatically</b
+                    ><br /><span style="font-size: 11px; color: var(--text-muted)"
+                      >Priority: OpenAI &#8594; Google &#8594; Anthropic &#8594; Z.AI &#8594; Qwen &#8594; DeepSeek</span
+                    >
+                  </div></label
+                >
                 <div id="sk-vision-chain" class="sk-chain">
                   &#9203; Detecting...
+                </div>
+                <div
+                  id="sk-vision-custom"
+                  class="sk-custom"
+                  style="display: none"
+                >
+                  <label class="sk-field-lbl" data-i18n="api_provider">Provider</label
+                  ><select
+                    id="sk-vision-provider"
+                    class="sk-select"
+                    onchange="skOnProviderChange('vision')"
+                  ></select>
+                  <label class="sk-field-lbl" data-i18n="api_model">Model</label
+                  ><select id="sk-vision-model" class="sk-select"></select>
+                  <label class="sk-field-lbl"
+                    >API Key <span style="font-weight: 400">(if required)</span></label
+                  >
+                  <input
+                    type="password"
+                    id="sk-vision-key"
+                    class="sk-input"
+                    placeholder="Paste key or leave blank if already saved"
+                  />
+                  <div
+                    style="
+                      display: flex;
+                      gap: 8px;
+                      align-items: center;
+                      margin-top: 10px;
+                    "
+                  >
+                    <button
+                      class="sk-save-btn"
+                      style="flex: 1; margin-top: 0"
+                      onclick="skSave('vision')"
+                    >
+                      Save
+                    </button>
+                    <button class="sk-test-btn" onclick="skTest('vision')">
+                      Test
+                    </button>
+                    <span id="sk-vision-test-result" style="font-size: 12px"></span>
+                  </div>
+                  <div
+                    id="sk-vision-provider-desc"
+                    style="
+                      display: none;
+                      font-size: 11px;
+                      color: var(--text-muted);
+                      margin-top: 6px;
+                      padding: 6px 10px;
+                      background: var(--bg-secondary);
+                      border-radius: 6px;
+                      line-height: 1.5;
+                    "
+                  ></div>
                 </div>
                 </div>
 
@@ -13911,8 +14254,79 @@
                   AI-powered image editing — change backgrounds, remove objects,
                   inpainting. Uses your image generation key automatically.
                 </p>
+                <label class="sk-auto-row"
+                  ><input
+                    type="checkbox"
+                    id="sk-imageedit-auto"
+                    checked
+                    onchange="skToggleAuto('imageedit')"
+                  />
+                  <div>
+                    <b style="font-size: 12px" data-i18n="sk_use_my_ai_key_automatically"
+                      >Use my AI key automatically</b
+                    ><br /><span style="font-size: 11px; color: var(--text-muted)"
+                      >Priority: OpenAI &#8594; Stability</span
+                    >
+                  </div></label
+                >
                 <div id="sk-imageedit-chain" class="sk-chain">
                   &#9203; Detecting...
+                </div>
+                <div
+                  id="sk-imageedit-custom"
+                  class="sk-custom"
+                  style="display: none"
+                >
+                  <label class="sk-field-lbl" data-i18n="api_provider">Provider</label
+                  ><select
+                    id="sk-imageedit-provider"
+                    class="sk-select"
+                    onchange="skOnProviderChange('imageedit')"
+                  ></select>
+                  <label class="sk-field-lbl" data-i18n="api_model">Model</label
+                  ><select id="sk-imageedit-model" class="sk-select"></select>
+                  <label class="sk-field-lbl"
+                    >API Key <span style="font-weight: 400">(if required)</span></label
+                  >
+                  <input
+                    type="password"
+                    id="sk-imageedit-key"
+                    class="sk-input"
+                    placeholder="Paste key or leave blank if already saved"
+                  />
+                  <div
+                    style="
+                      display: flex;
+                      gap: 8px;
+                      align-items: center;
+                      margin-top: 10px;
+                    "
+                  >
+                    <button
+                      class="sk-save-btn"
+                      style="flex: 1; margin-top: 0"
+                      onclick="skSave('imageedit')"
+                    >
+                      Save
+                    </button>
+                    <button class="sk-test-btn" onclick="skTest('imageedit')">
+                      Test
+                    </button>
+                    <span id="sk-imageedit-test-result" style="font-size: 12px"></span>
+                  </div>
+                  <div
+                    id="sk-imageedit-provider-desc"
+                    style="
+                      display: none;
+                      font-size: 11px;
+                      color: var(--text-muted);
+                      margin-top: 6px;
+                      padding: 6px 10px;
+                      background: var(--bg-secondary);
+                      border-radius: 6px;
+                      line-height: 1.5;
+                    "
+                  ></div>
                 </div>
                 </div>
 
@@ -14104,10 +14518,17 @@
                downloaded only when the user presses Install, from the named
                official publisher. -->
           
+            <p style="color: var(--text-muted); font-size: 12.5px; margin: 0 0 12px; line-height: 1.55">
+              💡 <b>What this is:</b> a few free, optional tools YOY can use for media, speech, GitHub and documents
+              (why each one matters is written on its card below). They are <b>not</b> bundled inside the app — YOY
+              ships no third-party software — so each one is downloaded straight from its official publisher, and
+              only when you press Install. Before every Install you see the licence, the download size and the exact
+              source. Nothing installs silently.
+            </p>
             <p style="color: var(--text-muted); font-size: 12.5px; margin: 0 0 14px; line-height: 1.55">
-              💡 <b>Optional add-ons, installed by you.</b> YOY does not ship third-party software inside the app.
-              Everything below is downloaded straight from its official publisher — only when you press Install —
-              so you always know the licence, the size and where it came from. Nothing installs silently.
+              <b>Press once and walk away:</b> a download keeps running in the background if you leave this page or
+              open another tab — come back and the live progress is still here. You can install several at the same
+              time, and remove any of them again whenever you like.
             </p>
             <div id="components-list">
               <p style="color: var(--text-muted); font-size: 12.5px">Loading components…</p>
@@ -14120,219 +14541,269 @@
           <!-- More Capabilities Tab -->
           <!-- Skills & Tools Tab -->
           <div id="content-extensions" class="tab-content">
-            <!-- ══════ EXTENSIONS — Flat list, one scrollable page ══════ -->
-            <div style="margin-bottom:20px">
+            <style>
+              #content-extensions .ext-gchip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--text-secondary);background:var(--card-bg);border:1px solid var(--border);border-radius:999px;padding:5px 11px}
+              #content-extensions .ext-gchip b{color:var(--primary)}
+              #content-extensions .ext-gchip.on b{color:var(--success-dark)}
+              #content-extensions .ext-sec{display:flex;align-items:center;gap:8px;margin:22px 0 10px}
+              #content-extensions .ext-sec h2{font-size:15px;font-weight:700;color:var(--text);margin:0}
+              #content-extensions .ext-hint{font-size:12px;color:var(--text-muted);font-weight:500}
+              #content-extensions .ext-rule{flex:1;height:1px;background:var(--border)}
+              #content-extensions .ext-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:10px}
+              #content-extensions .ext-card-head{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card-bg);border-bottom:1px solid var(--border)}
+              #content-extensions .ext-ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--primary-light);color:var(--primary);flex:0 0 auto}
+              #content-extensions .ext-ttl{font-size:13px;font-weight:700;color:var(--text)}
+              #content-extensions .ext-desc{font-size:11.5px;color:var(--text-muted);margin-top:1px}
+              #content-extensions .ext-btn{font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-secondary)}
+              #content-extensions .ext-btn:hover{border-color:var(--primary);color:var(--primary)}
+              #content-extensions .ext-btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+              #content-extensions .ext-btn.primary:hover{background:var(--primary-dark);border-color:var(--primary-dark);color:#fff}
+              #content-extensions .ext-btn.sm{padding:4px 10px;font-size:11.5px}
+              #content-extensions .ext-btn:disabled{opacity:.45;cursor:not-allowed}
+              #content-extensions .ext-rows{display:flex;flex-direction:column}
+              #content-extensions .ext-row{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--border)}
+              #content-extensions .ext-row:first-child{border-top:none}
+              #content-extensions .ext-dot{width:8px;height:8px;border-radius:50%;background:var(--success);flex:0 0 auto}
+              #content-extensions .ext-dot.off{background:var(--border-strong)}
+              #content-extensions .ext-who{flex:1;min-width:0}
+              #content-extensions .ext-addr{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+              #content-extensions .ext-meta{font-size:11.5px;color:var(--text-muted);margin-top:1px}
+              #content-extensions .ext-pill{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+              #content-extensions .ext-pill.ok{background:var(--success-light);color:var(--success-dark);border:1px solid var(--success-border)}
+              #content-extensions .ext-pill.off{background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)}
+              #content-extensions .ext-addrow{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--border);background:var(--bg-subtle);color:var(--primary);font-size:12px;font-weight:600;cursor:pointer}
+              #content-extensions .ext-addrow:hover{background:var(--primary-light)}
+              #content-extensions .ext-note{font-size:11.5px;color:var(--text-muted);padding:8px 14px;background:var(--warning-light);border-top:1px solid var(--warning-border)}
+              #content-extensions .ext-note b{color:var(--warning)}
+              #content-extensions .ext-more-wrap{margin-top:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+              #content-extensions .ext-more-top{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card-bg)}
+              #content-extensions .ext-seg{display:flex;gap:6px;padding:10px 14px 0;border-top:1px solid var(--border)}
+              #content-extensions .ext-segbtn{font-size:12px;font-weight:700;padding:7px 12px;border-radius:8px 8px 0 0;border:1px solid var(--border);border-bottom:none;background:var(--bg-subtle);color:var(--text-muted);cursor:pointer}
+              #content-extensions .ext-segbtn.active{background:var(--surface);color:var(--primary);box-shadow:inset 0 2px 0 var(--primary)}
+              #content-extensions .ext-cnt{font-size:10.5px;font-weight:700;margin-left:5px;opacity:.8}
+              #content-extensions .ext-toolbar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--border);flex-wrap:wrap}
+              #content-extensions .ext-searchbox{flex:1;min-width:180px;display:flex;align-items:center;gap:6px;border:1px solid var(--border-strong);border-radius:8px;padding:6px 10px;background:var(--input-bg)}
+              #content-extensions .ext-searchbox input{border:none;outline:none;font-family:inherit;font-size:12px;flex:1;color:var(--text);background:transparent}
+              #content-extensions .ext-fchip{font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);cursor:pointer}
+              #content-extensions .ext-fchip.active{background:var(--primary-light);border-color:var(--primary-200);color:var(--primary-dark)}
+              #content-extensions .ext-cats{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+              #content-extensions .ext-availhead{font-size:12px;font-weight:700;color:var(--text-muted);padding:6px 14px 8px}
+              #content-extensions .ext-morebtn{display:block;width:100%;margin:0 0 8px;text-align:center;font-size:12px;font-weight:600;padding:8px;border-radius:8px;border:1px dashed var(--border-strong);color:var(--primary);cursor:pointer;background:none}
+              #content-extensions .ext-loading{padding:12px 14px;color:var(--text-muted);font-size:12px}
+              #content-extensions .ext-teach{margin:0 14px 14px;border:1px solid var(--primary-200);border-radius:10px;background:var(--primary-light);padding:12px 14px}
+              #content-extensions .ext-teach h4{font-size:12.5px;font-weight:700;color:var(--primary-dark);margin:0 0 6px}
+              #content-extensions .ext-teach p{font-size:11.5px;color:var(--text-secondary);margin:0 0 8px}
+              #content-extensions .ext-saybox{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text);margin-bottom:6px}
+              #content-extensions .ext-saybox b{color:var(--primary);font-weight:700;margin-right:6px}
+            </style>
+            <!-- ══════ HEADER ══════ -->
+            <div style="margin-bottom:14px">
               <h3 style="margin:0 0 4px;font-size:20px;font-weight:700;color:var(--text)" data-i18n="ext_extensions">Extensions</h3>
               <p style="color:var(--text-muted);font-size:13px;margin:0" data-i18n="ext_connect_apps_and_manage_installed">Connect apps and manage what is installed on this device.</p>
             </div>
 
-            <!-- Ask YOY banner — teach users the chatroom setup path -->
-            <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:20px;border:1px solid var(--primary);border-radius:12px;background:var(--surface)">
-              <div style="width:36px;height:36px;border-radius:10px;background:var(--primary);color:white;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">💬</div>
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:600;font-size:13px;color:var(--text)" data-i18n="ext_no_setup_skills_just_ask_yoy_in_chat">No setup skills? Just ask YOY in chat.</div>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_type_something_like">Type something like <i><span data-i18n="ext_help_me_connect_notion">"Help me connect Notion"</span></i> <span data-i18n="ext_or">or</span> <i><span data-i18n="ext_set_up_the_stripe_mcp_for_me">"Set up the Stripe MCP for me"</span></i> <span data-i18n="ext_yoy_will_find_and_configure_it_for_you">— YOY will find and configure it for you, no manual steps.</span></div>
+            <!-- ══════ AT A GLANCE ══════ -->
+            <div id="ext-glance" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px">
+              <span class="ext-gchip"><span data-i18n="acc_email">Email</span> <b id="ext-glance-email">0</b></span>
+              <span class="ext-gchip">Calendar <b id="ext-glance-cal">0</b></span>
+              <span class="ext-gchip">Cloud <b id="ext-glance-cloud">0</b></span>
+              <span class="ext-gchip">Apps <b id="ext-glance-apps">0</b></span>
+              <span class="ext-gchip">Skills <b id="ext-glance-skills">0</b></span>
+            </div>
+
+            <!-- ══════ YOUR ACCOUNTS ══════ -->
+            <div class="ext-sec"><h2 data-i18n="ext_email_calendar_cloud_drive">Email, Calendar &amp; Cloud Drive</h2><span class="ext-hint" data-i18n="ext_your_active_connections_disconnect_or_">Your active connections. Disconnect or manage anytime.</span><span class="ext-rule"></span></div>
+
+            <!-- Email -->
+            <div class="ext-card">
+              <div class="ext-card-head">
+                <div class="ext-ic">✉</div>
+                <div style="flex:1;min-width:0">
+                  <div class="ext-ttl" data-i18n="acc_email">Email</div>
+                  <div class="ext-desc" data-i18n="ext_email_calendar_cloud_drive_desc">Email connects with an app password (IMAP). Google Calendar connects with a read-only secret iCal link. Google Drive needs Google OAuth verification and is not available yet.</div>
+                </div>
+                <button class="ext-btn sm" id="ext-email-checknow" onclick="extCheckEmailNow()">Check now</button>
+              </div>
+              <div id="ext-email-accounts-list" class="ext-rows"><div class="ext-loading" data-i18n="mem_loading">Loading…</div></div>
+
+              <div class="ext-prov-pick">
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_gmail">Gmail</div><div class="ext-meta" data-i18n="ext_gmail_desc">Use a 16-character App Password over IMAP. Google sign-in (OAuth) can only see your name and email — it cannot read your mail.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('gmail')" id="ext-native-gmail-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_apple_icloud">Apple iCloud</div><div class="ext-meta" data-i18n="ext_email_calendar_via_icloud_requires_app">Email via iCloud (IMAP). Requires an app-specific password from appleid.apple.com. For calendar, use the Apple iCloud Calendar card.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('imap','icloud')" id="ext-native-icloud-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_yahoo_mail">Yahoo Mail</div><div class="ext-meta" data-i18n="ext_email_via_yahoo_imap_requires_app_pass">Email via Yahoo IMAP. Requires app password from Yahoo Account Security settings.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('imap','yahoo')" id="ext-native-yahoo-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_protonmail">ProtonMail</div><div class="ext-meta" data-i18n="ext_encrypted_email_calendar_via_proton_br">Encrypted email via Proton Bridge (IMAP). Calendar is not supported for Proton yet.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('imap','proton')" id="ext-native-proton-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_zoho_mail">Zoho Mail</div><div class="ext-meta" data-i18n="ext_email_calendar_via_zoho_imapcaldav">Email via Zoho IMAP. Calendar is not supported for Zoho yet.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('imap','zoho')" id="ext-native-zoho-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_outlook_microsoft_365">Outlook &amp; Microsoft 365</div><div class="ext-meta" data-i18n="ext_email_calendar_and_onedrive_connect_wi">Email, calendar, and OneDrive. Connect with your Microsoft account.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('outlook')" id="ext-native-outlook-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_other_email_imap">Other Email (IMAP)</div><div class="ext-meta" data-i18n="ext_connect_any_email_provider_via_imap_ic">Connect any email provider via IMAP — iCloud, Yahoo, ProtonMail, company email.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('imap')" id="ext-native-imap-btn" data-i18n="ext_connect">Connect</button>
+                </div>
               </div>
             </div>
 
-            <!-- ══════ SECTION 1: CONNECTED ══════ -->
-            <div style="font-size:15px;font-weight:700;color:var(--text);margin:0 0 12px;padding:0 4px" data-i18n="ext_connected">Connected</div>
-            <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;padding:0 4px" data-i18n="ext_your_active_connections_disconnect_or_">Your active connections. Disconnect or manage anytime.</p>
-            <div id="ext-section-connected" style="display:block">
-              <!-- Active channels (Telegram etc) render here by JS -->
-              <div id="ext-connected-list" style="display:flex;flex-direction:column;gap:8px"></div>
-              <!-- Channel connections render here -->
+            <!-- Calendar -->
+            <div class="ext-card">
+              <div class="ext-card-head">
+                <div class="ext-ic">📅</div>
+                <div style="flex:1;min-width:0">
+                  <div class="ext-ttl">Calendar</div>
+                  <div class="ext-desc">Read-only via secret iCal link — or add a CalDAV account</div>
+                </div>
+                <button class="ext-btn sm" onclick="extRefreshAccounts()">Refresh</button>
+              </div>
+              <div id="ext-calendar-accounts-list" class="ext-rows"><div class="ext-loading" data-i18n="mem_loading">Loading…</div></div>
+
+              <div class="ext-prov-pick">
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_google_calendar">Google Calendar</div><div class="ext-meta" data-i18n="ext_gcal_desc">Google Calendar connects with a read-only secret iCal link.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('gcal')" id="ext-native-gcal-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_microsoft_calendar">Microsoft Calendar</div><div class="ext-meta" data-i18n="ext_outlook_calendar_via_microsoft_graph_a">Outlook Calendar via Microsoft Graph API. Full CRUD with free/busy.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('microsoft-calendar')" id="ext-native-mscal-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+                <div class="ext-prov">
+                  <div class="ext-who"><div class="ext-addr" data-i18n="ext_apple_icloud_calendar">Apple iCloud Calendar</div><div class="ext-meta" data-i18n="ext_calendar_via_caldav_requires_appspecif">Calendar via CalDAV. Requires app-specific password.</div></div>
+                  <button class="ext-btn sm primary" onclick="connectNativeApp('caldav','icloud')" id="ext-native-icloudcal-btn" data-i18n="ext_connect">Connect</button>
+                </div>
+              </div>
             </div>
 
-            <!-- ══════ NATIVE CONNECTIONS: Email / Calendar / Drive ══════ -->
-            <div style="font-size:15px;font-weight:700;color:var(--text);margin:24px 0 4px;padding:0 4px;border-top:1px solid var(--border);padding-top:20px">Email, Calendar & Cloud Drive</div>
-            <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;padding:0 4px" data-i18n="ext_connect_with_secure_oauth_yoy_can_then">Connect with secure OAuth. YOY can then help you read emails, manage your calendar, and find files.</p>
-            <div id="ext-native-connections" style="display:flex;flex-direction:column;gap:8px">
-
-              <!-- Gmail -->
-              <div class="ext-native-row" data-app="gmail" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#ea4335;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0" data-i18n="ext_gm">GM</div>
+            <!-- Cloud storage -->
+            <div class="ext-card">
+              <div class="ext-card-head">
+                <div class="ext-ic">☁</div>
                 <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_gmail">Gmail</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_read_search_and_draft_emails_yoy_can_h">Read, search, and draft emails. YOY can help you find and reply to messages.</div>
+                  <div class="ext-ttl">Cloud storage</div>
+                  <div class="ext-desc">OneDrive · Dropbox</div>
                 </div>
-                <button onclick="connectNativeApp('gmail')" id="ext-native-gmail-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
               </div>
-
-              <!-- Google Calendar -->
-              <div class="ext-native-row" data-app="gcal" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#4285f4;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0" data-i18n="ext_gc">GC</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_google_calendar">Google Calendar</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_check_schedule_create_events_find_free">Check schedule, create events, find free slots. YOY keeps you on time.</div>
+              <div class="ext-rows">
+                <div class="ext-row">
+                  <span class="ext-dot off"></span>
+                  <div class="ext-who"><div class="ext-addr">OneDrive</div><div class="ext-meta">Microsoft 365 · files</div></div>
+                  <span class="ext-pill off" data-i18n="ext_not_available">Not available</span>
+                  <button class="ext-btn sm primary" onclick="scConnectApp('onedrive')" data-i18n="ext_connect">Connect</button>
                 </div>
-                <button onclick="connectNativeApp('gcal')" id="ext-native-gcal-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              <!-- Google Drive -->
-              <div class="ext-native-row" data-app="gdrive" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#0f9d58;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0" data-i18n="ext_gd">GD</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_google_drive">Google Drive</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_search_and_retrieve_files_yoy_can_find">Search and retrieve files. YOY can find documents and read content for you.</div>
+                <div class="ext-row">
+                  <span class="ext-dot off"></span>
+                  <div class="ext-who"><div class="ext-addr">Dropbox</div><div class="ext-meta">Files</div></div>
+                  <span class="ext-pill off" data-i18n="ext_not_available">Not available</span>
+                  <button class="ext-btn sm primary" onclick="scConnectApp('dropbox')" data-i18n="ext_connect">Connect</button>
                 </div>
-                <button onclick="connectNativeApp('gdrive')" id="ext-native-gdrive-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              
-              <!-- Apple iCloud -->
-              <div class="ext-native-row" data-app="icloud" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#000;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex-shrink:0"></div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_apple_icloud">Apple iCloud</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_email_calendar_via_icloud_requires_app">Email + Calendar via iCloud. Requires app-specific password from appleid.apple.com.</div>
+                <div class="ext-row" style="opacity:.65">
+                  <span class="ext-dot off"></span>
+                  <div class="ext-who"><div class="ext-addr" style="color:var(--text-muted)" data-i18n="ext_google_drive">Google Drive</div><div class="ext-meta" data-i18n="ext_gdrive_desc">Not available yet — Google Drive needs Google OAuth verification.</div></div>
+                  <span class="ext-pill off" data-i18n="ext_not_available">Not available</span>
+                  <button class="ext-btn sm" disabled data-i18n="ext_not_available">Not available</button>
                 </div>
-                <button onclick="connectNativeApp('imap','icloud')" id="ext-native-icloud-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
               </div>
-
-              <!-- Yahoo Mail -->
-              <div class="ext-native-row" data-app="yahoo" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#6001d2;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">Y</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_yahoo_mail">Yahoo Mail</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_email_via_yahoo_imap_requires_app_pass">Email via Yahoo IMAP. Requires app password from Yahoo Account Security settings.</div>
-                </div>
-                <button onclick="connectNativeApp('imap','yahoo')" id="ext-native-yahoo-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              <!-- ProtonMail -->
-              <div class="ext-native-row" data-app="proton" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#6d4aff;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">P</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_protonmail">ProtonMail</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_encrypted_email_calendar_via_proton_br">Encrypted email + calendar via Proton Bridge (IMAP/CalDAV).</div>
-                </div>
-                <button onclick="connectNativeApp('imap','proton')" id="ext-native-proton-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              <!-- Zoho Mail -->
-              <div class="ext-native-row" data-app="zoho" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#c8202f;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">Z</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_zoho_mail">Zoho Mail</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_email_calendar_via_zoho_imapcaldav">Email + Calendar via Zoho IMAP/CalDAV.</div>
-                </div>
-                <button onclick="connectNativeApp('imap','zoho')" id="ext-native-zoho-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              <!-- Microsoft Calendar (standalone) -->
-              <div class="ext-native-row" data-app="microsoft-calendar" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#0078d4;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">M</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_microsoft_calendar">Microsoft Calendar</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_outlook_calendar_via_microsoft_graph_a">Outlook Calendar via Microsoft Graph API. Full CRUD with free/busy.</div>
-                </div>
-                <button onclick="connectNativeApp('microsoft-calendar')" id="ext-native-mscal-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              <!-- Apple iCloud Calendar (CalDAV) -->
-              <div class="ext-native-row" data-app="icloud-calendar" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#ff3b30;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0"></div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_apple_icloud_calendar">Apple iCloud Calendar</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_calendar_via_caldav_requires_appspecif">Calendar via CalDAV. Requires app-specific password.</div>
-                </div>
-                <button onclick="connectNativeApp('caldav','icloud')" id="ext-native-icloudcal-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-<!-- Outlook / Microsoft 365 -->
-              <div class="ext-native-row" data-app="outlook" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)">
-                <div style="width:36px;height:36px;border-radius:8px;background:#0078d4;color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">O</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px">Outlook & Microsoft 365</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_email_calendar_and_onedrive_connect_wi">Email, calendar, and OneDrive. Connect with your Microsoft account.</div>
-                </div>
-                <button onclick="connectNativeApp('outlook')" id="ext-native-outlook-btn" style="padding:6px 16px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:white;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_connect">Connect</button>
-              </div>
-
-              <!-- IMAP (Private Email) -->
-              <div class="ext-native-row" data-app="imap" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--background)">
-                <div style="width:36px;height:36px;border-radius:8px;background:var(--text-muted);color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">@</div>
-                <div style="flex:1;min-width:0">
-                  <div style="font-weight:600;font-size:14px" data-i18n="ext_other_email_imap">Other Email (IMAP)</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px" data-i18n="ext_connect_any_email_provider_via_imap_ic">Connect any email provider via IMAP — iCloud, Yahoo, ProtonMail, company email.</div>
-                </div>
-                <button onclick="connectNativeApp('imap')" id="ext-native-imap-btn" style="padding:6px 16px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text-secondary);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap" data-i18n="ext_set_up">Set Up</button>
-              </div>
-
             </div>
 
-            <!-- ══════ SECTION 2: AVAILABLE APPS ══════ -->
-            <div id="ext-available-header" style="font-size:15px;font-weight:700;color:var(--text);margin:24px 0 4px;padding:0 4px;border-top:1px solid var(--border);padding-top:20px" data-i18n="ext_available_apps">Available Apps</div>
-            <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;padding:0 4px" data-i18n="ext_connect_apps_like_slack_notion_github_">Connect apps like Slack, Notion, GitHub, and more. Once connected, YOY can work with them directly.</p>
+            <!-- ══════ MORE CONNECTIONS ══════ -->
+            <div class="ext-sec"><h2 data-i18n="ext_skills_tools">Skills &amp; Tools</h2><span class="ext-hint" data-i18n="ext_everything_installed_on_this_device_mc">Everything installed on this device — MCP skills and tool connections in one place. Toggle to activate or pause, or remove anything you don't need.</span><span class="ext-rule"></span></div>
 
-            <!-- Search box — ABOVE the results, not at page top -->
-            <div style="position:relative;margin-bottom:8px">
-              <input  data-i18n-placeholder="ext_ph_searchavailableapps" type="text" id="ext-search" placeholder="Search available apps..."
-                oninput="filterExtensions(this.value)"
-                style="width:100%;padding:10px 36px 10px 14px;border:1px solid var(--border);border-radius:10px;font-size:13px;font-family:inherit;box-sizing:border-box">
-              <button  data-i18n-title="ext_ti_clearsearch" id="ext-search-clear" onclick="clearExtSearch()" title="Clear search"
-                style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:var(--surface);color:var(--text-muted);font-size:15px;cursor:pointer;padding:4px 8px;border-radius:6px;line-height:1">✕</button>
-            </div>
+            <div class="ext-more-wrap">
+              <div class="ext-more-top">
+                <div style="flex:1;min-width:0">
+                  <div class="ext-ttl">More connections</div>
+                  <div class="ext-desc">Apps run on MCP connectors — connect once, YOY uses them in chat. Skills teach YOY new abilities.</div>
+                </div>
+                <button class="ext-btn sm" id="ext-more-toggle" onclick="extToggleMore()">Hide</button>
+              </div>
 
-            <!-- Category filter pills — ABOVE results -->
-            <div id="ext-category-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+              <div id="ext-more-body" style="display:block">
+                <!-- segmented tabs -->
+                <div class="ext-seg">
+                  <button class="ext-segbtn active" id="ext-seg-apps" onclick="extSwitchSeg('apps')">Apps &amp; Connectors <span class="ext-cnt" id="ext-seg-apps-count">0</span></button>
+                  <button class="ext-segbtn" id="ext-seg-skills" onclick="extSwitchSeg('skills')">Skills <span class="ext-cnt" id="ext-seg-skills-count">0</span></button>
+                </div>
 
-            <div id="ext-section-browse" style="display:block">
-              <div id="ext-browse-list" style="display:flex;flex-direction:column;gap:8px"></div>
-            </div>
+                <!-- ─── APPS PANEL ─── -->
+                <div id="ext-panel-apps">
+                  <div class="ext-toolbar">
+                    <div class="ext-searchbox">
+                      <span style="color:var(--text-muted);font-size:12px">🔍</span>
+                      <input type="text" id="ext-search" placeholder="Search apps..." data-i18n-placeholder="ext_ph_searchavailableapps" oninput="filterExtensions(this.value)">
+                      <button id="ext-search-clear" onclick="clearExtSearch()" title="Clear search" data-i18n-title="ext_ti_clearsearch" style="display:none;border:none;background:transparent;color:var(--text-muted);font-size:14px;cursor:pointer">✕</button>
+                    </div>
+                    <button class="ext-fchip active" id="ext-fchip-all" onclick="extFilterView('all')">All</button>
+                    <button class="ext-fchip" id="ext-fchip-connected" onclick="extFilterView('connected')" data-i18n="ext_connected">Connected</button>
+                    <button class="ext-fchip" id="ext-fchip-available" onclick="extFilterView('available')" data-i18n="ext_available_apps">Available Apps</button>
+                  </div>
 
-            <!-- ══════ SECTION 3: SKILLS & TOOLS ══════ -->
-            <div style="font-size:15px;font-weight:700;color:var(--text);margin:24px 0 4px;padding:0 4px;border-top:1px solid var(--border);padding-top:20px">Skills &amp; Tools</div>
-            <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;padding:0 4px" data-i18n="ext_everything_installed_on_this_device_mc">Everything installed on this device — MCP skills and tool connections in one place. Toggle to activate or pause, or remove anything you don't need.</p>
+                  <div id="ext-connected-block" style="padding:10px 14px 0">
+                    <div id="ext-connected-list" style="display:flex;flex-direction:column;gap:8px"></div>
+                  </div>
 
-            <div id="ext-section-skills" style="display:block">
-              <div style="background:var(--surface,#ffffff);border:1.5px solid var(--border,#e5e7eb);border-radius:14px;padding:20px;margin-bottom:16px">
-                <!-- Header: title + stats + actions -->
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
-                  <div>
-                    <div style="font-size:15px;font-weight:700;color:var(--text,#111827)" data-i18n="ext_installed">Installed</div>
-                    <div style="font-size:12px;margin-top:4px;display:flex;align-items:center;gap:8px">
-                      <span id="unified-active-count" style="font-weight:700;color:#065f46">0</span><span style="color:#6b7280" data-i18n="ext_active">active</span>
-                      <span style="color:#d1d5db">·</span>
-                      <span id="unified-total-count" style="font-weight:700;color:#374151">0</span><span style="color:#6b7280" data-i18n="ext_installed_2">installed</span>
+                  <div class="ext-cats" id="ext-category-pills" style="padding-top:10px"></div>
+
+                  <div id="ext-available-header" class="ext-availhead" data-i18n="ext_available_apps">Available Apps</div>
+                  <div id="ext-section-browse">
+                    <div style="padding:0 14px 8px"><button class="ext-btn sm" onclick="extOpenAppDirectory()" data-i18n="ext_browse_and_connect_from_hundreds_of_av">Browse and connect from hundreds of available apps.</button></div>
+                    <div id="ext-browse-list" style="display:flex;flex-direction:column;gap:8px;padding:0 14px 12px"></div>
+                    <div id="ext-filter-empty" style="display:none;text-align:center;padding:24px;color:var(--text-muted);font-size:13px">No apps match your search.</div>
+                  </div>
+
+                  <!-- Add Custom App (MCP) -->
+                  <div id="ext-custom-mcp" style="margin:0 14px 14px;padding:14px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--background)">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                      <div style="font-size:13px;font-weight:600;color:var(--text)" data-i18n="ext_add_custom_app">Add Custom App</div>
+                      <button onclick="toggleCustomMcpForm()" id="ext-custom-toggle" class="ext-btn sm" data-i18n="ext_add">Add</button>
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-muted)" data-i18n="ext_connect_an_app_that_isnt_listed_above_">Connect an app that isn't listed above. Enter its connection details to get started.</div>
+                    <div id="ext-custom-form" style="display:none;margin-top:12px">
+                      <input type="text" id="ext-custom-name" placeholder="App name (e.g. My Custom Tool)" data-i18n-placeholder="ext_ph_appnameegmycustomtool" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px">
+                      <input type="text" id="ext-custom-url" placeholder="Server address or command" data-i18n-placeholder="ext_ph_serveraddressorcommand" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px">
+                      <select id="ext-custom-transport" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px;background:white">
+                        <option value="stdio" data-i18n="ext_local_runs_on_this_computer">Local (runs on this computer)</option>
+                        <option value="sse" data-i18n="ext_remote_connects_over_internet">Remote (connects over internet)</option>
+                      </select>
+                      <button onclick="addCustomMcpServer()" class="ext-btn primary" data-i18n="ext_connect_app">Connect App</button>
                     </div>
                   </div>
-                  <div style="display:flex;gap:8px">
-                    <button onclick="toolPluginAddLocal()" style="padding:8px 14px;background:var(--surface,#fff);color:var(--text,#374151);border:1.5px solid var(--border,#e5e7eb);border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px"
-                      onmouseover="this.style.borderColor='#9ca3af'" onmouseout="this.style.borderColor='#e5e7eb'" data-i18n="ext_add_mcp_tool">
-                      + Add MCP Tool
-                    </button>
+                </div>
+
+                <!-- ─── SKILLS PANEL ─── -->
+                <div id="ext-panel-skills" style="display:none">
+                  <div style="padding:12px 14px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:10px">
+                      <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted)">
+                        <span><b id="unified-active-count" style="color:var(--success-dark)">0</b> <span data-i18n="ext_active">active</span></span>
+                        <span>·</span>
+                        <span><b id="unified-total-count" style="color:var(--text)">0</b> <span data-i18n="ext_installed_2">installed</span></span>
+                      </div>
+                      <button onclick="toolPluginAddLocal()" class="ext-btn sm">+ Load Skill File</button>
+                    </div>
+                    <div id="unified-addon-list" data-i18n="loading">Loading...</div>
+                  </div>
+
+                  <div class="ext-teach">
+                    <h4 data-i18n="ext_no_setup_skills_just_ask_yoy_in_chat">No setup skills? Just ask YOY in chat.</h4>
+                    <p><span data-i18n="ext_type_something_like">Type something like</span> <i><span data-i18n="ext_help_me_connect_notion">"Help me connect Notion"</span></i> <span data-i18n="ext_or">or</span> <i><span data-i18n="ext_set_up_the_stripe_mcp_for_me">"Set up the Stripe MCP for me"</span></i> <span data-i18n="ext_yoy_will_find_and_configure_it_for_you">— YOY will find and configure it for you, no manual steps.</span></p>
+                    <div class="ext-saybox"><b data-i18n="per_you">You</b>「install the ui-ux-pro-max skill」</div>
+                    <div class="ext-saybox"><b data-i18n="per_you">You</b>「what skills do I have?」</div>
                   </div>
                 </div>
-
-                <!-- Unified installed list (skill packs + MCP servers, deduped) -->
-                <div id="unified-addon-list" style="margin-bottom:8px">
-                  <div style="text-align:center;padding:20px;color:var(--text-muted,#9ca3af);font-size:12px" data-i18n="api_loading">Loading...</div>
-                </div>
               </div>
             </div>
-
-            <!-- ══════ Add Custom MCP Server ══════ -->
-            <div id="ext-custom-mcp" style="margin-top:24px;padding:16px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--background)">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-                <div style="font-size:14px;font-weight:600;color:var(--text)" data-i18n="ext_add_custom_app">Add Custom App</div>
-                <button onclick="toggleCustomMcpForm()" id="ext-custom-toggle" style="padding:4px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:12px;cursor:pointer;color:var(--text-secondary)" data-i18n="ext_add">Add</button>
-              </div>
-              <div style="font-size:12px;color:var(--text-muted);margin-bottom:0" data-i18n="ext_connect_an_app_that_isnt_listed_above_">Connect an app that isn't listed above. Enter its connection details to get started.</div>
-              <div id="ext-custom-form" style="display:none;margin-top:12px">
-                <input  data-i18n-placeholder="ext_ph_appnameegmycustomtool" type="text" id="ext-custom-name" placeholder="App name (e.g. My Custom Tool)"
-                  style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px">
-                <input  data-i18n-placeholder="ext_ph_serveraddressorcommand" type="text" id="ext-custom-url" placeholder="Server address or command"
-                  style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px">
-                <select id="ext-custom-transport" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box;margin-bottom:8px;background:white">
-                  <option value="stdio" data-i18n="ext_local_runs_on_this_computer">Local (runs on this computer)</option>
-                  <option value="sse" data-i18n="ext_remote_connects_over_internet">Remote (connects over internet)</option>
-                </select>
-                <button onclick="addCustomMcpServer()" style="padding:8px 20px;border:none;border-radius:8px;background:var(--primary);color:white;font-size:13px;font-weight:600;cursor:pointer" data-i18n="ext_connect_app">Connect App</button>
-              </div>
-            </div>
-
 
           </div><!-- end content-extensions -->
 
@@ -14398,58 +14869,6 @@
                 </div>
                 <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.6;" data-i18n="asst_once_your_email_is_connected_yoy_can_s">Once your email is connected, YOY can search, summarise, classify and draft replies for your inbox — always with your approval before anything is sent. <a href="#" onclick="event.preventDefault(); goToEmailConnect(); return false;" style="color: var(--primary); font-weight: 600;" data-i18n="asst_connect_your_email">Connect your email →</a></p>
 
-                <!-- Trust Level — hidden until email connected (Boss directive: don't show unusable controls) -->
-                <div id="ai-email-trust-section" style="display: none; margin-bottom: 16px;">
-                  <div style="font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--text-secondary);" data-i18n="asst_trust_level">Trust Level</div>
-                  <div id="ai-trust-level-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                    <div class="ai-trust-option" data-level="draft-only" onclick="setTrustLevel('draft-only')" style="padding: 12px; border-radius: 10px; border: 2px solid var(--primary); cursor: pointer; text-align: center; transition: all 0.2s;">
-                      <div style="font-size: 20px; margin-bottom: 4px;">🔒</div>
-                      <div style="font-size: 12px; font-weight: 600;" data-i18n="asst_draft_only">Draft Only</div>
-                      <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;" data-i18n="asst_safest_you_approve_every_email">Safest — you approve every email</div>
-                    </div>
-                    <div class="ai-trust-option" data-level="draft-suggest" onclick="setTrustLevel('draft-suggest')" style="padding: 12px; border-radius: 10px; border: 2px solid var(--border); cursor: pointer; text-align: center; transition: all 0.2s;">
-                      <div style="font-size: 20px; margin-bottom: 4px;">✍️</div>
-                      <div style="font-size: 12px; font-weight: 600;" data-i18n="asst_draft_suggest">Draft + Suggest</div>
-                      <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;" data-i18n="asst_proactive_suggestions_still_needs_appr">Proactive suggestions, still needs approval</div>
-                    </div>
-                    <div class="ai-trust-option" data-level="trusted-senders" onclick="setTrustLevel('trusted-senders')" style="padding: 12px; border-radius: 10px; border: 2px solid var(--border); cursor: pointer; text-align: center; transition: all 0.2s;">
-                      <div style="font-size: 20px; margin-bottom: 4px;">⚡</div>
-                      <div style="font-size: 12px; font-weight: 600;" data-i18n="asst_trusted_senders">Trusted Senders</div>
-                      <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;" data-i18n="asst_autosend_for_trusted_contacts_only">Auto-send for trusted contacts only</div>
-                    </div>
-                    <div class="ai-trust-option" data-level="full-auto" id="ai-trust-full-auto" onclick="setTrustLevel('full-auto')" style="padding: 12px; border-radius: 10px; border: 2px solid var(--border); cursor: pointer; text-align: center; transition: all 0.2s;">
-                      <div style="font-size: 20px; margin-bottom: 4px;">🤖</div>
-                      <div style="font-size: 12px; font-weight: 600;" data-i18n="asst_full_auto">Full Auto</div>
-                      <div id="ai-full-auto-desc" style="font-size: 10px; color: var(--text-muted); margin-top: 2px;" data-i18n="asst_highest_trust_autosend_all_emails">Highest trust — auto-send all emails</div>
-                    </div>
-                  </div>
-                  <div id="ai-trust-status" style="font-size: 11px; color: var(--text-muted); margin-top: 8px;" data-i18n="asst_currently">
-                    Currently: <strong data-i18n="asst_draft_only">Draft Only</strong> <span data-i18n="asst_yoy_drafts_emails_but_never_sends_with">— YOY drafts emails but never sends without your approval.</span>
-                  </div>
-                </div>
-
-                <!-- Writing Style -->
-                <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border);">
-                  <div>
-                    <div style="font-size: 12px; font-weight: 600;" data-i18n="asst_my_writing_style">My Writing Style</div>
-                    <div id="ai-voice-status" style="font-size: 11px; color: var(--text-muted);" data-i18n="asst_not_learned_yet">Not learned yet</div>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <button class="btn btn-sm btn-secondary" onclick="learnMyVoice()" id="btn-learn-voice" data-i18n="asst_learn_my_style">Learn My Style</button>
-                  </div>
-                </div>
-
-                <!-- Trusted Senders -->
-                <div style="padding: 10px 0; border-top: 1px solid var(--border);">
-                  <div style="font-size: 12px; font-weight: 600; margin-bottom: 8px;" data-i18n="asst_trusted_senders">Trusted Senders</div>
-                  <div id="ai-trusted-senders-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;">
-                    <div style="font-size: 11px; color: var(--text-muted);" data-i18n="asst_no_trusted_senders_added_yet">No trusted senders added yet.</div>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <input  data-i18n-placeholder="asst_ph_emailexamplecom" type="email" id="ai-new-sender-email" placeholder="email@example.com" style="flex: 1; font-size: 12px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--background); color: var(--text);">
-                    <button class="btn btn-sm btn-primary" onclick="addTrustedSender()" data-i18n="ext_add">Add</button>
-                  </div>
-                </div>
               </div>
 
               <!-- ══ Section 2: Calendar Intelligence (hidden until calendar connected) ══ -->
@@ -14466,7 +14885,7 @@
               <div class="card" style="margin-bottom: 16px;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
                   <span style="font-size: 18px;">🔒</span>
-                  <h3 style="margin: 0; font-size: 14px; font-weight: 600;">Safety & Privacy</h3>
+                  <h3 style="margin: 0; font-size: 14px; font-weight: 600;" data-i18n="asst_safety_privacy">Safety & Privacy</h3>
                 </div>
 
                 <!-- Send Approval -->
@@ -14515,6 +14934,27 @@
                 <div id="proactive-tasks-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto;"></div>
               </div>
 
+              <!-- ══ Morning Briefing ══ -->
+              <div class="card" id="morning-briefing-card" style="margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                  <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                    <span style="font-size: 18px;">🌅</span>
+                    <h3 style="margin: 0; font-size: 14px; font-weight: 600;" data-i18n="asst_morning_briefing">Morning Briefing</h3>
+                  </div>
+                  <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; flex-shrink: 0;">
+                    <input type="checkbox" id="morning-briefing-enabled" onchange="onMorningBriefingToggle(this.checked)" />
+                    <span data-i18n="enabled">Enabled</span>
+                  </label>
+                </div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;" data-i18n="asst_morning_briefing_desc">A daily summary of your inbox, calendar and news, ready when you start the day.</div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 12px;">
+                  <span data-i18n="asst_morning_briefing_time">Time</span>
+                  <input type="time" id="morning-briefing-time" value="07:00" onchange="onMorningBriefingTime(this.value)" style="font-size: 12px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-secondary); color: var(--text);" />
+                  <span id="morning-briefing-status" style="font-size: 10px; color: var(--text-muted);"></span>
+                </div>
+                <div id="brief-email-status" style="font-size: 11px; color: var(--text-muted); margin-top: 8px;"></div>
+              </div>
+
               <div id="ai-onboarding-banner" class="card" style="margin-bottom: 16px; border-left: 3px solid var(--accent, #6C5CE7); display: none;">
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
                   <span style="font-size: 24px;">🧠</span>
@@ -14560,8 +15000,8 @@
                   <b style="font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-secondary)" data-i18n="adv_thinking_mode">Thinking Mode</b>
                 </div>
                 <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5;" data-i18n="adv_control_how_deeply_yoy_thinks_before_r">
-                  Control how deeply YOY thinks before responding. Set this anytime using the
-                  mode selector (⚡/🧠) in the chat toolbar.
+                  Control how deeply YOY thinks before responding. Pick a level below — it stays in
+                  sync with the ☰ menu quick-toggle.
                 </p>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px;">
                   <div style="padding: 10px 12px; border-radius: 8px; background: var(--bg, #f1f5f9);">
@@ -14576,10 +15016,12 @@
                     <b style="color: var(--text-primary)" data-i18n="adv_deep">🔥 Deep</b><br />
                     <span style="color: var(--text-muted)" data-i18n="adv_extended_reasoning_higher_cost_best_fo">Extended reasoning, higher cost. Best for complex problems and code.</span>
                   </div>
-                  <div style="padding: 10px 12px; border-radius: 8px; background: var(--bg, #f1f5f9);">
-                    <b style="color: var(--text-primary)" data-i18n="adv_ultra">💎 Ultra</b><br />
-                    <span style="color: var(--text-muted)" data-i18n="adv_maximum_reasoning_highest_cost_for_the">Maximum reasoning, highest cost. For the hardest problems only.</span>
-                  </div>
+                </div>
+                <!-- Inline control — same setter as the ☰ menu quick-toggle (Boss 2026-12-21) -->
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;" id="adv-think-depth-buttons">
+                  <button type="button" data-adv-td="0" onclick="advSetThinkDepth(0)" style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg, #fff); cursor: pointer; font-size: 12px; color: var(--text); transition: all 0.15s" data-i18n="adv_fast">⚡ Fast</button>
+                  <button type="button" data-adv-td="1" onclick="advSetThinkDepth(1)" style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg, #fff); cursor: pointer; font-size: 12px; color: var(--text); transition: all 0.15s" data-i18n="adv_think">🧠 Think</button>
+                  <button type="button" data-adv-td="2" onclick="advSetThinkDepth(2)" style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg, #fff); cursor: pointer; font-size: 12px; color: var(--text); transition: all 0.15s" data-i18n="adv_deep">🔥 Deep</button>
                 </div>
               </div>
               <!-- end Thinking Mode card -->
@@ -14630,7 +15072,7 @@
                 </div>
                 <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 8px; line-height: 1.5;" data-i18n="adv_controls_how_much_of_the_conversation_">
                   Controls how much of the conversation YOY keeps in memory as the chat grows.
-                  Set this anytime using the scales icon (⚖️) in the chat toolbar.
+                  Pick a level below — it stays in sync with the ☰ menu quick-toggle.
                 </p>
                 <p style="font-size: 11.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; background: var(--bg, #f1f5f9); border-left: 3px solid var(--brand-teal, #008080); padding: 8px 10px; border-radius: 6px;">
                   💡 <b data-i18n="adv_how_this_affects_cost">How this affects cost:</b> <span data-i18n="adv_a_larger_profile_yoy_remembers_more_of">A larger profile = YOY remembers more of your conversation = each reply uses more tokens (the unit AI providers charge by).</span> <b data-i18n="adv_light">Light</b> <span data-i18n="adv_saves_the_most_tokens">saves the most tokens;</span> <b data-i18n="adv_heavy">Heavy</b> <span data-i18n="adv_uses_noticeably_more_per_message_if_yo">uses noticeably more per message. If you are on a pay-per-use API key, keep</span> <b data-i18n="per_balanced_2">Balanced</b> <span data-i18n="ext_or">or</span> <b data-i18n="adv_light">Light</b> <span data-i18n="adv_for_everyday_chat_switch_to">for everyday chat — switch to</span> <b data-i18n="adv_heavy">Heavy</b> <span data-i18n="adv_only_for_long_complex_work_sessions">only for long, complex work sessions.</span>
@@ -14648,6 +15090,12 @@
                     <b style="color: var(--text-primary)" data-i18n="adv_heavy_85">🧠 Heavy</b> <span style="font-size:10px;color:#d97706;font-weight:700;" data-i18n="adv_uses_more_tokens">💸 Uses more tokens</span><br />
                     <span style="color: var(--text-muted)" data-i18n="adv_maximum_memory_retention_keeps_the_mos">Maximum memory retention, keeps the most context — but each reply costs more tokens. Best for long sessions with long documents or code.</span>
                   </div>
+                </div>
+                <!-- Inline control — same setter as the ☰ menu quick-toggle (Boss 2026-12-21) -->
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px;" id="adv-context-profile-buttons">
+                  <button type="button" data-adv-cp="light" onclick="advSetContextProfile('light')" style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg, #fff); cursor: pointer; font-size: 12px; color: var(--text); transition: all 0.15s" data-i18n="adv_light_65">🪶 Light</button>
+                  <button type="button" data-adv-cp="balanced" onclick="advSetContextProfile('balanced')" style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg, #fff); cursor: pointer; font-size: 12px; color: var(--text); transition: all 0.15s" data-i18n="adv_balanced_75">⚖️ Balanced</button>
+                  <button type="button" data-adv-cp="heavy" onclick="advSetContextProfile('heavy')" style="padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg, #fff); cursor: pointer; font-size: 12px; color: var(--text); transition: all 0.15s" data-i18n="adv_heavy_85">🧠 Heavy</button>
                 </div>
               </div>
               <!-- end Context Profile card -->
@@ -16556,7 +17004,7 @@
           <!-- ═══ STEP 1 LANGUAGE ═══ -->
           <div class="obw-step-card active" id="obw-s1">
             <div class="obw-step-kicker">Welcome</div>
-            <div class="obw-step-title">Choose your language</div>
+            <div class="obw-step-title" data-i18n="rt_choose_your_language">Choose your language</div>
             <div class="obw-step-desc">Pick the language you're most comfortable with — the entire app interface, AI replies, and voice will follow this setting.</div>
             <div class="obw-lang-grid">
               <div class="obw-lang-chip sel" onclick="obwPickLang(this,'en')"><span class="obw-lang-flag">🇬🇧</span><div><div class="obw-lang-name">English</div><div class="obw-lang-native">English</div></div></div>
@@ -16595,7 +17043,7 @@
             <div class="obw-step-desc">This is the brain that powers YOY. Bring your own key — you stay in full control of cost and data. You can switch providers anytime later.</div>
             <div class="obw-prov-grid" id="obw-prov-grid"><!-- built by onboarding-wizard.js --></div>
             <div class="obw-btn-row">
-              <button class="obw-btn obw-btn-ghost" onclick="obwGo(1)">← Back</button>
+              <button class="obw-btn obw-btn-ghost" onclick="obwGo(1)" data-i18n="rt_back">← Back</button>
               <button class="obw-btn obw-btn-primary" id="obw-prov-next" onclick="obwGo(3)" disabled>Next: Get your key →</button>
               <span class="obw-skip" onclick="obwGo(4)">I already have a key — enter it directly</span>
               <span class="obw-skip" onclick="obwDismiss()" style="margin-left:12px;opacity:.75">Skip for now — go to YOY →</span>
@@ -16672,14 +17120,19 @@
               Each one downloads from its official publisher into your YOY system folder, only when you press
               Install below. You can change these any time later in Settings → Capabilities → Components.
             </div>
+            <div id="obw-comp-selall-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0 10px;">
+              <button class="obw-btn obw-btn-ghost" id="obw-comp-toggleall" onclick="obwCompToggleAll()" style="font-size:12.5px;">Uncheck all</button>
+              <span id="obw-comp-count" style="font-size:12px;color:#8a8f98;"></span>
+            </div>
             <div id="obw-comp-rows">Loading components…</div>
             <div class="obw-btn-row">
               <button class="obw-btn obw-btn-primary" id="obw-comp-install" onclick="obwCompInstall()">⬇ Install selected</button>
               <button class="obw-btn obw-btn-ghost" id="obw-comp-skip" onclick="obwCompSkip()">Skip — finish without installing</button>
             </div>
             <div class="obw-comp-note" id="obw-comp-note">
-              Checked boxes are our recommendation. Uncheck anything you don't want — the installer downloads only
-              what you leave checked, and a failed download never blocks finishing.
+              Checked boxes are our recommendation. <b>Uncheck all</b> opts out in one click — the installer downloads
+              only what you leave checked. Installs keep running in the background after you press Install, so you can
+              carry on straight away; a failed download never blocks finishing.
             </div>
           </div>
 
@@ -16694,10 +17147,11 @@
               <div class="obw-hint-row"><span class="obw-hint-emoji">💬</span><div><div class="obw-hint-title">Just chat</div><div class="obw-hint-sub">Ask anything — research, writing, code, planning.</div></div></div>
               <div class="obw-hint-row"><span class="obw-hint-emoji">🗂️</span><div><div class="obw-hint-title">Drop in a file</div><div class="obw-hint-sub">PDF, DOCX, spreadsheets — YOY reads and summarises them.</div></div></div>
               <div class="obw-hint-row"><span class="obw-hint-emoji">🌐</span><div><div class="obw-hint-title">Search the web</div><div class="obw-hint-sub">Live answers with sources, prices, and comparisons.</div></div></div>
+              <div class="obw-hint-row" id="obw-unlock-row"><span class="obw-hint-emoji">🔓</span><div><div class="obw-hint-title">Turn on PC tools</div><div class="obw-hint-sub">Safe Mode is ON by default — YOY can chat now, but won’t read files, search the web or control apps until you unlock.</div></div><button class="obw-btn" onclick="obwUnlockPcTools()">Unlock</button></div>
             </div>
             <div id="obw-done-provider" class="obw-tut-benefits" style="text-align:center;"></div>
             <div class="obw-btn-row" style="justify-content:center;">
-              <button class="obw-btn obw-btn-primary" onclick="obwDismiss()">Start Chatting 💬</button>
+              <button class="obw-btn obw-btn-primary" onclick="obwDismiss()" data-i18n="rt_start_chatting">Start Chatting 💬</button>
             </div>
           </div>
         </div>
@@ -17364,6 +17818,7 @@
     <script defer src="js/tool-approval-modal.js"></script>
     <script defer src="js/extensions-registry-data.js"></script>
     <script defer src="js/extensions-tab.js"></script>
+    <script defer src="js/extensions-accounts.js"></script>
     <script defer src="js/extensions-collapse.js"></script>
     <script defer src="js/browser-agent-gates.js"></script>
     <script defer src="js/skills-mcp.js"></script>
@@ -17371,6 +17826,7 @@
     <script defer src="js/account-profile.js"></script>
     <script defer src="js/account-tz-activation.js"></script>
     <script defer src="js/account.js"></script>
+    <script defer src="js/autostart-default.js"></script>
     <!-- W123 social sign-in (must load AFTER account.js so its window.* wins) -->
     <script defer src="js/social-signin.js"></script>
     <script defer src="js/w305-email-connect-status.js"></script>
@@ -17446,6 +17902,12 @@
     <script defer src="js/rich-card-media.js"></script>
     <script defer src="js/rich-card-dragdrop-family.js"></script>
     <script defer src="js/rich-card-attachment-family.js"></script>
+    <!-- [2026-12-24] 3D preview: vendored three.js r147 + loaders (no CDN — CSP is script-src 'self') -->
+    <script defer src="vendor/three/three.min.js"></script>
+    <script defer src="vendor/three/STLLoader.js"></script>
+    <script defer src="vendor/three/OBJLoader.js"></script>
+    <script defer src="vendor/three/GLTFLoader.js"></script>
+    <script defer src="js/rich-card-3d.js"></script>
     <script defer src="js/tts-auto-speak.js"></script>
     <script defer src="js/ui-toggles.js"></script>
     <script defer src="js/search-bar.js"></script>
@@ -17490,6 +17952,7 @@
     <script defer src="js/notice-centre.js"></script><script defer src="js/signup-offer.js"></script><script defer src="js/login-wall.js"></script>
     <script defer src="js/api-key-validator.js"></script>
 <script defer src="js/team-panel.js"></script>
+<script defer src="js/capabilities-weather-news.js"></script>
     <script src="js/index-inline-2.js"></script>
 <script src="js/index-inline-3.js"></script>
 

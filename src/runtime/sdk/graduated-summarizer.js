@@ -1,8 +1,14 @@
 const { DEFAULT_CONTEXT_WINDOW } = require("./context-defaults");
-const { calculateBudget: acoCalculateBudget, resolveProfile: acoResolveProfile } = require("./aco");
+const {
+  calculateBudget: acoCalculateBudget,
+  resolveProfile: acoResolveProfile,
+  estimateTokens: acoEstimateTokens,
+  _weightedChars: acoWeightedChars,
+} = require("./aco");
 const logger = require("../logger.js");
 const crypto = require("crypto");
 const { writeFileAtomicSync } = require("../util/atomic-write");
+const { buildZoneLedger, assertZoneLedger, tierForSeq, summarizeLedger } = require("./zone-ledger");
 /**
  * graduated-summarizer.js — V2 Simple Message-Count Based Graduated Compression
  *
@@ -49,7 +55,42 @@ const ZONE_BOUNDARIES = {
 // [LaneB b16] ACO budget fallback visibility: counter + warn-once, fail-open unchanged.
 const laneBAcoBudgetState = { fallbacks: 0, warned: false };
 
-function calculateAdaptiveZones(contextWindow, acoTier) {
+// [CTX-V3 W1-2] defect B: zone sizing used the GLOBAL mean (310 tok/msg) even
+// when this pass's real messages average far more (heavy sessions measured
+// ~6,200 tok/msg) — zones were then sized up to ~20x too generous in message
+// COUNT, so detail survived long past the wire budget and then got trimmed in
+// one cliff. Measure the REAL mean of THIS pass instead.
+const MEASURED_TPM_MIN = 100;
+const MEASURED_TPM_MAX = 50000;
+
+function _resolveTokensPerMessage(measured) {
+  if (typeof measured === "number" && Number.isFinite(measured) && measured > 0) {
+    return Math.min(Math.max(measured, MEASURED_TPM_MIN), MEASURED_TPM_MAX);
+  }
+  return TOKENS_PER_MESSAGE; // calibrated fallback (449 real messages, mean=310)
+}
+
+function measureTokensPerMessage(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return null;
+  if (typeof acoWeightedChars !== "function" || typeof acoEstimateTokens !== "function") return null;
+  let units = 0;
+  for (const m of messages) {
+    let c = m && (m.content !== undefined ? m.content : m.text);
+    if (c === undefined || c === null) c = "";
+    if (typeof c !== "string") {
+      try {
+        c = JSON.stringify(c);
+      } catch (_e) {
+        c = String(c);
+      }
+    }
+    units += acoWeightedChars(c) + 40; // +40 = per-message envelope (same as trimToFitBudget)
+  }
+  const tokens = acoEstimateTokens(units);
+  return tokens / messages.length;
+}
+
+function calculateAdaptiveZones(contextWindow, acoTier, measuredTokensPerMessage) {
   // [CTX-CAP v2.4 2026-12-03] Never keep a second percentage table here.
   // A duplicated map is exactly the drift [CTX-ALIGN 2026-11-09] removed:
   // zones would size themselves off stale numbers while ACO enforced new
@@ -85,7 +126,8 @@ function calculateAdaptiveZones(contextWindow, acoTier) {
   // 1.5x overestimate. Measured across 449 real messages (Fay + Eric history):
   // p50=97, p90=810, mean=310 tokens. The overestimate sized every zone 1.5x
   // too small, so archive compressed earlier than the granted budget required.
-  const estimatedMessages = Math.floor(historyTokens / TOKENS_PER_MESSAGE);
+  const tpm = _resolveTokensPerMessage(measuredTokensPerMessage);
+  const estimatedMessages = Math.floor(historyTokens / tpm);
   // Proportional allocation with minimum bounds
   return {
     FULL_LIMIT: Math.max(10, Math.floor(estimatedMessages * 0.25)),
@@ -362,12 +404,33 @@ class GraduatedSummarizer {
     };
 
     // V3: Calculate adaptive zone boundaries based on model context window
-    const adaptiveZones = contextWindow ? calculateAdaptiveZones(contextWindow, acoTier) : ZONE_BOUNDARIES;
+    const measuredTokensPerMessage = measureTokensPerMessage(messages);
+    const adaptiveZones = contextWindow
+      ? calculateAdaptiveZones(contextWindow, acoTier, measuredTokensPerMessage)
+      : ZONE_BOUNDARIES;
     logger.debug(
       `[GraduatedSummarizer V3] Zones (ctx=${Math.round((contextWindow || DEFAULT_CONTEXT_WINDOW) / 1000)}K, ${acoTier}): ` +
         `Full=1-${adaptiveZones.FULL_LIMIT}, Condensed=${adaptiveZones.FULL_LIMIT + 1}-${adaptiveZones.CONDENSED_LIMIT}, ` +
         `Summary=${adaptiveZones.CONDENSED_LIMIT + 1}-${adaptiveZones.SUMMARY_LIMIT}, Topic=${adaptiveZones.SUMMARY_LIMIT + 1}+`,
     );
+
+    // [CTX-V3 W2-1] Zone Ledger — the partition CONTRACT (no gap, no duplicate).
+    // Built from the SAME boundaries classify() uses, then asserted: if the zones
+    // ever stop tiling 1..N exactly (a message dropped in the middle, a boundary
+    // mis-computed) we log it loudly instead of silently losing history.
+    let zoneLedger = null;
+    try {
+      zoneLedger = buildZoneLedger(total, adaptiveZones);
+      assertZoneLedger(zoneLedger);
+      this._lastZoneLedger = zoneLedger;
+      logger.debug(`[GraduatedSummarizer V3] ${summarizeLedger(zoneLedger)}`);
+    } catch (zoneErr) {
+      // Fail loud, never fail the turn: the classifier still runs on the same
+      // boundaries, so the user still gets an answer.
+      logger.error(
+        `[GraduatedSummarizer V3] ZONE LEDGER VIOLATION: ${zoneErr && zoneErr.message ? zoneErr.message : zoneErr}`,
+      );
+    }
 
     // ── SPEED: Classify all messages first (synchronous, zero cost) ─────────
     const classifications = [];
@@ -761,5 +824,9 @@ module.exports = {
   TIERS,
   COMPRESSION,
   __calculateAdaptiveZones: calculateAdaptiveZones,
+  __measureTokensPerMessage: measureTokensPerMessage,
+  __buildZoneLedger: buildZoneLedger,
+  __assertZoneLedger: assertZoneLedger,
+  __tierForSeq: tierForSeq,
   __laneBAcoBudgetState: () => ({ ...laneBAcoBudgetState }),
 };

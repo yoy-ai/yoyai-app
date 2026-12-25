@@ -1,3 +1,6 @@
+// [2026-12-23 re-anchor, Grace] paths.js key added: calendarDriveSyncState (PR #5428 drive situation) — assertion-neutral, guard re-run green in same change, re-anchored per the guard-drift union rule.
+
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
 // R16-F001: generated outputs must save to PERMANENT workspace zones (not media/ 90-day-cleanup, not Desktop)
 // [w1224 re-anchor 2026-12-19] creative-media-av-family.js: _generateMusic adds a skills-tab
 // music key pool fallback (fal) — pins re-verified green same-change.

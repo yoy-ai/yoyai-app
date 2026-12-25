@@ -63,6 +63,8 @@ const PATHS = {
   // died with the process, and the extension could never be handed a stable token.
   bridgeToken: (d) => path.join(d, "bridge-token.json"),
   dnaStats: (d) => path.join(d, "dna-stats.json"),
+  // [2026-12-23] Drive incremental sync state — consumed by user-situation-registry getDriveSituation()
+  calendarDriveSyncState: (d) => path.join(d, "calendar-drive-sync-state.json"),
   // ══════════════════════════════════════════════════════
   //  ZONE A — system/   (machine-specific, NEVER export)
   // ══════════════════════════════════════════════════════
@@ -142,7 +144,6 @@ const PATHS = {
   legacyMemory: (d) => path.join(d, "legacy-memory"),
   // AI Email Assistant (root-level operational data)
   aiAssistant: (d) => path.join(d, "ai-assistant"),
-  voiceProfile: (d) => path.join(d, "voice-profile.json"),
   emailStore: (d) => path.join(d, "email-store"),
   emailArchive: (d) => path.join(d, "profile", "knowledge", "source", "email-archive"),
   // Wave-2 path migration additions (2026-08-24) — same physical locations

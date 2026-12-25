@@ -1,3 +1,5 @@
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/preload.js touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
 // guard-drift re-anchor 2026-12-16 (pro-reserve, PR #5193): pinned source touched by the sub-agent removal; guard re-run locally and still green — assertions unchanged.
 /**
  * U-B1 — Close Account (2026-11-10)
@@ -191,3 +193,6 @@ describe("U-B1 — Renderer & preload wiring", () => {
 
 // [guard-drift re-anchor 2026-12-19] pinned source touched by the mcp toggle/enable fix;
 // no byte/geometry assertion in this file moved — verified by running the suite.
+
+// [guard-drift re-anchor 2026-12-20] src/preload.js touched by the Google-connectors honest-path fix;
+// assertions unchanged — re-verified green by running the suite.

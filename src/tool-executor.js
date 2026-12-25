@@ -31,6 +31,8 @@ const DESKTOP_SINGLE_OWNER_TOOLS = new Set([
   "mouse_scroll",
   "mouse_drag",
   "press_key",
+  "file_dialog",
+  "find_local_file",
   "focus_window",
   "get_windows",
   "clipboard_read",
@@ -42,6 +44,7 @@ const DESKTOP_SINGLE_OWNER_TOOLS = new Set([
   "a11y_click",
   "perceive",
   "desktop_agent",
+  "desktop_verify",
   "fill_field",
   "get_mouse_position",
 ]);
@@ -53,6 +56,8 @@ const STATE_CHANGING_TOOLS = new Set([
   "keyboard_type",
   "type_text",
   "press_key",
+  "file_dialog",
+  "find_local_file",
   "fill_field",
   "a11y_click",
   "web_click",
@@ -225,7 +230,7 @@ function _parseJsonRobust(text) {
 // `error` field at all (zero-silent-failure rule).
 const _GOV_FAIL_HINTS = {
   "safari-not-running":
-    "Safari isn't running — open Safari first, or use the Chrome lane (browser_tab_arbitrate + web_* tools).",
+    "Safari isn't running — use the YOY backend browser instead (automate_browser → web_* tools; the Chrome lane needs no window), or call control_user_browser first for the user's own Safari.",
   "firefox-remote-not-running":
     "Firefox isn't running with its Remote Agent — start Firefox, or use the Chrome lane (web_* tools).",
   "no-window": require("./tools/safari-window-guide").SAFARI_NO_WINDOW_GUIDE,
@@ -442,7 +447,9 @@ class ToolExecutor {
       case "move_mouse":
       case "mouse_click":
       case "mouse_scroll":
+      case "find_local_file":
       case "press_key":
+      case "file_dialog":
       case "focus_window":
       case "get_windows":
       case "list_action_recipes":
@@ -461,6 +468,7 @@ class ToolExecutor {
       case "desktop_agent":
       case "fill_field":
       case "get_mouse_position":
+      case "desktop_verify":
         return await this._caseA11yFamily(toolName, args);
 
       // speak removed at Wave 3 — TTS is chatroom infrastructure, not LLM tool
@@ -552,6 +560,9 @@ class ToolExecutor {
       case "web_get_text":
       case "web_click":
       case "web_type":
+      case "web_select":
+      case "web_upload":
+      case "web_drag_drop":
       case "web_agent_start":
       case "web_agent_navigate":
       case "web_agent_screenshot":
@@ -601,6 +612,11 @@ class ToolExecutor {
         return await this._webSearch(args.query, args.count);
       case "web_fetch":
         return await this._webFetch(args.url);
+      // ── Weather + News (auto-first data sources, 2026-12-24) ──
+      case "get_weather":
+        return await this._getWeather(args);
+      case "get_news":
+        return await this._getNews(args);
       // manage_schedule — consolidated (replaces schedule_task + list_scheduled + cancel_scheduled)
       case "manage_schedule":
         if (args.action === "list") return await this._listScheduled();
@@ -633,6 +649,12 @@ class ToolExecutor {
       case "file_save_smart":
       case "file_find_smart":
         return await this._caseFilesMemoryFamily(toolName, args);
+      // -- User-situation write side: situation_record (2026-12-22) --
+      case "situation_record":
+      case "request_secure_login":
+      case "request_secure_code": // 2026-12-24 OTP / 2FA code card
+      case "request_secure_details": // 2026-12-24 secure details card (vault, agent never sees)
+        return await this._caseSituationFamily(toolName, args);
       // -- Knowledge/memory query trio: read-only consults (block_run W8-followup, 2026-12-05) --
       // memory_query · query_knowledge · list_knowledge — delegates to the SDK defs
       // (tool-defs-knowledge.js) so there is ONE implementation, not two.
@@ -678,7 +700,6 @@ class ToolExecutor {
       case "email_submit_draft":
       case "email_approve_draft":
       case "email_reject_draft":
-      case "email_cancel_auto_send":
       case "email_get_queued":
       case "email_get_draft":
       case "calendar_today":
@@ -728,6 +749,10 @@ applyCreativeMixin(ToolExecutor);
 // ── Apply web tools mixin (Wave 3 split: _webBrowser/_webBrowserOS/_webBrowserCDP/_webSearch/_webFetch) ──
 const { applyWebMixin } = require("./tool-handlers/web-tools");
 applyWebMixin(ToolExecutor);
+
+// ── Weather + News data sources (auto-first: MET Norway / publisher RSS, no key) ──
+const { applyWeatherNewsMixin } = require("./tool-handlers/weather-news-tools");
+applyWeatherNewsMixin(ToolExecutor);
 
 // ── Wave 3 phase 2 mixins: desktop / file-ops / scheduler / a11y ─────────────
 const { applyDesktopMixin } = require("./tool-handlers/desktop-tools");
@@ -811,6 +836,10 @@ const { deliverableDedupCheck, deliverableDedupRecord } = require("./tool-handle
 ToolExecutor.prototype._deliverableDedupCheck = deliverableDedupCheck;
 ToolExecutor.prototype._deliverableDedupRecord = deliverableDedupRecord;
 applyResidualFamily(ToolExecutor);
+
+// [2026-12-22] user-situation write side — situation_record arm
+const { applySituationFamily } = require("./tool-handlers/executor-situation-family");
+applySituationFamily(ToolExecutor);
 
 // [AME C520] dynamic default arm — MCP (ungated since 2026-12-19) + AppControl registry
 // (appControl-gated) dispatch + not-implemented fallback. The FINAL inline block

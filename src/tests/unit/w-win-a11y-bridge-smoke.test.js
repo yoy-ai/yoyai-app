@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-25 brian] desktop_verify added to permissionMap (desktopAutomation) -> smartClick/measuredMiss call-site lines 383->387, 415->422.
 // w-win-a11y-bridge-smoke.test.js — Windows executor smoke row (orchestration audit 2026-12-05, item 3).
 //
 // WHY: src/tool-executor.js:157-159 wires the Windows path to WindowsA11yBridge
@@ -135,7 +136,7 @@ describe("W2 interface parity with the macOS bridge", () => {
   });
 
   it("unguarded smartClick / measuredMiss call sites are counted exactly (the Windows bridge has neither)", () => {
-    // a11y-tools.js calls smartClick (L416) and measuredMiss (L384) straight on
+    // a11y-tools.js calls smartClick (L415) and measuredMiss (L383) straight on
     // `this._a11yBridge` with no `typeof` guard. On win32 that object is WindowsA11yBridge,
     // so those calls are a TypeError. Pin the CURRENT number so a fix (adding a guard or
     // adding the method) is a deliberate, reviewed change.
@@ -148,7 +149,7 @@ describe("W2 interface parity with the macOS bridge", () => {
       if (/typeof\s+this\._a11yBridge\.\w+\s*===?\s*["']function["']/.test(line)) return;
       unguarded.push(`${i + 1}:${m[1]}`);
     });
-    expect(unguarded.sort()).toEqual(["384:measuredMiss", "416:smartClick"]);
+    expect(unguarded.sort()).toEqual(["387:measuredMiss", "422:smartClick"]);
   });
 });
 

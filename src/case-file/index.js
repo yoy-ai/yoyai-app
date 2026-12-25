@@ -317,12 +317,16 @@ class CaseFileManager {
           failed: idx.failed || 0,
           totalChars: idx.totalChars || 0,
           folderPath: idx.folderPath || "",
+          lastUsed: idx.lastUsed || null,
+          ageDays: Math.floor((Date.now() - new Date(idx.lastUsed || idx.created).getTime()) / 86400000),
+          stale: Date.now() - new Date(idx.lastUsed || idx.created).getTime() > 30 * 86400000,
         });
       } catch (_) {
         if (global.YOY_DEBUG) console.warn("[catch]", _?.message ? _.message : String(_).slice(0, 80));
       }
     }
-    return cases.sort((a, b) => new Date(b.created) - new Date(a.created));
+    // Most recently used first; never-used cases fall back to creation date.
+    return cases.sort((a, b) => new Date(b.lastUsed || b.created) - new Date(a.lastUsed || a.created));
   }
 
   // ── Process a folder into a case ───────────────────────────────────────────
@@ -345,6 +349,8 @@ class CaseFileManager {
       name: caseName,
       displayName: displayName || caseName,
       created: new Date().toISOString(),
+      lastUsed: null,
+      queryCount: 0,
       folderPath,
       totalFiles: files.length,
       processed: 0,
@@ -499,6 +505,15 @@ class CaseFileManager {
       included++;
     }
 
+    // Track usage so stale cases can be surfaced and pruned (never throw).
+    try {
+      index.lastUsed = new Date().toISOString();
+      index.queryCount = (index.queryCount || 0) + 1;
+      fs.writeFileSync(indexPath, JSON.stringify(index, null, 2));
+    } catch (_) {
+      if (global.YOY_DEBUG) console.warn("[catch]", _?.message ? _.message : String(_).slice(0, 80));
+    }
+
     return {
       success: true,
       caseName: index.name,
@@ -515,6 +530,43 @@ class CaseFileManager {
   }
 
   // ── Delete a case ───────────────────────────────────────────────────────────
+  // ── Stale detection: cases unused for maxAgeDays ────────────────────────────
+  getStaleCases(maxAgeDays = 30) {
+    const cutoff = Date.now() - maxAgeDays * 86400000;
+    const casesDir = getCasesDir(this.dataDir);
+    const out = [];
+    for (const entry of fs.readdirSync(casesDir)) {
+      const indexPath = path.join(casesDir, entry, "index.json");
+      if (!fs.existsSync(indexPath)) continue;
+      try {
+        const idx = JSON.parse(fs.readFileSync(indexPath, "utf8"));
+        const lastActivity = new Date(idx.lastUsed || idx.created || 0).getTime();
+        if (lastActivity < cutoff) {
+          out.push({
+            name: idx.name,
+            displayName: idx.displayName || idx.name,
+            created: idx.created || null,
+            lastUsed: idx.lastUsed || null,
+            queryCount: idx.queryCount || 0,
+            ageDays: Math.floor((Date.now() - lastActivity) / 86400000),
+          });
+        }
+      } catch (_) {
+        if (global.YOY_DEBUG) console.warn("[catch]", _?.message ? _.message : String(_).slice(0, 80));
+      }
+    }
+    return out.sort((a, b) => b.ageDays - a.ageDays);
+  }
+
+  // ── Prune stale cases (dryRun reports without deleting) ─────────────────────
+  pruneStaleCases(maxAgeDays = 90, { dryRun = false } = {}) {
+    const stale = this.getStaleCases(maxAgeDays);
+    if (!dryRun) {
+      for (const c of stale) this.deleteCase(c.name);
+    }
+    return { success: true, maxAgeDays, dryRun, count: stale.length, cases: stale };
+  }
+
   deleteCase(caseName) {
     const caseDir = path.join(getCasesDir(this.dataDir), sanitizeName(caseName));
     if (!fs.existsSync(caseDir)) return { success: false, error: `Case "${caseName}" not found` };

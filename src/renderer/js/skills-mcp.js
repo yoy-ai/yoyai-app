@@ -500,7 +500,18 @@ async function unifiedRenderList() {
           id: s.id || s.name || existing.id,
           name: s.name || existing.name || s.id,
           description: s.description || existing.description || "MCP server",
-          enabled: s.enabled !== false,
+          // [toggle-fix] The skill store (plugin-slots.json) is AUTHORITATIVE for
+          // `enabled` when the same id exists in both registries. mcp-servers.json
+          // carries enabled:true for starter-pack entries (same id as the skill),
+          // so an MCP-wins merge overwrote the skill's paused state and the switch
+          // snapped back ON after every pause — even with the mirror in
+          // unifiedToggle, the stale mcp-servers.json value still won at render.
+          enabled:
+            existing.kind === "skill" && existing.enabled !== undefined
+              ? existing.enabled !== false
+              : s.enabled !== undefined
+                ? s.enabled !== false
+                : existing.enabled !== false,
           mcpStatus: s.status || "lazy",
           toolCount: s.toolCount || 0,
           mcpCommand: s.command || null,
@@ -606,15 +617,15 @@ async function unifiedToggle(id, enable) {
   // config.enabled + start/stop) — try skill first, fall back to MCP.
   try {
     const skillRes = await window.YOY.pluginToggleSkill(id, enable).catch(() => null);
-    if (skillRes?.success) {
-      skillShowToast(enable ? "Activated" : "Paused", "success");
-      await unifiedRenderList();
-      return;
-    }
+    // [toggle-mirror] Starter-pack entries exist in BOTH registries under the
+    // same id (plugin-slots.json + mcp-servers.json). unifiedRenderList prefers
+    // the MCP `enabled` field, so pausing only the skill left mcp-servers.json
+    // at enabled:true → the switch snapped back ON. Mirror the toggle into the
+    // MCP store too; unknown ids reject ("Server not found") and are ignored.
     const mcpRes = window.YOY.mcpSetEnabled
       ? await window.YOY.mcpSetEnabled(id, enable).catch(() => null)
       : await window.YOY.mcpToggleServer(id).catch(() => null);
-    if (mcpRes?.success) {
+    if (skillRes?.success || mcpRes?.success) {
       skillShowToast(enable ? "Activated" : "Paused", "success");
       await unifiedRenderList();
       return;

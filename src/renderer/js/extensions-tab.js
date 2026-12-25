@@ -51,10 +51,13 @@ function renderCategoryPills(activeCat) {
   // Count apps per real category
   const counts = {};
   (MCP_REGISTRY_APPS || []).forEach((a) => {
+    if (_isAccountSectionItem(a)) return; // [browse-scope] account cards own these
     const c = (a.ucat || a.cat) && (a.ucat || a.cat).trim() ? a.ucat || a.cat : "Other";
     counts[c] = (counts[c] || 0) + 1;
   });
-  const cats = Object.keys(counts);
+  // [connected-list-scope] Email / Calendar have their own cards above — keep
+  // them out of the apps browse filter so the list is not confused/duplicated.
+  const cats = Object.keys(counts).filter((c) => c !== "Email & Calendar");
   cats.sort((a, b) => {
     const ia = _CAT_ORDER.indexOf(a),
       ib = _CAT_ORDER.indexOf(b);
@@ -66,7 +69,8 @@ function renderCategoryPills(activeCat) {
   cont.innerHTML = ["all", ...cats]
     .map((cat) => {
       const label = cat === "all" ? "All" : cat;
-      const count = cat === "all" ? (MCP_REGISTRY_APPS || []).length : counts[cat] || 0;
+      // [browse-scope] All = sum of the filtered per-category counts (email/calendar/drive excluded)
+      const count = cat === "all" ? Object.values(counts).reduce((s, n) => s + n, 0) : counts[cat] || 0;
       const isActive = target === cat;
       return `<button class="ext-cat-pill${isActive ? " ext-cat-active" : ""}" onclick="filterByCategory('${cat}', this)" style="padding:4px 12px;border-radius:999px;border:1px solid ${isActive ? "var(--primary)" : "var(--border)"};background:${isActive ? "var(--primary)" : "var(--surface)"};color:${isActive ? "white" : "var(--text-secondary)"};font-size:11px;font-weight:${isActive ? 600 : 500};cursor:pointer;white-space:nowrap">${label} (${count})</button>`;
     })
@@ -202,6 +206,24 @@ async function connectNativeApp(appId, provider) {
     return;
   }
 
+  // Google Calendar — Google sign-in (OAuth) only grants identity scopes
+  // (openid + userinfo.*) by default: it can NEVER read calendar events unless
+  // Google verification + YOY_GOOGLE_EXTENDED_SCOPES=1 are in place. The
+  // working no-OAuth path is the calendar's secret iCal address (read-only).
+  if (appId === "gcal" || appId === "google-calendar") {
+    if (typeof openCalendarIcsModal === "function") await openCalendarIcsModal();
+    return;
+  }
+
+  // Google Drive — no verified OAuth path ships in this build: the default
+  // drive.file scope only sees files the app itself created, so it cannot
+  // list or search the user's Drive. Say so instead of a sign-in that
+  // cannot deliver what the card promises.
+  if (appId === "gdrive" || appId === "google-drive") {
+    showToast("Google Drive needs Google OAuth verification — not available in this build yet.", "error");
+    return;
+  }
+
   // Google/Microsoft OAuth — check if window.YOY.oauth exists
   if (!window.YOY?.oauth?.connect) {
     showToast("OAuth not available in this build", "error");
@@ -240,6 +262,11 @@ async function connectNativeApp(appId, provider) {
       console.warn("[extensions-tab] connected-list refresh after connect failed (non-fatal):", e?.message || e);
     }
     try {
+      await refreshNativeConnectorStates();
+    } catch (e) {
+      console.warn("[extensions-tab] native state refresh after connect failed (non-fatal):", e?.message || e);
+    }
+    try {
       if (typeof updateConnectSummary === "function") updateConnectSummary();
     } catch (e) {
       console.warn("[extensions-tab] connect-summary refresh after connect failed (non-fatal):", e?.message || e);
@@ -253,6 +280,122 @@ function loadExtensionsTab() {
   renderBrowseApps("", _extActiveCategory);
   renderSkillsIntoExtensions();
   hydrateMcpCatalog();
+  refreshNativeConnectorStates();
+  // accounts-first redesign: glance chips + Email / Calendar rows + segment state.
+  // Direct calls, no try/catch: the r32 call-resolution guard parses this body and
+  // requires every callee to be a top-level declaration. extRefreshAccounts has its
+  // own per-section try/catch, so a failure there stays non-fatal.
+  extRefreshAccounts();
+  extSwitchSeg(_extSeg);
+  extFilterView(_extView);
+}
+
+// ── Google Calendar: secret iCal link dialog — no OAuth ───────────────────
+// Google OAuth as shipped only grants identity scopes — name + email only — so a
+// "Connect Google Calendar" sign-in cannot read events. The honest path is
+// the calendar's secret iCal address: read-only, no OAuth, works today.
+function _closeIcsCalendarModal() {
+  const el = document.getElementById("ics-cal-modal");
+  if (!el) return;
+  if (typeof el.remove === "function") el.remove();
+  else if (el.parentNode && typeof el.parentNode.removeChild === "function") el.parentNode.removeChild(el);
+}
+
+async function openCalendarIcsModal() {
+  _closeIcsCalendarModal();
+  let cur = "";
+  try {
+    const r = await window.YOY?.calendarGetIcsUrl?.();
+    cur = (r && r.icsUrl) || "";
+  } catch (e) {
+    console.warn("[extensions-tab] calendar-get-ics-url:", e?.message || e);
+  }
+  const wrap = document.createElement("div");
+  wrap.id = "ics-cal-modal";
+  wrap.style.cssText =
+    "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:20px;";
+  wrap.innerHTML = `
+    <div style="background:var(--surface,#fff);border-radius:14px;padding:20px;max-width:520px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">Google Calendar — iCal link</div>
+      <div style="font-size:12px;color:var(--text-muted);line-height:1.6;margin-bottom:10px">
+        Google sign-in cannot read calendar events. Paste your <b>Secret address in iCal format</b>:
+        Google Calendar → Settings → your calendar → <i>Secret address in iCal format</i> (read-only).
+        This works without OAuth.
+        <br><b>No &ldquo;Secret address&rdquo; on that page?</b> Your Google Workspace admin must set
+        Admin console → Apps → Google Workspace → Calendar → Sharing settings →
+        <i>External sharing options for primary calendars</i> → <i>Share all information, but outsiders cannot change calendars</i>.
+      </div>
+      <input id="ics-cal-input" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+        style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;box-sizing:border-box"
+        value="${__esc(cur)}" />
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        ${cur ? '<button id="ics-cal-remove" style="padding:8px 14px;border:1px solid #fee2e2;background:#fef2f2;color:#991b1b;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Remove</button>' : ""}
+        <button id="ics-cal-cancel" style="padding:8px 14px;border:1px solid var(--border);background:var(--surface,#fff);border-radius:8px;font-size:12px;cursor:pointer">Cancel</button>
+        <button id="ics-cal-save" style="padding:8px 16px;border:none;background:var(--primary,#2563eb);color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">Save</button>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  const save = async (url) => {
+    try {
+      const res = await window.YOY.calendarSetIcsUrl(url);
+      if (res && res.success) {
+        showToast(url ? "Google Calendar connected via iCal link" : "Calendar iCal link removed", "success");
+        _closeIcsCalendarModal();
+        await renderConnectedList();
+        await refreshNativeConnectorStates();
+        // [ext-refresh-fix] the accounts-first Calendar card reads
+        // cfg.calendar.icsUrl — repaint it now instead of waiting for a reopen.
+        if (typeof extRefreshAccounts === "function") await extRefreshAccounts();
+      } else {
+        showToast((res && res.error) || "Could not save the iCal link", "error");
+      }
+    } catch (e) {
+      showToast("Error: " + (e.message || "unknown"), "error");
+    }
+  };
+  document.getElementById("ics-cal-save").addEventListener("click", () => save(document.getElementById("ics-cal-input").value.trim()));
+  document.getElementById("ics-cal-cancel").addEventListener("click", _closeIcsCalendarModal);
+  const rm = document.getElementById("ics-cal-remove");
+  if (rm) rm.addEventListener("click", () => save(""));
+  document.getElementById("ics-cal-input").focus();
+}
+
+// Buttons in the native-connector list were static "Connect" forever, even
+// when already connected. Reflect real state (config connectors / oauth
+// status / calendar icsUrl) so the page never contradicts the Connected list.
+async function refreshNativeConnectorStates() {
+  try {
+    let cfg = {};
+    try {
+      cfg = (await window.YOY?.getConfig?.()) || {};
+    } catch (e) {
+      console.warn("[extensions-tab] native state: getConfig failed:", e?.message || e);
+    }
+    let oauth = {};
+    try {
+      const raw = (await window.YOY?.oauth?.status?.()) || {};
+      oauth = raw.connections || raw;
+    } catch (e) {
+      console.warn("[extensions-tab] native state: oauth status failed:", e?.message || e);
+    }
+    const conns = cfg.connectors || {};
+    const mark = (id, ok) => {
+      const b = document.getElementById(id);
+      if (!b || !ok) return;
+      b.textContent = "Connected ✓";
+      b.style.background = "var(--surface,#fff)";
+      b.style.color = "#065f46";
+      b.style.borderColor = "#86efac";
+    };
+    if (conns.gmail?.connected || conns.email?.connected || cfg.email?.connected) mark("ext-native-gmail-btn", true);
+    if (cfg.calendar?.icsUrl || conns["google-calendar"]?.connected || oauth["google-calendar"]?.connected) {
+      mark("ext-native-gcal-btn", true);
+    }
+    if (conns["google-drive"]?.connected || oauth["google-drive"]?.connected) mark("ext-native-gdrive-btn", true);
+  } catch (e) {
+    console.warn("[extensions-tab] native state refresh failed (non-fatal):", e?.message || e);
+  }
 }
 
 // [debt:ext242] Single owner for the "live connection" card shape: badge palette
@@ -306,10 +449,27 @@ function _collectChannelItems() {
 function _collectMcpItems() {
   return _collectSafely("162", async () => {
     const servers = (await window.YOY?.mcpListServers?.()) || [];
+    // [skills-dup-fix] an installed SKILL is also registered as an MCP server —
+    // it already has its own card + toggle in the Skills segment, so it must
+    // not be listed again in the connected apps list.
+    let skillIds = new Set();
+    try {
+      const skills = (await window.YOY?.pluginGetAll?.()) || [];
+      skillIds = new Set(
+        (Array.isArray(skills) ? skills : []).map((k) => String((k && k.id) || "").toLowerCase()),
+      );
+    } catch (e) {
+      console.warn("[extensions-tab] skill id set failed (non-fatal):", e?.message || e);
+    }
     return servers
       .filter((s) => s.status === "running" || s.status === "connected")
+      .filter((s) => !skillIds.has(String(s.id || s.config?.name || s.name || "").toLowerCase()))
       .map((s) =>
         _connCard({
+          // [remove-fix] id + kind were missing → disconnectConnectedItem got
+          // undefined and fell through to a toast that did nothing.
+          id: s.id || s.name || s.config?.name || "",
+          kind: "mcp",
           name: s.config?.name || s.name || s.id || "MCP Server",
           desc: "MCP Server · " + (s.toolCount || (Array.isArray(s.tools) ? s.tools.length : "?")) + " tools",
           badge: "Running",
@@ -350,7 +510,9 @@ function _collectConnectorFallbackItems(existingItems) {
       .filter(([, info]) => info && info.connected)
       .filter(([cid]) => {
         const key = cid.toLowerCase();
-        const alias = key === "google-calendar" ? "gcal" : key === "google-drive" ? "gdrive" : key;
+        // [email-disconnect-fix r126] the same mailbox can be keyed "gmail" (oauth store)
+        // and "email" (wizard connector) — alias them so the connected list shows one card.
+        const alias = key === "google-calendar" ? "gcal" : key === "google-drive" ? "gdrive" : key === "email" ? "gmail" : key;
         return !haveKey.has(key) && !haveKey.has(alias);
       })
       .map(([cid, info]) =>
@@ -365,14 +527,27 @@ function _collectConnectorFallbackItems(existingItems) {
   });
 }
 
+// [connected-list-scope] Email / Calendar / Cloud Drive live in the accounts
+// section at the top, and channels (Telegram etc.) live in AnyWhere — the
+// Add & Connect list is apps & connectors only (no duplicates).
+const _ACCOUNT_SECTION_IDS = new Set([
+  "email", "gmail", "gmail-legacy", "outlook", "microsoft", "imap",
+  "google-calendar", "gcal", "calendar",
+  "google-drive", "gdrive", "onedrive", "dropbox", "icloud-drive",
+  // [browse-scope] MCP-registry ids for the same email/calendar/drive apps
+  "ms365", "gdrive-mcp",
+]);
+function _isAccountSectionItem(it) {
+  return _ACCOUNT_SECTION_IDS.has(String((it && it.id) || "").toLowerCase());
+}
+
 async function renderConnectedList() {
   const anchor = document.getElementById("ext-connected-list");
   if (!anchor) return;
   const items = [];
-  items.push(...(await _collectChannelItems()));
-  items.push(...(await _collectMcpItems()));
-  items.push(...(await _collectOauthItems()));
-  items.push(...(await _collectConnectorFallbackItems(items)));
+  items.push(...(await _collectMcpItems()).filter((c) => !_isAccountSectionItem(c)));
+  items.push(...(await _collectOauthItems()).filter((c) => !_isAccountSectionItem(c)));
+  items.push(...(await _collectConnectorFallbackItems(items)).filter((c) => !_isAccountSectionItem(c)));
 
   // 3. Render
   if (items.length === 0) {
@@ -406,6 +581,44 @@ async function disconnectConnectedItem(kind, id, name) {
   try {
     if (kind === "oauth") {
       const r = await window.YOY?.oauth?.disconnect?.(id);
+      if (r && r.success === false) {
+        showToast("Remove failed: " + (r.error || "unknown"), "error");
+        return;
+      }
+      // [email-disconnect-fix r126] oauth.disconnect only deletes the token file and
+      // always answers {success:true}. A mailbox connected via the email wizard
+      // (IMAP + App Password) lives in cfg.connectors.email and in the email account
+      // manager — without clearing those the card stayed "Connected" and Remove looked
+      // like it did nothing. Clear every layer here (best-effort, never throws).
+      if (["email", "gmail", "outlook", "microsoft", "imap"].includes(String(id || "").toLowerCase())) {
+        try {
+          const cfg = (await window.YOY.getConfig()) || {};
+          const _ce = (cfg.connectors && cfg.connectors.email) || {};
+          const _prov = _ce.provider || id || "gmail";
+          const _email = String(_ce.email || "").toLowerCase();
+          if (cfg.connectors) cfg.connectors.email = {};
+          if (cfg.emailMemory) {
+            delete cfg.emailMemory.oauthAccessToken;
+            delete cfg.emailMemory.oauthRefreshToken;
+            delete cfg.emailMemory.oauthEmail;
+            delete cfg.emailMemory.oauthExpiry;
+          }
+          await window.YOY.saveConfig(cfg);
+          await window.YOY?.invoke?.("integration-disconnect", _prov);
+          const _list = (await window.YOY?.emailAccountsList?.(true)) || {};
+          for (const a of Array.isArray(_list.accounts) ? _list.accounts : []) {
+            if (!a || !a.id) continue;
+            if (_email && String(a.email || "").toLowerCase() !== _email) continue;
+            await window.YOY?.emailAccountsRemove?.(a.id);
+          }
+        } catch (e) {
+          console.warn("[extensions-tab] email teardown non-fatal:", e?.message || e);
+        }
+      }
+    } else if (kind === "mcp") {
+      // [remove-fix] connected MCP servers never reached any remove IPC here —
+      // the Remove button popped a toast and did nothing. Remove it for real.
+      const r = window.YOY?.mcpRemoveServer ? await window.YOY.mcpRemoveServer(id).catch(() => null) : null;
       if (r && r.success === false) {
         showToast("Remove failed: " + (r.error || "unknown"), "error");
         return;
@@ -547,8 +760,11 @@ function renderBrowseApps(filter, category) {
   if (!list) return;
   const q = (filter || "").toLowerCase();
   const cat = category || "all";
+  // [browse-scope] Email / Calendar / Drive live in the account cards above —
+  // never list them again in Available Apps (avoids confusion/duplicates).
   const apps = MCP_REGISTRY_APPS.filter(
     (a) =>
+      !_isAccountSectionItem(a) &&
       (cat === "all" || (a.ucat || a.cat) === cat) &&
       (!q ||
         a.name.toLowerCase().includes(q) ||
@@ -664,4 +880,23 @@ async function addCustomMcpServer() {
     // non-fatal: surfaced to the user via alert
     alert("Error: " + (e.message || "Unknown error"));
   }
+}
+
+// [extensions-accounts.js] Bridges — the implementation lives in
+// src/renderer/js/extensions-accounts.js (keeps this file under the r32 40k red line).
+// The r32 guard resolves every callee in loadExtensionsTab() to a top-level
+// declaration in THIS file, so the three entry points stay declared here.
+let _extSeg = "apps";
+let _extView = "all";
+
+function extRefreshAccounts() {
+  return typeof extAccountsRefresh === "function" ? extAccountsRefresh() : undefined;
+}
+function extSwitchSeg(which) {
+  _extSeg = which === "skills" ? "skills" : "apps";
+  return typeof extAccountsSwitchSeg === "function" ? extAccountsSwitchSeg(_extSeg) : undefined;
+}
+function extFilterView(view) {
+  _extView = view;
+  return typeof extAccountsFilterView === "function" ? extAccountsFilterView(_extView) : undefined;
 }

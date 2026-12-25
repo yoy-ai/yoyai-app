@@ -94,9 +94,12 @@ async function buildSystemPromptAssembly({
   // double-inject — the SDK signal is dropped when the heading is present.
   let _budgetBlock = "";
   if (_budgetSignal && typeof _budgetSignal === "string" && _budgetSignal.trim()) {
+    /* eslint-disable security/detect-unsafe-regex -- measured linear, 0.0 ms @ 200,000 spaces
+       (deep-audit-redos-bounded.test.js holds it < 200 ms). Block form: biome wraps this line, a next-line directive would strand. */
     const _alreadyInjected = /##[ \t]{1,40}(?:[^\p{L}\p{N}\s]{0,4}[ \t]{0,8})?TOKEN BUDGET STATUS/u.test(
       finalSystemPrompt,
     );
+    // eslint-enable security/detect-unsafe-regex
     if (!_alreadyInjected) {
       _budgetBlock = "\n\n" + _budgetSignal;
     } else {

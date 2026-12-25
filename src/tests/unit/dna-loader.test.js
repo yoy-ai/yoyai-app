@@ -32,9 +32,11 @@ describe("[YOY-DNA] Inherited Experience Pack loader", () => {
     expect(s).toContain("Navigation:");
   });
 
-  it("hard-caps the injected index at 12.5K chars (token budget guard)", () => {
+  it("hard-caps the injected index at 26K chars (token budget guard)", () => {
+    // re-baselined 2026-12-22: cap raised 12.5K -> 26K so every DNA lesson is
+    // listed (82/145 shown before). Static prefix => prompt-cache friendly.
     const s = buildDnaSection();
-    expect(s.length).toBeLessThanOrEqual(12520); // cap + truncation marker
+    expect(s.length).toBeLessThanOrEqual(26020); // cap + truncation marker
   });
 
   it("ZERO agent-name leaks in the injected prompt (sanitization guard)", () => {

@@ -46,15 +46,30 @@ describe("W1114 prompt-budget", () => {
     expect(systems[1].content).toContain("#sys2");
   });
 
-  it("always keeps the newest messages even when they alone exceed the budget", () => {
+  // [2026-12-24 re-anchor LANE root fix] the protected tail is CAPPED now: the newest
+  // message always survives (current turn) but a huge newest message no longer drags
+  // the rest of the tail in with it — that is how 1.56M chars slipped past the budget.
+  it("always keeps the newest message even when it alone exceeds the budget (tail is capped)", () => {
     const msgs = [mk("user", 100), mk("user", 50000, "#huge")];
     const r = applyPromptBudget(msgs, { maxChars: 1000, keepTail: 2 });
-    expect(r.messages).toHaveLength(2);
+    expect(r.messages).toHaveLength(1);
+    expect(r.messages[0].content).toContain("#huge");
   });
 
-  it("budget derives from the model window when maxChars is not given", () => {
+  // [2026-12-24 re-anchor] budget is now TOKENS (CJK-aware estimate), not chars:
+  // window × SAFETY_RATIO tokens; a 1M window → 576k-token history budget.
+  it("budget derives from the model window in TOKENS when maxChars is not given", () => {
     const r = applyPromptBudget([mk("user", 10)], { windowTokens: 100000 });
-    expect(r.budget).toBe(Math.floor(100000 * CHARS_PER_TOKEN * SAFETY_RATIO));
+    expect(r.budget).toBe(Math.floor(100000 * SAFETY_RATIO));
+    expect(r.budgetTokens).toBe(r.budget);
+    expect(r.totalTokens).toBeGreaterThan(0);
+  });
+
+  it("counts CJK densely — a Chinese history is budgeted in real tokens", () => {
+    const zh = Array.from({ length: 40 }, () => ({ role: "user", content: "中".repeat(1000) }));
+    const r = applyPromptBudget(zh, { windowTokens: 20000 }); // budget 11,000 tok
+    // 40 × 1000 CJK chars ≈ 40k tokens >> 11k → must drop most of them
+    expect(r.dropped).toBeGreaterThan(20);
   });
 
   it("counts array-content parts, not just strings", () => {

@@ -255,6 +255,8 @@ async function loadAdvancedTab() {
   await loadAdvancedSettings();
   advLoadSysInfo();
   advRefreshOllamaStatus();
+  // Highlight the active Think Depth / Context Profile / Research Depth button (Boss 2026-12-21)
+  if (typeof window._syncAdvSettingsUI === "function") window._syncAdvSettingsUI();
 }
 
 // ── close DOMContentLoaded scope ──

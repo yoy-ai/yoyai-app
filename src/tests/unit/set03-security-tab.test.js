@@ -293,3 +293,25 @@ describe("SET-03 — every control on the Security tab is wired", () => {
     expect(used.filter((k) => !keys.has(k))).toEqual([]);
   });
 });
+
+describe("SET-03b — the active banner reflects the RESTORED toggles (not a pre-restore snapshot)", () => {
+  it("shows the real count instead of 'UNLOCKED — 0/5' after loadSecuritySettings()", async () => {
+    // UNLOCKED fixture: fileAccess ✓ + browserControl ✓ = 2 of 5 capabilities on.
+    // Before the fix the banner was only computed from onAgentModeConsentChange()
+    // DURING the restore (capability checkboxes still false) and never again.
+    const b = boot(UNLOCKED);
+    await b.win.loadSecuritySettings();
+    await wait(50);
+    expect(b.els.get("security-active-status").textContent).toBe("ACTIVE — 2/5 tools on");
+    expect(b.els.get("security-active-tools").textContent).toContain("Files");
+    expect(b.els.get("security-active-tools").textContent).toContain("Browser");
+  });
+
+  it("with every capability ON reports 5/5 (the 'unlocked everything but it says 0/5' complaint)", async () => {
+    const all = { ...UNLOCKED, desktopAutomation: true, softwareControlApps: true, shell: true };
+    const b = boot(all);
+    await b.win.loadSecuritySettings();
+    await wait(50);
+    expect(b.els.get("security-active-status").textContent).toBe("ACTIVE — 5/5 tools on");
+  });
+});

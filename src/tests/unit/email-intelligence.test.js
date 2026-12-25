@@ -26,9 +26,10 @@ function createTempDir() {
   return { dir, emailArchive };
 }
 
+let seedSeq = 0;
 function seedEmails(emailArchive, emails) {
   for (const email of emails) {
-    const filename = `${email.gmailId || email.id || Date.now() + Math.random()}.json`;
+    const filename = `${email.gmailId || email.id || `seed-${++seedSeq}-${Math.random().toString(36).slice(2, 10)}`}.json`;
     fs.writeFileSync(path.join(emailArchive, filename), JSON.stringify(email));
   }
 }
@@ -324,9 +325,27 @@ describe("EmailIntelligence", () => {
       seedEmails(temp.emailArchive, [
         { subject: "Hi", from: "sarah@co.com", to: ["me@co.com"], date: "2025-01-01T00:00:00Z", textBody: "Hello" },
         { subject: "Re: Hi", from: "me@co.com", to: ["sarah@co.com"], date: "2025-01-02T00:00:00Z", textBody: "Hey" },
-        { subject: "Meeting", from: "sarah@co.com", to: ["me@co.com"], date: "2025-01-03T00:00:00Z", textBody: "Let's meet" },
-        { subject: "Re: Meeting", from: "me@co.com", to: ["sarah@co.com"], date: "2025-01-04T00:00:00Z", textBody: "Sure" },
-        { subject: "Update", from: "sarah@co.com", to: ["me@co.com"], date: "2025-01-05T00:00:00Z", textBody: "Here's the update" },
+        {
+          subject: "Meeting",
+          from: "sarah@co.com",
+          to: ["me@co.com"],
+          date: "2025-01-03T00:00:00Z",
+          textBody: "Let's meet",
+        },
+        {
+          subject: "Re: Meeting",
+          from: "me@co.com",
+          to: ["sarah@co.com"],
+          date: "2025-01-04T00:00:00Z",
+          textBody: "Sure",
+        },
+        {
+          subject: "Update",
+          from: "sarah@co.com",
+          to: ["me@co.com"],
+          date: "2025-01-05T00:00:00Z",
+          textBody: "Here's the update",
+        },
       ]);
 
       const result = await ei.getContactInsights("sarah@co.com");
@@ -339,10 +358,34 @@ describe("EmailIntelligence", () => {
 
     it("infers relationship as you-initiate when user sends most", async () => {
       seedEmails(temp.emailArchive, [
-        { subject: "Q1", from: "me@co.com", to: ["vendor@co.com"], date: "2025-01-01T00:00:00Z", textBody: "Follow up" },
-        { subject: "Q2", from: "me@co.com", to: ["vendor@co.com"], date: "2025-01-02T00:00:00Z", textBody: "Checking in" },
-        { subject: "Q3", from: "me@co.com", to: ["vendor@co.com"], date: "2025-01-03T00:00:00Z", textBody: "Another follow up" },
-        { subject: "Reply", from: "vendor@co.com", to: ["me@co.com"], date: "2025-01-04T00:00:00Z", textBody: "Thanks" },
+        {
+          subject: "Q1",
+          from: "me@co.com",
+          to: ["vendor@co.com"],
+          date: "2025-01-01T00:00:00Z",
+          textBody: "Follow up",
+        },
+        {
+          subject: "Q2",
+          from: "me@co.com",
+          to: ["vendor@co.com"],
+          date: "2025-01-02T00:00:00Z",
+          textBody: "Checking in",
+        },
+        {
+          subject: "Q3",
+          from: "me@co.com",
+          to: ["vendor@co.com"],
+          date: "2025-01-03T00:00:00Z",
+          textBody: "Another follow up",
+        },
+        {
+          subject: "Reply",
+          from: "vendor@co.com",
+          to: ["me@co.com"],
+          date: "2025-01-04T00:00:00Z",
+          textBody: "Thanks",
+        },
       ]);
 
       const result = await ei.getContactInsights("vendor@co.com");
@@ -352,10 +395,34 @@ describe("EmailIntelligence", () => {
 
     it("infers relationship as they-initiate when they send most", async () => {
       seedEmails(temp.emailArchive, [
-        { subject: "Pitch 1", from: "sales@vendor.com", to: ["me@co.com"], date: "2025-01-01T00:00:00Z", textBody: "Buy our product" },
-        { subject: "Pitch 2", from: "sales@vendor.com", to: ["me@co.com"], date: "2025-01-02T00:00:00Z", textBody: "Special offer" },
-        { subject: "Pitch 3", from: "sales@vendor.com", to: ["me@co.com"], date: "2025-01-03T00:00:00Z", textBody: "Limited time" },
-        { subject: "Re: Pitch", from: "me@co.com", to: ["sales@vendor.com"], date: "2025-01-04T00:00:00Z", textBody: "No thanks" },
+        {
+          subject: "Pitch 1",
+          from: "sales@vendor.com",
+          to: ["me@co.com"],
+          date: "2025-01-01T00:00:00Z",
+          textBody: "Buy our product",
+        },
+        {
+          subject: "Pitch 2",
+          from: "sales@vendor.com",
+          to: ["me@co.com"],
+          date: "2025-01-02T00:00:00Z",
+          textBody: "Special offer",
+        },
+        {
+          subject: "Pitch 3",
+          from: "sales@vendor.com",
+          to: ["me@co.com"],
+          date: "2025-01-03T00:00:00Z",
+          textBody: "Limited time",
+        },
+        {
+          subject: "Re: Pitch",
+          from: "me@co.com",
+          to: ["sales@vendor.com"],
+          date: "2025-01-04T00:00:00Z",
+          textBody: "No thanks",
+        },
       ]);
 
       const result = await ei.getContactInsights("sales@vendor.com");

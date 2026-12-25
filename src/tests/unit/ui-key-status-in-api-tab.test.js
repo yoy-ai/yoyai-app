@@ -9,8 +9,8 @@
  *     resolved to a slot — the old positional parseInt() silently hid every badge.
  *  4. The health family lives in api-keys-health.js, loaded right AFTER api-keys.js, and
  *     both files stay under the 40,960B scanner red line.
- *  5. The Memory TAB button is gone from the nav, while the memory engine + panel stay
- *     intact (removal is a UI decision, not a data deletion).
+ *  5. The Memory TAB button is back in the nav (restored 2026-12-23), while the memory
+ *     engine + panel stay intact (the 2026-10-27 removal was a UI decision, not a data deletion).
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -39,8 +39,8 @@ describe("W149 — API key status lives in the API tab", () => {
     expect(html.includes("acc_smart_memory")).toBe(false);
   });
 
-  it("G3: Memory tab button removed from nav, panel + engine untouched", () => {
-    expect(html.includes('data-tab="memory"')).toBe(false);
+  it("G3: Memory tab button present in nav, panel + engine untouched", () => {
+    expect(html.includes('data-tab="memory"')).toBe(true);
     expect(html.includes('id="content-memory"')).toBe(true);
     expect(fs.existsSync(path.join(ROOT, "src/renderer/js/knowledge-settings.js"))).toBe(true);
   });

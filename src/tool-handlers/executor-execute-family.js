@@ -73,7 +73,9 @@ function probeSafeZones(toolName, args) {
   // every existing build keeps today's behaviour. In enforce mode an out-of-zone
   // file-op returns a shaped block instead of proceeding; the audit line is
   // emitted in BOTH modes (observability survives enforcement).
-  const _modeRaw = String(process.env.YOY_SAFE_ZONES_MODE || "").trim().toLowerCase();
+  const _modeRaw = String(process.env.YOY_SAFE_ZONES_MODE || "")
+    .trim()
+    .toLowerCase();
   const _SAFE_ZONES_MODE = _modeRaw === "enforce" ? "enforce" : "log";
   try {
     const _p = extractToolPath(args);
@@ -250,6 +252,10 @@ function applyExecuteFamily(ToolExecutor) {
     setAbortSignal(signal, owner = null) {
       this._abortSignal = signal;
       this._abortSignalOwner = owner || null;
+      // [2026-12-24 LANE-WORKFLOW] A new turn starts unpinned → backend (Playwright) lane.
+      // The pin used to be sticky for the life of the process: one control_user_browser
+      // turn sent every later research web_* call into the user's real browser.
+      this._browserLanePin = null;
       // [P3-241 2026-11-22] Stamp WHEN and WHO wrote this slot. The slot is
       // written once per run start and (before this fix) never cleared, so a
       // finished turn's abort stayed readable by the next turn's tools. The
@@ -390,6 +396,14 @@ function applyExecuteFamily(ToolExecutor) {
       }
       const _blocked = repeatGuardBlocked(_repeatGuard, toolName, args);
       if (_blocked) return _blocked;
+      // [2026-12-24 LANE-WORKFLOW] browser no-progress guard — a page whose state never
+      // changes is a loop even when every call has different args (screenshot→click→…).
+      try {
+        const _bpBlock = require("../runtime/loop-engine/browser-progress-guard").preCheck(toolName, args);
+        if (_bpBlock) return _bpBlock;
+      } catch (_) {
+        logError("browser_progress_pre", _);
+      }
       // [C77 P3] Stall Sentinel — heartbeat watch (pass-through, observational):
       // observe() returns the SAME promise; a silent automation call past 45s
       // fires one screenshot + user report. Non-automation tools skip untouched.
@@ -398,6 +412,11 @@ function applyExecuteFamily(ToolExecutor) {
       let result = await _watchedCall;
       result = recordRepeatGuardOutcome(_repeatGuard, toolName, args, result);
       result = applyDnaRecallHint(result, toolName);
+      try {
+        result = require("../runtime/loop-engine/browser-progress-guard").noteResult(toolName, args, result);
+      } catch (_) {
+        logError("browser_progress_note", _);
+      }
       const elapsed = Date.now() - _start;
       result = applyEnvelopeNote(result, toolName, _envelope);
       // [P3-83/P3-115] empty-args note is schema-aware — see src/runtime/empty-args.js

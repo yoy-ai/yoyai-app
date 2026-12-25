@@ -217,7 +217,7 @@ const DEFAULT_PAGES_PROJECT = 'yoy-chat'; // verified present: `wrangler pages p
 //   wall clock was     2026-10-26T15:48:51Z     -> 3h22m "expired"
 //   preflight printed   "TOKEN EXPIRED ... a non-TTY shell cannot refresh it"
 //   `wrangler whoami`   SUCCEEDED anyway: "You are logged in with an OAuth
-//                       Token, associated with the email andy@liteco.com.au",
+//                       Token, associated with the email user@example.com",
 //                       account e8e49705..., scopes include pages (write)
 //   the same call REWROTE the file to expiration_time = 2026-10-26T16:48:33Z
 //

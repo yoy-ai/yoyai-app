@@ -36,7 +36,7 @@ const ADD_SET = [
   f("David", "manages", "Mac mini 1", "work_project", "2026-03-02"),
   f("Brian", "works on", "chatroom pipeline", "work_project", "2026-03-03"),
   f("Boss", "timezone is", "Australia/Sydney", "personal", "2026-03-04"),
-  f("Boss", "email is", "andy@liteco.com.au", "personal", "2026-03-05"),
+  f("Boss", "email is", "user@example.com", "personal", "2026-03-05"),
   f("Hugo", "handles", "Windows builds", "work_project", "2026-03-06"),
   f("Fay", "handles", "self-audit", "work_project", "2026-03-07"),
   f("Boss", "status is", "beta", "work_task", "2026-03-08"),

@@ -35,7 +35,7 @@ const path = require("path");
 const os = require("os");
 const { execFileSync } = require("child_process");
 const { writeJsonAtomicSync } = require("../runtime/util/atomic-write");
-const DEFAULT_MAX_SLOTS = 3;
+const DEFAULT_MAX_SLOTS = 0; // Unlimited (Boss directive 2026-12-21)
 
 // ---------------------------------------------------------------------------
 // SECURITY NOTE — non-literal fs calls (eslint security/detect-non-literal-fs-filename):

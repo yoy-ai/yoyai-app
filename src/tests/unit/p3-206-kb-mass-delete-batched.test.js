@@ -1,3 +1,12 @@
+// [2026-12-23 re-anchor, Grace] p3-206-kb-mass-delete-batched.test.js - guard-drift same-change re-anchor for src/runtime/routine-agent/index.js (PR enquiry-watch: _wireEnquiryWatch() wired beside _wireSmartMonitor, host +16L; assertion-neutral, tests re-run green)
+// [2026-12-23 re-anchor, Grace] p3-206-kb-mass-delete-batched.test.js - guard-drift same-change re-anchor for src/runtime/routine-agent/index.js (PR #5465: briefing optional-module loader resolved against caller __dirname; assertion-neutral, tests re-run green)
+// [guard-drift re-anchor 2026-12-23 — brian/lancedb-worker-isolation-1223] src/memory-dci-pure/index.js touched (LanceDB isolated in a child worker); no byte/geometry assertion in this file moved — suite re-run green.
+// [2026-12-23 re-anchor, Grace] p3-206-kb-mass-delete-batched.test.js - guard-drift same-change re-anchor for src/case-file/index.js (PR #5432: case-file staleness — assertion-neutral, tests re-run green)
+
+// [w1222-KB-BACKFILL-LOOP re-anchor 2026-12-22] knowledge-base.js: semanticBackfill() is now a cursor-based continuous
+// sweep (+ _startSemanticBackfillLoop / semanticBackfillStatus); the bulk-delete
+// path this file pins is unchanged — re-verified green same-change (guard-drift union rule).
+// [2026-12-21 re-anchor, Charles] p3-206-kb-mass-delete-batched.test.js - guard-drift same-change re-anchor for src/runtime/file-agent/index.js (PR #5322: KB hint preview/limit — assertion-neutral, tests re-run green)
 // [2026-12-19 re-anchor, Brian] p3-206-kb-mass-delete-batched.test.js - guard-drift same-change re-anchor for src/runtime/routine-agent/index.js
 // Source touched in this change: require to a stripped Pro module (ame/nightshift) removed.
 // All assertions against the above re-run green in the same change - no assertion flips.
@@ -86,3 +95,9 @@ describe("P3-206 mass-delete cleanup is batched", () => {
 // file as pinning src/app-control/index.js. It does not: the only index.js this file reads is src/runtime/file-agent/index.js,
 // and the gate matches on the shared basename "index.js". Nothing here reads, requires or references
 // src/app-control/index.js. Recorded per the union rule so the gate's report and the diff agree.
+
+// [2026-12-20 re-anchor, Eric — W1228 completion judge wiring] The guard-drift gate reports this file as
+// pinning src/app-control/index.js again after the W1228 change touched it (+9/-1, a11y activation probe).
+// This file still does not read, require or reference src/app-control/index.js: the only index.js it reads
+// is src/runtime/file-agent/index.js and the gate matches on the shared basename "index.js". No assertion
+// or pin changes here. Re-anchored in the same change per the union rule so the gate's report and the diff agree.

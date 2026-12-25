@@ -27,6 +27,7 @@ const CLASSES = Object.freeze({
   AUTH: "auth", // key rejected — switch key
   BILLING: "billing", // credit / usage cap exhausted — top up or wait for reset
   CONFIG: "config", // wrong model / endpoint — change selection
+  CONTEXT: "context", // request larger than the model window — trim / new chat
   INTERNAL: "internal", // unexpected app fault — report, never echo raw text
 });
 
@@ -36,6 +37,13 @@ const RULES = Object.freeze([
   [
     CLASSES.TRANSIENT,
     /statusCode:\s*429|\b429\b|rate.limit|too many requests|overloaded|temporarily|service unavailable|try again/i,
+  ],
+  [
+    // [2026-12-24] measured live: DeepSeek 400 `context_length_exceeded … requested
+    // 1,229,271 tokens (835,655 in the messages, 393,616 in the completion)` used to
+    // fall through to INTERNAL → the user saw "I stopped part-way…" with no reason.
+    CLASSES.CONTEXT,
+    /context[_ ]length[_ ]exceeded|maximum\s+context\s+length|context\s+window|prompt\s+is\s+too\s+long|reduce\s+the\s+length\s+of\s+the\s+messages|too\s+many\s+tokens/i,
   ],
   [
     CLASSES.BILLING,
@@ -91,6 +99,8 @@ function renderForUser(cls /* , raw deliberately unused: raw text never renders 
       return U.AUTH;
     case CLASSES.CONFIG:
       return U.CONFIG;
+    case CLASSES.CONTEXT:
+      return U.TOO_LONG;
     case CLASSES.TRANSIENT:
       return U.RETRY;
     default:

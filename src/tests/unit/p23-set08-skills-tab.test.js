@@ -247,7 +247,7 @@ describe("SET-08 — Capabilities tab: Video Studio never fakes a provider", () 
     await w.loadSkillsAutoChains();
 
     const badge = $("#sk-videogen-badge");
-    expect(badge.textContent).toBe("● fal.ai (manual)");
+    expect(badge.textContent).toBe("● fal.ai · fal-ai/flux-pro (manual)");
     expect(badge.className).toBe("sk-active-badge");
   });
 

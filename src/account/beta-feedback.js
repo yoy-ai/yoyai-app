@@ -13,6 +13,7 @@ const crypto = require("crypto");
 const logger = require("../runtime/logger.js");
 const { getPath } = require("../runtime/paths");
 const { writeJsonAtomicSync } = require("../runtime/util/atomic-write");
+const diagTrail = require("../runtime/diag-trail");
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const MAX_REPORTS_PER_DAY = 5;
@@ -162,7 +163,53 @@ class BetaFeedback {
       cpu_count: os.cpus().length,
       free_memory: `${Math.round(os.freemem() / 1024 / 1024)}MB`,
       uptime_minutes: Math.round(process.uptime() / 60),
+      // ── traceability additions ───────────────────────────────────────────
+      // Env facts alone cannot tell HQ what the user was DOING when it broke.
+      runtime: {
+        node: process.versions.node || null,
+        electron: process.versions.electron || null,
+        chrome: process.versions.chrome || null,
+      },
+      locale: process.env.LC_ALL || process.env.LANG || null,
+      // last N lines of main.log — the actual runtime story, redacted
+      log_tail: this._tailMainLog(40),
+      // last few tool actions + errors (bounded, in-memory)
+      diag: diagTrail.snapshot(),
     };
+  }
+
+  /**
+   * Last `lines` lines of {dataDir}/system/logs/main.log, redacted.
+   * Reads only the tail of the file (never the whole thing) and never throws.
+   */
+  _tailMainLog(lines) {
+    try {
+      if (!this.dataDir) return null;
+      const file = path.join(getPath("logs", this.dataDir), "main.log");
+      if (!fs.existsSync(file)) return null;
+      const st = fs.statSync(file);
+      const WINDOW = 64 * 1024;
+      const start = Math.max(0, st.size - WINDOW);
+      const len = st.size - start;
+      if (len <= 0) return null;
+      const fd = fs.openSync(file, "r");
+      try {
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, start);
+        const text = buf
+          .toString("utf8")
+          .split(/\r?\n/)
+          .filter(Boolean)
+          .slice(-lines)
+          .map((l) => diagTrail.redact(l, 400))
+          .join("\n");
+        return text.length > 6000 ? text.slice(-6000) : text;
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch (_e) {
+      return null;
+    }
   }
 
   _getAppVersion() {
@@ -226,6 +273,44 @@ class BetaFeedback {
   }
 
   /**
+   * Map a locally-queued report to a row PostgREST will accept.
+   *
+   * The queue keeps the rich shapes the model produced: `auto_captured` is
+   * the whole diagnostics object and `steps_to_reproduce` is an array.
+   * The beta_reports columns are scalar (boolean + text), so posting those
+   * shapes verbatim made every sync fail with a 400 and the queue never
+   * drained. Scalarise here, keep the full diagnostics in `diagnostics`
+   * (jsonb), and drop `updated_at` (no such column in the schema).
+   */
+  _toDbRow(report) {
+    const diag = report.auto_captured;
+    const isObj = !!diag && typeof diag === "object";
+    const steps = report.steps_to_reproduce;
+    return {
+      id: report.id,
+      report_type: report.report_type,
+      status: report.status,
+      severity: report.severity,
+      user_id: report.user_id,
+      user_email: report.user_email,
+      user_display_name: report.user_display_name,
+      title: report.title,
+      description: report.description,
+      steps_to_reproduce: Array.isArray(steps) ? steps.join("\n") : steps || null,
+      expected_behavior: report.expected_behavior,
+      actual_behavior: report.actual_behavior,
+      llm_summary: report.llm_summary,
+      auto_captured: Boolean(diag),
+      diagnostics: isObj ? JSON.stringify(diag) : null,
+      dedup_hash: report.dedup_hash,
+      source: report.source,
+      app_version: (isObj && diag.app_version) || null,
+      platform: (isObj && diag.os_platform) || null,
+      created_at: report.created_at,
+    };
+  }
+
+  /**
    * Sync pending reports to Supabase.
    */
   async syncQueue() {
@@ -244,26 +329,7 @@ class BetaFeedback {
 
       for (const report of pending) {
         try {
-          await this.supabase.insert("beta_reports", {
-            id: report.id,
-            report_type: report.report_type,
-            status: report.status,
-            severity: report.severity,
-            user_id: report.user_id,
-            user_email: report.user_email,
-            user_display_name: report.user_display_name,
-            title: report.title,
-            description: report.description,
-            steps_to_reproduce: report.steps_to_reproduce,
-            expected_behavior: report.expected_behavior,
-            actual_behavior: report.actual_behavior,
-            llm_summary: report.llm_summary,
-            auto_captured: report.auto_captured,
-            dedup_hash: report.dedup_hash,
-            source: report.source,
-            created_at: report.created_at,
-            updated_at: report.updated_at,
-          });
+          await this.supabase.insert("beta_reports", this._toDbRow(report));
           synced.push(report.id);
         } catch (e) {
           logger.debug(`[BetaFeedback] Sync failed for ${report.id}: ${e.message}`);

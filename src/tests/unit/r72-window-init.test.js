@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21 — Charles, Rosetta guard] src/main/whenready-orchestrator.js touched (one delayed require('./rosetta-guard') call after createWindow); no assertion moved — suite re-run green.
 // r72: AME C70 guard — main.js createWindow zone extracted to src/window-init.js
 // Lineage: pinned @ 6d5d8d31, then three forward amendments that only ADDED
 // observability — u011 (1db15272, openExternal warn trail),

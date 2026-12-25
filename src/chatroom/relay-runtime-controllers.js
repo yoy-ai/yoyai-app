@@ -107,7 +107,10 @@ function _wireSchedulerAndRoutineAgent() {
         if (dataDir) {
           routineAgent.init({
             dataDir,
-
+            // FIX 2026-12-23: init() without config left routineAgent._config = null, so
+            // getBriefingSlots() saw _config?.proactive === undefined -> "No slots enabled"
+            // and afternoon/evening briefings never fired after a restart.
+            config: this.config,
             executionFn: async (task) => this._executeScheduledTask(task),
             toolExecutor: this.yar?.toolExecutor || null,
             ipcSend: (event, data) => this.broadcastToDesktop?.({ ...data, routineEvent: event }),

@@ -59,8 +59,10 @@ describe("R52 cdp-launch split (Cycle 50)", () => {
       "ensureChromeWithDebug",
       "isCDPPortOpen",
       "launchChromeWithDebug",
+      "openBlankPageTarget",
       "probeAttachedInstance",
       "probeCDPIdentity",
+      "probePageTargets",
     ]);
     expect(m.CDP_PORT).toBeGreaterThan(0);
     expect(m.LAUNCH_FAIL_COOLDOWN_MS).toBe(5 * 60 * 1000); // W25 lock
@@ -173,7 +175,11 @@ describe("R52 cdp-launch split (Cycle 50)", () => {
   test("G9: w25 echo — single-flight + cooldown tokens live in the part", () => {
     expect(part).toContain("async function ensureChromeWithDebug()");
     expect(part).toContain("if (_launchPromise) return _launchPromise; // dedupe concurrent callers");
-    expect(part).toContain("_launchFailedAt && Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS");
+    // [2026-12-22] whitespace-normalised: prettier wraps this 84-char condition
+    // onto two lines; pin the CODE, not its line wrapping.
+    expect(part.replace(/\s+/g, " ")).toContain(
+      "_launchFailedAt && Date.now() - _launchFailedAt < LAUNCH_FAIL_COOLDOWN_MS",
+    );
   });
 
   test("G9b: attached-instance classifier names clone vs user profile", () => {
@@ -214,8 +220,12 @@ describe("R52 cdp-launch split (Cycle 50)", () => {
     //   CDP port (yoy-clone vs user-default vs other-profile); the dead
     //   instanceProbeFailed ledger counter is now wired to its fail-open.
     //   head unchanged. +/-800B trip wires kept.
-    expect(partB).toBeGreaterThan(24223);
-    expect(partB).toBeLessThan(25823); // re-based 2026-12-13: fill-missing-only seeding keeps the agent browser's sign-in (band = size +/- 800)
+    // [2026-12-22 re-base] 25,023B -> 29,163B: attached-browser USABILITY gate —
+    //   probePageTargets/openBlankPageTarget: a Chromium holding port 9222 with 0
+    //   page targets (another agent's windowless clone) is no longer reported as
+    //   alreadyRunning. Band = size +/- 800.
+    expect(partB).toBeGreaterThan(28363);
+    expect(partB).toBeLessThan(29963); // re-based 2026-12-13: fill-missing-only seeding keeps the agent browser's sign-in (band = size +/- 800)
   });
 
   test("G11: head keeps its cooldown read + early-release behavior (isAvailable)", () => {

@@ -539,6 +539,17 @@ async function initToolExecutor() {
         timeoutMs: 300000, // 5min timeout — CAPTCHAs take time
       });
     },
+    browserAgentLiveCardCallback: (channel, payload) => {
+      // [2026-12-24 LIVE-CARD] Push the backend-browser live frame / login-ask card
+      // straight into the chatroom — same window the approval gates already use.
+      try {
+        if (ctx.mainWindow && ctx.mainWindow.webContents) {
+          ctx.mainWindow.webContents.send(channel, payload);
+        }
+      } catch (e) {
+        logger.debug("[BrowserLiveCard] send skipped:", (e && e.message) || e);
+      }
+    },
     browserAgentGetProfile: async () => _cfgAccess(ctx, "browserAgentProfile", {}),
     browserAgentGetMonitors: async () => _cfgAccess(ctx, "priceMonitors", []),
     browserAgentSaveMonitors: (monitors) =>

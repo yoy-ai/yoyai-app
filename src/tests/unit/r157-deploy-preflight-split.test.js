@@ -74,7 +74,10 @@ function zoneBounds(src) {
 function pinnedZone() {
   const res = spawnSync("git", ["show", `${PIN_SHA}:${PIN_PATH}`], { timeout: 120000, cwd: REPO, encoding: "utf8" });
   expect(res.status, `git show ${PIN_SHA}:${PIN_PATH} must succeed`).toBe(0);
-  const pin = res.stdout;
+  // PII scrub (#5495) rewrote the comment address in the live file (andy@liteco.com.au →
+  // user@example.com) while the pin is git history and cannot change: apply the same
+  // rewrite to the pin so the byte-for-byte move check still measures the split, not the scrub.
+  const pin = res.stdout.replace(/andy@liteco\.com\.au/g, "user@example.com");
   const b = zoneBounds(pin);
   expect(b.starts, "zone anchor must be unique in the pin").toBe(1);
   expect(b.end, "zone must close by brace matching in the pin").toBeGreaterThan(b.start);

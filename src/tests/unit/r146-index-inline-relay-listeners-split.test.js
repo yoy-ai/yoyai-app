@@ -119,9 +119,8 @@ describe("R146 index-inline-relay-listeners split lineage (u243 seam-3)", () => 
   });
 
   test("G7: cross-file contract — zone uses bare refs to families+footer helpers, redeclares nothing", () => {
-    expect(part).toContain("_renderAutoLoopCard");
+    expect(part).not.toContain("_renderAutoLoopCard"); // [2026-12-20] dead autoloop listener removed
     expect(part).toContain("_stepToolCount");
-    expect(part).not.toMatch(/function\s+_renderAutoLoopCard\s*\(/); // lives in index-inline-families.js
     expect(part).not.toMatch(/function\s+_stepToolCount\s*\(/); // lives in index-inline-footer.js
     expect(part).not.toContain("const _sendMessageInFlight"); // head script scope, single home
   });

@@ -9,8 +9,12 @@ describe("W11 — dHash perceptual pre-gate in action-verifier", () => {
     expect(src).toMatch(/const dHash = \(buf, w\) =>/);
     expect(src).toMatch(/const gw = 9,\s*gh = 8/); // 9x8 grid -> 64-bit hash
   });
-  it("Hamming distance zero short-circuits to 0% without pixel loop", () => {
-    expect(src).toMatch(/if \(dist === 0\)\s*\{[\s\S]{0,200}return 0;/);
+  it("Hamming distance zero confirms with mean-luminance before returning 0%", () => {
+    // dHash is an edge/gradient hash: solid black and solid white both hash to
+    // all-zero bits, so a zero hamming distance alone never proves the images
+    // are unchanged. The zero-distance branch must gate on a mean-abs-diff
+    // check before it short-circuits to 0%.
+    expect(src).toMatch(/if \(dist === 0\)\s*\{[\s\S]{0,400}meanAbsDiff\s*<=\s*15[\s\S]{0,200}return 0;/);
   });
   it("pixel-by-pixel loop retained for real diffs (original behaviour)", () => {
     expect(src).toMatch(/pixelThreshold = 15/);

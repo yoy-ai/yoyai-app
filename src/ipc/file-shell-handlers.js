@@ -181,6 +181,21 @@ function _registerFileHandlers({ ipcMain, checkSecurity, _denied, _handle, _ipcF
     }
   });
 
+  // [2026-12-24] binary-safe read for inline previews that need raw bytes
+  // (binary STL / GLB). The utf8 read-file above mangles every byte >= 0x80, so
+  // binary formats could never be previewed through it.
+  _handle("read-file-b64", async (event, pathArg) => {
+    if (!checkSecurity("fileAccess")) return { success: false, error: "File access disabled." };
+    const { path: filePath, error } = _resolvePathArg(pathArg);
+    if (error) return { success: false, error };
+    try {
+      const buf = boundary.read(filePath);
+      return { success: true, base64: buf.toString("base64"), bytes: buf.length };
+    } catch (e) {
+      return _ipcFail(e);
+    }
+  });
+
   _handle("write-file", async (event, payload) => {
     if (!checkSecurity("fileAccess")) return { success: false, error: "File access disabled." };
     const { path: filePath, error } = _resolvePathArg(payload);

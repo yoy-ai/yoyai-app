@@ -68,7 +68,9 @@ describe("cdp-nav — the escalation is gated, in the right order", () => {
 
 describe("web-tools router — default must not be the real profile", () => {
   test("defaults browserMode to 'isolated'", () => {
-    expect(WEB_TOOLS).toMatch(/const browserMode = sec\.browserMode \|\| "isolated";/);
+    // [2026-12-24 re-anchor LANE-WORKFLOW] no pin = isolated (backend) — security.browserMode
+    // is an allowance, not the routing default; the user lane needs control_user_browser.
+    expect(WEB_TOOLS).toMatch(/const browserMode = _pin \|\| sec\.browserMode \|\| "isolated";/);
   });
 
   test("no longer defaults to 'auto' (auto cascades into the user's profile)", () => {

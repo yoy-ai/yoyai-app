@@ -202,8 +202,8 @@ describe("r194-u264-seam12-catch-tail-split", () => {
       check(
         "S8",
         "host 955L, part 213L (bracket 724..960 / 190..240) [seam-14 rebase]",
-        hostLines >= 724 && hostLines <= 982 && partLines >= 190 && partLines <= 240,
-      ); // [2026-12-13 re-pin] host ceiling 975->982: PR #5051 (#960-d abort hand-over) adds 4 thin lines to the host call site; the body stays in run-inner-catch-tail.js (218L, within bracket). [2026-12-05 re-pin] host ceiling 950->960: w1130b adds the per-turn step-budget call sites (4 thin lines + getters); body lives in step-budget.js so the host stayed under the r185 lane cap. [2026-11-14] ceiling 800->950: c08d693ce made maxSteps-cap predicate a single owner (sanctioned refactor; floor 724 kept to catch dropped code). [2026-11-07] ceiling 784->800: bb062ff60 require-cycle fix.
+        hostLines >= 724 && hostLines <= 994 && partLines >= 190 && partLines <= 240,
+      ); // [2026-12-20 re-pin launch-2] host ceiling 982->994: +12L emotional-prime wiring (seam-12 island untouched, size drift only) // [2026-12-13 re-pin] host ceiling 975->982: PR #5051 (#960-d abort hand-over) adds 4 thin lines to the host call site; the body stays in run-inner-catch-tail.js (218L, within bracket). [2026-12-05 re-pin] host ceiling 950->960: w1130b adds the per-turn step-budget call sites (4 thin lines + getters); body lives in step-budget.js so the host stayed under the r185 lane cap. [2026-11-14] ceiling 800->950: c08d693ce made maxSteps-cap predicate a single owner (sanctioned refactor; floor 724 kept to catch dropped code). [2026-11-07] ceiling 784->800: bb062ff60 require-cycle fix.
 
       /* ---- B1-B3: behavioural probes via seam-11 bridge sentinel ---- */
       const baseCtx = () => ({

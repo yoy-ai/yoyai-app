@@ -68,8 +68,14 @@ function buildCtx(cfgOverrides = {}, fsOverrides = {}) {
     setEnabled: (id, enabled) => ({ success: true, id, enabled }),
   };
   const gmailSync = {
-    syncViaAPI: (o) => {
+    syncViaAPI: async (o) => {
       calls.syncViaAPI.push(o);
+      return { processed: 1, mode: "oauth" };
+    },
+    // [email-sync-wiring] IMAP sync gates on this._credentials — only configure() sets it.
+    configure: () => {},
+    setAccessToken: (t) => {
+      calls.token = t;
     },
     sync: async (o) => {
       calls.sync.push(o);
@@ -130,7 +136,6 @@ function buildCtx(cfgOverrides = {}, fsOverrides = {}) {
     getProviderSettings: (name) => ({ name, imapHost: "imap." + name + ".com" }),
     sessionTrustedTools: new Map(),
     emailIntelligence: {},
-    voiceLearning: {},
     draftEngine: {},
     approvalGateway: {},
     calendarIntelligence: {},
@@ -213,9 +218,9 @@ describe("email-sync-oauth handlers — IPC behavioural smoke (P3)", () => {
     applyEmailSyncOAuthZone(ipcMain, ctx);
     const out = await handlers["email-sync-start"]({}, { since: "1m" });
     expect(out).toEqual({ processed: 1, mode: "oauth" });
-    expect(calls.sync[0].email).toBe("x@gmail.com");
-    expect(calls.sync[0].accessToken).toBe("tok-ok");
-    expect(calls.sync[0].since).toBe("1m");
+    // [email-sync-wiring] OAuth mode = setAccessToken() + syncViaAPI(), not sync(mode:oauth).
+    expect(calls.token).toBe("tok-ok");
+    expect(calls.syncViaAPI[0].since).toBe("1m");
   });
 
   it("G6: sync-start IMAP branch — no oauth token, imap creds present", async () => {

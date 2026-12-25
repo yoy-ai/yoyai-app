@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21] CTX-V3 W2-1: graduated-summarizer.js touched (zone ledger build + assert per compression pass) — pin re-verified, assertions unchanged.
 /**
  * R08-F004 regression: the compression cache key must be injective over content.
  *

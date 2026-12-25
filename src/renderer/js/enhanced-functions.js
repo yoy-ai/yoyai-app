@@ -14,6 +14,8 @@ const EF_CORE_CARDS = [
   { cap: "search", icon: "🔍", name: "Semantic Search", desc: "Local BGE-M3 embeddings — find things by meaning" },
   { cap: "web", icon: "🌐", name: "Web Research", desc: "Live search, deep research & page reading" },
   { cap: "voice", icon: "🎙️", name: "Voice", desc: "Speak & listen — built-in processing, no key needed" },
+  { cap: "weather", icon: "⛅", name: "Weather", desc: "Live forecast by location — built-in, no key needed" },
+  { cap: "news", icon: "📰", name: "News", desc: "Headlines by topic & region — built-in, no key needed" },
 ];
 
 const EF_KEY_CARDS = [
@@ -183,6 +185,12 @@ async function efRefresh() {
     );
     const activeCount = EF_KEY_CARDS.filter((c) => states[c.cap].active).length;
     const total = EF_KEY_CARDS.length;
+    // [w1224 polish] The panel pill counts the WHOLE panel: the free always-on
+    // cards (EF_CORE_CARDS) are active by definition, so a key-only "1 of 4"
+    // no longer hides them. The API-tab strip below keeps the key-only ratio
+    // — it literally says "unlocked by YOUR API keys".
+    const panelActive = EF_CORE_CARDS.length + activeCount;
+    const panelTotal = EF_CORE_CARDS.length + total;
 
     // ── Capabilities tab panel ──
     const core = document.getElementById("ef-core-cards");
@@ -192,12 +200,12 @@ async function efRefresh() {
 
     const overall = document.getElementById("ef-overall");
     if (overall) {
-      if (activeCount === total) {
-        overall.textContent = "✅ All unlocked";
+      if (panelActive === panelTotal) {
+        overall.textContent = `✅ All ${panelTotal} active`;
         overall.style.background = "#dcfce7";
         overall.style.color = "#166534";
-      } else if (activeCount > 0) {
-        overall.textContent = `⚡ ${activeCount} of ${total} unlocked`;
+      } else if (panelActive > 0) {
+        overall.textContent = `⚡ ${panelActive} / ${panelTotal} active`;
         overall.style.background = "#fef3c7";
         overall.style.color = "#92400e";
       } else {

@@ -67,12 +67,28 @@ describe("w1121 error taxonomy — five real log strings", () => {
     assert.match(out, /send it again/i);
   });
 
-  it("known detailed branches stay byte-stable (no behaviour change elsewhere)", () => {
-    assert.match(friendlyError("fetch failed: ECONNREFUSED 127.0.0.1:443"), /Couldn't reach the AI provider/);
-    assert.match(friendlyError("429 quota exceeded for generativelanguage"), /quota exceeded/i);
-    assert.match(friendlyError("Invalid API key provided"), /API key rejected/);
-    assert.match(friendlyError("model gpt-4 does not exist"), /Model unavailable/);
-    assert.match(friendlyError("Content Exists Risk"), /content filter/);
-    assert.match(friendlyError("context_length_exceeded by 4096 tokens"), /context window/);
+  it("detailed branches now render the quiet outcome lines (launch policy 2026-12-13)", () => {
+    const U = require("../../runtime/sdk/user-facing-failure");
+    // The bespoke "Error: ⚠️ …" branches were deleted: the ONE owner
+    // (user-facing-failure.js) owns the words; classification still decides WHICH line.
+    assert.strictEqual(friendlyError("fetch failed: ECONNREFUSED 127.0.0.1:443"), U.RETRY);
+    assert.strictEqual(friendlyError("429 quota exceeded for generativelanguage"), U.RETRY);
+    assert.strictEqual(friendlyError("Invalid API key provided"), U.AUTH);
+    assert.strictEqual(friendlyError("model gpt-4 does not exist"), U.CONFIG);
+    assert.strictEqual(friendlyError("Content Exists Risk"), U.INCOMPLETE);
+    // [2026-12-24 re-anchor] context overflow has its own class (CONTEXT) → TOO_LONG,
+    // not the generic INCOMPLETE. Live evidence: Brian Dec 24 05:09 (835,655-token
+    // request rejected by DeepSeek → user saw "I stopped part-way…" with no reason).
+    assert.strictEqual(friendlyError("context_length_exceeded by 4096 tokens"), U.TOO_LONG);
+    for (const s of [
+      "fetch failed: ECONNREFUSED 127.0.0.1:443",
+      "429 quota exceeded for generativelanguage",
+      "Invalid API key provided",
+      "model gpt-4 does not exist",
+      "Content Exists Risk",
+      "context_length_exceeded by 4096 tokens",
+    ]) {
+      assert.strictEqual(U.leaksDiagnostic(friendlyError(s)), false, `leaked diagnostic for: ${s}`);
+    }
   });
 });

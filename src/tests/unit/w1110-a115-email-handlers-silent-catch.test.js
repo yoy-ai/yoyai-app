@@ -80,6 +80,9 @@ describe("W1110-A115 email-handlers.js silent-catch sentinels", () => {
     const handRolled = codeLines.join("\n").match(/success: false, error: (?:e|err)\.message/g) || [];
     expect(handRolled.length).toBe(0);
     const callSites = src.match(/_fail\("/g) || [];
-    expect(callSites.length).toBe(21);
+    // [2026-12-20] +2: calendar-set-ics-url / calendar-get-ics-url (Google
+    // Calendar secret iCal link — the no-OAuth path) answer through the same
+    // _fail owner → 23.
+    expect(callSites.length).toBe(23);
   });
 });

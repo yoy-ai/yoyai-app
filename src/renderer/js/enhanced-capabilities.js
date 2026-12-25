@@ -197,15 +197,15 @@ const SKILL_PROVIDER_MODELS = {
   videogen: {
     runway: [
       {
-        value: "gen3a_turbo",
-        label: "⭐ Gen 3 Alpha Turbo — Fast (Recommended)",
+        value: "gen4_5",
+        label: "⭐ Gen 4.5 — Latest (Recommended)",
       },
-      { value: "gen3a", label: "Gen 3 Alpha — Higher quality" },
+      { value: "gen4_turbo", label: "Gen 4 Turbo — Faster" },
     ],
-    openai: [
-      { value: "sora-1.0-hd", label: "⭐ Sora 1.0 HD (Recommended)" },
-      { value: "sora-1.0", label: "Sora 1.0 — Standard" },
-    ],
+    // Registry truth (ai-model-registry.json, audited 2026-12-15): sora-2 / sora-2-pro are
+    // hidden/retired (D41-F001) and the sora-1 era was removed — there are NO selectable
+    // OpenAI video models. Offering them produced 404s for every user, so keep the bucket empty.
+    openai: [],
     fal: [
       {
         value: "fal-ai/hunyuan-video",
@@ -222,7 +222,7 @@ const SKILL_PROVIDER_MODELS = {
       { value: "video-01", label: "⭐ MiniMax Video 01 (Recommended)" },
       { value: "video-01-live2", label: "Video 01 Live2 — With motion" },
     ],
-    google: [{ value: "veo-2.0-generate-001", label: "⭐ Veo 2 (Recommended)" }],
+    google: [{ value: "veo-3.1-generate-preview", label: "⭐ Veo 3.1 (Recommended)" }],
     kling: [
       { value: "kling-v1-5", label: "⭐ Kling v1.5 — High quality" },
       { value: "kling-v1", label: "Kling v1 — Standard" },
@@ -383,9 +383,9 @@ async function _enhanceSkillsFromRegistry() {
   try {
     if (!window.YOY?.registry?.getAllVisible) return;
     const regModels = await window.YOY.registry.getAllVisible();
+    const truth = {}; // [surface\\0prov] → registry ids
     if (!regModels || regModels.length === 0) return;
-
-    // Map registry categories to SKILL_PROVIDER_MODELS surfaces
+    // Map registry categories → SKILL_PROVIDER_MODELS surfaces. [2026-12-23 D42-F002] registry writes *_generation.
     const catToSurface = {
       image: "imagegen",
       imagegen: "imagegen",
@@ -398,25 +398,25 @@ async function _enhanceSkillsFromRegistry() {
       music: "musicgen",
       musicgen: "musicgen",
     };
-
     for (const m of regModels) {
-      const cats = m.categories || [];
-      const prov = m.provider || (m.id || "").split("/")[0];
+      const cats = m.categories || [],
+        prov = m.provider || (m.id || "").split("/")[0];
       for (const cat of cats) {
-        const surface = catToSurface[cat.toLowerCase()] || catToSurface[cat];
+        const surface = catToSurface[cat.toLowerCase().replace(/_generation$/, "")] || catToSurface[cat];
         if (!surface) continue;
-        if (!SKILL_PROVIDER_MODELS[surface]) SKILL_PROVIDER_MODELS[surface] = {};
-        if (!SKILL_PROVIDER_MODELS[surface][prov]) SKILL_PROVIDER_MODELS[surface][prov] = [];
-
+        const S = (SKILL_PROVIDER_MODELS[surface] ||= {});
+        const k = surface + "|" + prov,
+          L = (S[prov] ||= []);
+        if (!truth[k]) truth[k] = L.length = 0; // registry is the only truth
         const modelId = m.id || m.providerModelId;
-        // Skip if already present (dedup by value)
-        if (SKILL_PROVIDER_MODELS[surface][prov].some((e) => e.value === modelId)) continue;
 
-        const ctx = ""; // no ctx for specialized models
-        const costLabel = m.costTier ? " · " + m.costTier : "";
-        const rf = m.riskFlags || [];
+        // Skip if already present (dedup by value)
+        if (L.some((e) => e.value === modelId)) continue;
+
+        const costLabel = m.costTier ? " · " + m.costTier : "",
+          rf = m.riskFlags || [];
         const riskSuffix = rf.includes("deprecated") ? " ⛔ Retired" : rf.includes("retiring") ? " ⚠️ Retiring" : "";
-        SKILL_PROVIDER_MODELS[surface][prov].push({
+        L.push({
           value: modelId,
           label: (m.label || modelId) + costLabel + riskSuffix,
           riskFlags: rf,

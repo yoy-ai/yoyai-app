@@ -93,7 +93,10 @@ describe("[DNA-PLATFORM-CATEGORY] platform-specific lessons live in their platfo
   it("OUTCOME: the Desktop Automation index window carries the cross-platform prod lessons and no Win11-only lesson", () => {
     const section = buildDnaSection();
     const window = windowTitles(section, "Desktop Automation");
-    expect(window).toHaveLength(6); // re-baselined 2026-12-08: Alex->Mac R1 (502 -> 41 shipped; 463 held back for distillation)
+    // re-baselined 2026-12-22: the 6-title window hid 63 of 145 DNA lessons, so
+    // the index now lists the whole category. The invariant under test is
+    // unchanged: the cross-platform lessons are present, Win11-only are not.
+    expect(window.length).toBeGreaterThanOrEqual(6);
     for (const slug of RESTORED_LESSONS) {
       expect(window, `missing from Desktop Automation window: ${slug}`).toContain(slug);
     }
@@ -102,7 +105,7 @@ describe("[DNA-PLATFORM-CATEGORY] platform-specific lessons live in their platfo
     }
   });
 
-  it("BUDGET: every category with >= 6 lessons shows its full 6 titles on EVERY platform (a cap tuned on one OS silently shrinks every window on the others)", () => {
+  it("BUDGET: every category shows ALL its titles on EVERY platform (no lesson is hidden by the index window)", () => {
     for (const p of ["darwin", "win32", "linux"]) {
       const section = withPlatform(p, () => buildDnaSection());
       expect(section, `${p}: index truncated`).not.toContain("... (index truncated)");
@@ -112,7 +115,7 @@ describe("[DNA-PLATFORM-CATEGORY] platform-specific lessons live in their platfo
       for (const [, title, count] of headers) {
         if (Number(count) < 6) continue;
         checked += 1;
-        expect(windowTitles(section, title).length, `${p}: ${title} window`).toBe(6);
+        expect(windowTitles(section, title).length, `${p}: ${title} window`).toBe(Number(count));
       }
       expect(checked, `${p}: categories with >= 6 lessons`).toBeGreaterThan(0);
     }

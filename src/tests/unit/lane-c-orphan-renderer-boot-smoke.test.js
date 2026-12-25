@@ -45,6 +45,7 @@ const BOOTABLE = [
   "command-palette.js",
   "components-tab.js", // [2026-11-29] Settings -> Components (on-demand Component Manager)
   "emoji-upload.js",
+  "extensions-accounts.js", // [2026-12-22] accounts-first Extensions tab (PR #5389) — boot smoke coverage
   "extensions-collapse.js",
   "hamburger-menu-css.js",
   "hamburger-menu-ensure-family.js",

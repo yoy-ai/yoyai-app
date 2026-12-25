@@ -19,6 +19,21 @@ const path = require("path");
 const { execSync, execFileSync } = require("child_process");
 const { regexPatternHint } = require("./regex-pattern-hint");
 
+/**
+ * Env for spawning a child with `process.execPath`.
+ *
+ * Inside Electron `process.execPath` is the Electron binary, NOT node. Spawning
+ * it with a script path (`electron --check file.js` / `electron tsc.js …`) makes
+ * Electron load that script as an APP: an ESM-syntax test file then dies with
+ * "SyntaxError: Cannot use import statement outside a module" in an Electron
+ * "Uncaught Exception" dialog (and a plain CJS file would actually EXECUTE).
+ * ELECTRON_RUN_AS_NODE=1 makes the binary behave like plain node — --check
+ * parses without running. No-op when running under real node (vitest).
+ */
+function _nodeChildEnv(extra = {}) {
+  return { ...process.env, ELECTRON_RUN_AS_NODE: "1", ...extra };
+}
+
 const MAX_FILES = 5000;
 const MAX_FILE_SIZE = 512 * 1024; // 512KB
 const IGNORED_DIRS = new Set([
@@ -419,14 +434,58 @@ class ProjectIntelligence {
 
     try {
       if ([".js", ".jsx", ".mjs", ".cjs"].includes(ext)) {
-        // Use Node's --check
-        execFileSync(process.execPath, ["--check", resolved], {
-          encoding: "utf8",
-          timeout: 10000,
-          stdio: "pipe",
-          windowsHide: true,
-        });
-        return { success: true, valid: true, file: filePath, language: "javascript" };
+        // Use Node's --check (as node, not Electron — see _nodeChildEnv).
+        try {
+          execFileSync(process.execPath, ["--check", resolved], {
+            encoding: "utf8",
+            timeout: 10000,
+            stdio: "pipe",
+            windowsHide: true,
+            env: _nodeChildEnv(),
+          });
+          return { success: true, valid: true, file: filePath, language: "javascript" };
+        } catch (e) {
+          const diag = String(e.stderr || e.stdout || e.message || "");
+          // ESM-syntax .js (every vitest test file: `import … from "vitest"`) in a
+          // CJS package fails the plain CJS parse on Electron's Node. Retry as an
+          // ES module via stdin so the verdict reflects the real syntax — and a
+          // genuine error inside the module still reports its own line.
+          if (/Cannot use import statement outside a module/.test(diag)) {
+            const esmSrc = fs.readFileSync(resolved, "utf8");
+            try {
+              execFileSync(process.execPath, ["--input-type=module", "--check"], {
+                encoding: "utf8",
+                timeout: 10000,
+                stdio: "pipe",
+                windowsHide: true,
+                env: _nodeChildEnv(),
+                input: esmSrc,
+              });
+              return {
+                success: true,
+                valid: true,
+                file: filePath,
+                language: "javascript",
+                note: "ES module syntax",
+              };
+            } catch (e2) {
+              return {
+                success: true,
+                valid: false,
+                file: filePath,
+                language: "javascript",
+                error: String(e2.stderr || e2.stdout || e2.message || "").slice(0, 500),
+              };
+            }
+          }
+          return {
+            success: true,
+            valid: false,
+            file: filePath,
+            language: "javascript",
+            error: diag.slice(0, 500),
+          };
+        }
       }
 
       if ([".ts", ".tsx"].includes(ext)) {
@@ -442,6 +501,7 @@ class ProjectIntelligence {
             stdio: "pipe",
             windowsHide: true,
             cwd: path.dirname(resolved),
+            env: _nodeChildEnv(),
           });
           return { success: true, valid: true, file: filePath, language: "typescript" };
         } catch (e) {
@@ -685,7 +745,7 @@ class ProjectIntelligence {
         /(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?\(([^)]*)\)\s*=>/g,
         /(\w+)\s*\(([^)]*)\)\s*\{/g, // method definitions
       ];
-  /* eslint-enable security/detect-unsafe-regex */
+      /* eslint-enable security/detect-unsafe-regex */
 
       const seen = new Set();
       for (const pattern of patterns) {

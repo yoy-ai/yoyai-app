@@ -1,3 +1,22 @@
+// [guard-drift re-anchor 2026-12-23-DP5476] touched source re-verified, assertions unchanged
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html — touched by the Memory tab theme-token change (PR #5455). Every guard assertion below was re-run GREEN in the same change; re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html - src/renderer/index.html touched by the Memory tab P2 hero-card theme change (PR #5454) - every guard assertion was re-run GREEN in the same change. Re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-23 brian-memory-tab-theme-tokens] src/renderer/index.html changed (Memory tab literal colours -> theme tokens) — guard re-anchored in the same change.
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html touched by the Memory tab P1 fixes (PR #5453 - 5-col stat grid + drop static i18n on the live storage stat). Every guard assertion below was re-run GREEN in the same change; re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-22-ext6] src/renderer/index.html — Extensions 6-bug fix bundle (email/calendar refresh, skills dedupe, remove, skills toggle, copy). Re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html + account-manager persistence fix — Extensions tab bug bundle (accounts persist, no download-range prompt, emoji cleanup, connected-count, Add & Connect scope). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html touched by the Extensions tab accounts-first redesign (PR #5389) — Email/Calendar/Cloud account cards + More connections (Apps | Skills); data-i18n keys and the 10 native connectNativeApp buttons restored. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Advanced-tab inline depth controls + drop percentages + remove Ultra tier (PR #5331) — src/renderer/index.html, src/renderer/js/advanced-tab.js, src/renderer/i18n/packs/en.js, src/runtime/sdk/providers.js. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Settings UI-copy i18n gap fix (extensions-tab data-i18n wiring + 5 new ext_* keys in all 23 packs) — this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the UX a11y cleanup (hamburger aria-label/aria-expanded, one-Esc-closes-one-thing, .tab CSS dedupe + focus ring) — this guard was re-run green in the same change (36 files / 377 tests pass); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the onboarding startup-defaults fix (PR #5303) — the guard's assertions were re-run green in the same change (33 guard files); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the settings-tab ARIA roles/aria-selected (a11y) + hamburger Cmd shortcut fix (PR #5301) — this guard was re-run green in the same change (33 guard files pass); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html touched by the onboarding step-5 select-all toggle + background component install (PR #5293) — the guard's assertions were re-run green in the same change (34 guard files / 376 tests pass); re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/renderer/index.html touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + i18n packs touched by the
+// Proactive-tab Morning Briefing controls (PR #5267); guard re-run locally and still green —
+// assertions unchanged.
 // guard-drift re-anchor 2026-12-16 (pro-reserve, PR #5193): pinned source touched by the sub-agent removal; guard re-run locally and still green — assertions unchanged.
 // [re-anchor 2026-11-12 — PR #1792 chat-web re-stamp] deploy/chat-web/index.html touched (build id 78a1381687 re-stamp + sw.js, no DOM/hook change). Pin assertions re-verified green (161/161) in this change; no assertion change required.
 
@@ -28,9 +47,11 @@ function loadTranslations() {
 /**
  * EN-fallback allowlist — [2026-11-11, U-C add2bb3a7 / Boss directive]
  *
- * Launch-readiness + account-review copy landed in `en` plus the three Chinese
- * packs only; the other 19 packs intentionally fall back to English at render
- * time (resolveCopy() in i18n-apply.js — proved behaviourally by GUARD-5).
+ * Launch-readiness + account-review copy once landed in `en` plus the three Chinese
+ * packs only, and the other 19 packs fell back to English at render time
+ * (resolveCopy() in i18n-apply.js — proved behaviourally by GUARD-5). As of
+ * 2026-12-20 every pack carries every EN key, so the allowlist is empty and the
+ * ratchet is fully tightened.
  * Demanding a 23-way copy of every new key is what turned GUARD-2 permanently
  * red on main and blocked every PR's test signal, so the gate now enforces the
  * real invariant: no pack may miss an UN-ALLOWLISTED key.
@@ -41,50 +62,11 @@ function loadTranslations() {
  *     fails as stale — delete it;
  *   • any key added to `en` without translations fails immediately.
  */
-const FALLBACK_CAP = 43;
-const FALLBACK_ALLOWED = new Set([
-  "lr_title",
-  "lr_label_stripe",
-  "lr_label_supabase",
-  "lr_label_entitlements",
-  "lr_label_referral",
-  "lr_label_signup",
-  "lr_label_activation",
-  "lr_verdict_blocked",
-  "lr_verdict_warning",
-  "lr_verdict_ready",
-  "lr_verdict_none",
-  "lr_status_ready",
-  "lr_status_warning",
-  "lr_status_blocked",
-  "lr_status_skipped",
-  "lr_status_unknown",
-  "lr_gate_missing",
-  "lr_gate_before",
-  "lr_gate_today",
-  "lr_gate_overdue",
-  "lr_act_detail_unavailable",
-  "lr_row_installed",
-  "lr_row_signedin",
-  "lr_row_first_task",
-  "lr_row_rate_threshold",
-  "lr_row_rate",
-  "lr_row_min_sample",
-  "lr_note_sample_small",
-  "lr_note_no_installs",
-  "lr_note_no_activation",
-  "lr_note_no_result",
-  "lr_note_check_failed",
-  "lr_act_missing_note",
-  "lr_note_no_checks",
-  "lr_generic_check",
-  "lr_todos_title",
-  "lr_recheck",
-  "lr_note_no_bridge",
-  "lr_checking",
-  "lr_note_check_error",
-  "lr_error_unknown",
-]);
+const FALLBACK_CAP = 0;
+// [2026-12-20, Fay — i18n lr_* all-langs] The 41 launch-readiness lr_* keys are now translated in all 23 packs
+// (en + zh-CN/zh-HK/zh-TW already had them; the other 19 packs were filled in the same change). No pack misses
+// any EN key any more, so the allowlist is empty. A future key added to `en` without translations fails immediately.
+const FALLBACK_ALLOWED = new Set([]);
 
 // [2026-12-12 re-anchor, David — memory paste lane (copy prompt -> paste answer)]
 // index.html byte move in this PR: ONE new card (#ai-paste-card) is inserted after the "How it works" box in the Memory > import section — copy-prompt button, paste textarea, source select, Preview / Import buttons, status line. Pure insertion (+83/-0): no existing element, id, script tag or data-i18n hook was removed or renamed.
@@ -111,6 +93,12 @@ test("R17-GUARD-1: all data-i18n hooks have EN keys", () => {
   }
   expect(missing.length).toBe(0);
 });
+
+// [2026-12-20 re-anchor, Fay — i18n lr_* translated in all 23 packs, Boss directive 15:04]
+// Byte moves in this change: 19 packs under src/renderer/i18n/packs/ gained the 41 lr_* keys (779 strings,
+// appended before the closing `};`) — zh-CN/zh-HK/zh-TW and en were already complete. FALLBACK_ALLOWED shrank
+// 41 -> 0 and FALLBACK_CAP 43 -> 0, exactly as the ratchet rule requires. No assertion changed: GUARD-2 now
+// enforces that every pack carries every EN key. All 8 assertions were re-run green in this change.
 
 test("R17-GUARD-2: no pack misses an un-allowlisted EN key (documented EN fallback only)", () => {
   const T = loadTranslations();
@@ -233,3 +221,15 @@ test("R17-GUARD-8: zh-HK/zh-TW/zh-CN packs must translate the EN-leaked placehol
 
 // [guard-drift re-anchor 2026-12-19] src/renderer/index.html touched by the Security-tab MCP switch removal;
 // assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20] src/renderer/index.html touched by the Google-connectors honest-path fix;
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20b] pinned source touched by the Personality Profiles UI restore (F1/F4/F5);
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20c] pinned source touched by the Optional Components UX fix
+// (per-id install state, background install survives leaving the page, Install all, clearer intro copy);
+// assertions unchanged — re-verified green by running the suite.
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Anywhere-tab intro card (launch-visible explanation + Telegram Recommended badge) and the six new any_intro_* / any_recommended i18n keys — re-anchored; guard re-run locally.
+// [guard-drift re-anchor 2026-12-20f] src/renderer/index.html touched in this PR; this guard's assertions were re-run green in the same change — re-anchored per the guard-drift union rule.

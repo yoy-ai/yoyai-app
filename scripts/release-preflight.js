@@ -139,6 +139,23 @@ gate(
   "code"
 );
 
+// ------------------------------------------------- 3b. whisper runtime staged
+// resources/whisper/ is gitignored (.gitignore:155) — a clean checkout carries
+// ZERO whisper binaries. Windows stages them via `prepare:whisper-win` inside
+// build/release:win; macOS has no such hook, so a clean-checkout DMG would
+// ship with no STT at all. Fail loudly here instead of shipping silently.
+const macWhisperCli = path.join(ROOT, "resources", "whisper", "mac-arm64", "whisper-cli");
+const macWhisperLib = path.join(ROOT, "resources", "whisper", "mac-arm64", "libwhisper.1.dylib");
+const macWhisperOk = fs.existsSync(macWhisperCli) && fs.existsSync(macWhisperLib);
+gate(
+  "mac whisper runtime staged",
+  process.platform !== "darwin" || macWhisperOk,
+  macWhisperOk
+    ? "resources/whisper/mac-arm64/{whisper-cli,libwhisper.1.dylib} present"
+    : "missing resources/whisper/mac-arm64/{whisper-cli,libwhisper.1.dylib} — run: npm run prepare:speech (clean checkout ships NO macOS STT)",
+  "code"
+);
+
 // ----------------------------------------------------- 4. notarization creds
 const notaryProfile = process.env.NOTARY_PROFILE || sh(
   "security find-generic-password -s YOY_NOTARY -w 2>/dev/null || true"

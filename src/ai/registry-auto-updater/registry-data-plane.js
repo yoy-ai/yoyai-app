@@ -108,6 +108,7 @@ function createRegistryDataPlane({ workspaceDirs, bundledRegistryPath }) {
   }
 
   function mergeProviderModels(localProv, cloudProv, counts) {
+    localProv.models = localProv.models || {};
     for (const modelId of Object.keys(cloudProv.models || {})) {
       const cloudModel = cloudProv.models[modelId];
       if (!localProv.models[modelId]) {
@@ -119,6 +120,16 @@ function createRegistryDataPlane({ workspaceDirs, bundledRegistryPath }) {
         counts.updatedContext += delta.updatedContext;
       }
     }
+    // [2026-12-24] Prune models the cloud feed no longer lists. SCHEMA v1 makes the
+    // cloud registry authoritative, so a model Alfred retires from the feed must leave
+    // every installed app too — otherwise the merge is monotonic and stale entries
+    // (old pricing, old capabilities) accumulate forever.
+    for (const modelId of Object.keys(localProv.models)) {
+      if (!cloudProv.models || !Object.prototype.hasOwnProperty.call(cloudProv.models, modelId)) {
+        delete localProv.models[modelId];
+        counts.removedModels = (counts.removedModels || 0) + 1;
+      }
+    }
   }
 
   /**
@@ -128,7 +139,13 @@ function createRegistryDataPlane({ workspaceDirs, bundledRegistryPath }) {
    */
   function mergeRegistries(local, cloud) {
     const result = JSON.parse(JSON.stringify(local));
-    const counts = { addedModels: 0, updatedPricing: 0, updatedContext: 0 };
+    const counts = {
+      addedModels: 0,
+      updatedPricing: 0,
+      updatedContext: 0,
+      removedModels: 0,
+      removedProviders: 0,
+    };
 
     for (const provId of Object.keys(cloud.providers || {})) {
       const cloudProv = cloud.providers[provId];
@@ -141,6 +158,16 @@ function createRegistryDataPlane({ workspaceDirs, bundledRegistryPath }) {
       mergeProviderModels(localProv, cloudProv, counts);
     }
 
+    // [2026-12-24] Drop providers the cloud feed no longer lists — same authority rule
+    // as models (see mergeProviderModels). Guarded by the caller: a feed without a
+    // providers object is rejected before merge, so an empty/broken feed cannot wipe us.
+    for (const provId of Object.keys(result.providers || {})) {
+      if (!cloud.providers || !Object.prototype.hasOwnProperty.call(cloud.providers, provId)) {
+        delete result.providers[provId];
+        counts.removedProviders++;
+      }
+    }
+
     result._meta = result._meta || {};
     result._meta.lastAutoUpdate = new Date().toISOString();
     result._meta.registryVersion = cloud._meta?.registryVersion || result._meta.registryVersion || 1;
@@ -150,6 +177,8 @@ function createRegistryDataPlane({ workspaceDirs, bundledRegistryPath }) {
       addedModels: counts.addedModels,
       updatedPricing: counts.updatedPricing,
       updatedContext: counts.updatedContext,
+      removedModels: counts.removedModels,
+      removedProviders: counts.removedProviders,
     };
   }
 

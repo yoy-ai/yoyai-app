@@ -23,7 +23,8 @@ const BC_PATH = require.resolve(path.resolve(__dirname, "../../runtime/browser-c
 const WB_PATH = require.resolve(path.resolve(__dirname, "../../tools/web-browser.js"));
 const EXECUTOR_SRC = path.resolve(__dirname, "../../tool-executor.js");
 
-const OS_TOOLS = ["web_navigate", "web_get_text", "web_screenshot", "web_click", "web_type"];
+// [re-anchor 2026-12-24] +web_select: dropdown primitive implemented in _webBrowserOS
+const OS_TOOLS = ["web_navigate", "web_get_text", "web_screenshot", "web_click", "web_type", "web_select"];
 
 function loadExecutorWithWebMixin() {
   const { applyWebMixin } = require("../../tool-handlers/web-tools.js");
@@ -35,6 +36,10 @@ function loadExecutorWithWebMixin() {
 function makeInstance(FE, config) {
   const inst = Object.create(FE.prototype);
   inst.loadConfig = () => config;
+  // [2026-12-24 re-anchor LANE-WORKFLOW] browserMode:"user" is now an ALLOWANCE: the OS
+  // lane is entered only when the turn is pinned user (control_user_browser). These
+  // cases exercise the user-lane routing, so pin it like the meta-tool would.
+  if (config && config.security && config.security.browserMode === "user") inst._browserLanePin = "user";
   return inst;
 }
 
@@ -75,6 +80,10 @@ function harness({ osResult, yoyResult } = {}) {
       calls.os.push("web_type");
       return { ok: true, selector: sel, text };
     },
+    selectOption: async (sel, opts) => {
+      calls.os.push("web_select");
+      return { ok: true, selector: sel, ...(opts || {}) };
+    },
   });
   const restoreWB = patchModule(WB_PATH, {
     setBrowserAgentCallbacks: () => {},
@@ -109,13 +118,16 @@ function routedWebTools() {
   return [...names].sort();
 }
 
-test("P3-7: the routed set is the full 30-tool family (guard against silent shrinkage)", () => {
+test("P3-7: the routed set is the full 33-tool family (guard against silent shrinkage)", () => {
   const tools = routedWebTools();
   // [BU-gap U2 re-anchor 2026-11-29] 27 → 28: web_agent_downloads added
   // (G11 browser-use downloads() mirror, observation-only ledger).
   // [re-anchor 2026-12-18] 28 → 29: web_agent_extract added (cell-loop one-call extraction).
   // [re-anchor 2026-12-19] 29 -> 30: web_agent_batch added (cell-loop Phase 2).
-  expect(tools.length).toBe(30);
+  // [re-anchor 2026-12-24] 30 -> 31: web_select added (dropdown primitive, Your Browser (OS) lane).
+  // [re-anchor 2026-12-24] 31 -> 32: web_upload added (file-input attach, no OS dialog).
+  // [re-anchor 2026-12-24] 32 -> 33: web_drag_drop added (trusted drag & drop, viewport CSS px).
+  expect(tools.length).toBe(33);
   for (const t of OS_TOOLS) expect(tools).toContain(t);
   expect(tools).toContain("web_agent_start");
 });

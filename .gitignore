@@ -261,3 +261,6 @@ resources/yoy-dna-held-back/
 
 # stray local scratch dirs must never be committed as gitlinks (tmp/beat-2154-a16, #3706)
 tmp/
+
+# [2026-12-21] broken local python venv symlink must never be tracked (#5265 accident -> build ENOENT stat .venv)
+.venv

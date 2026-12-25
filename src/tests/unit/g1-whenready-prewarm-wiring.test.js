@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21 — Charles, Rosetta guard] whenready-orchestrator.js touched (one delayed require('./rosetta-guard') call after createWindow); no assertion moved — suite re-run green.
 // [re-anchor 2026-12-09 — Hugo, email IMAP credential bridge] src/main.js touched (loadImapCredentials ctx key only — one added hand-off line, no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
 // g1-whenready-prewarm-wiring.test.js — G1 2026-10-24
 //
@@ -26,10 +27,7 @@ const BOOT_SRC = MAIN.includes('require("./main/whenready-prewarm")') ? MAIN : O
 
 describe("G1 — whenready prewarm is WIRED, not just extracted", () => {
   test("boot actually calls whenready-prewarm (main.js or orchestrator — C481 moved body)", () => {
-    expect(
-      bootWired('require("./main/whenready-prewarm")') ||
-        bootWired('require("./whenready-prewarm")')
-    ).toBe(true);
+    expect(bootWired('require("./main/whenready-prewarm")') || bootWired('require("./whenready-prewarm")')).toBe(true);
   });
 
   test("the call passes both documented deps (modelProbe + aw)", () => {

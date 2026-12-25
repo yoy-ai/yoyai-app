@@ -20,6 +20,7 @@ const whenReadyGmailOauth = require("../../main/whenready-gmail-oauth.js");
 
 function mount(cfg) {
   const syncCalls = [];
+  const apiCalls = [];
   const authorizeArgs = [];
   const real = new GmailOAuth();
   // Browser-opening consent flow: stubbed. Return shape = what the real authorize() documents.
@@ -57,6 +58,15 @@ function mount(cfg) {
         syncCalls.push(o);
         return { processed: 1, mode: o.mode };
       },
+      // [email-sync-wiring] OAuth mode now goes through setAccessToken + syncViaAPI —
+      // sync() is IMAP-only and answers "No credentials configured" without configure().
+      setAccessToken(t) {
+        this._token = t;
+      },
+      syncViaAPI: async (o) => {
+        apiCalls.push(o);
+        return { processed: 1, mode: "oauth" };
+      },
       cancel() {},
       getStatus: () => ({}),
       listFolders: async () => [],
@@ -74,7 +84,7 @@ function mount(cfg) {
     },
     ctx,
   );
-  return { handlers, syncCalls, authorizeArgs, real };
+  return { handlers, syncCalls, apiCalls, authorizeArgs, real };
 }
 
 const SAVED_CREDS = {
@@ -106,14 +116,17 @@ describe("email-oauth-start — Google Sign-in bridge (wizard path, real GmailOA
     expect(cfg.emailMemory.oauthEmail).toBe("boss@gmail.com");
   });
 
-  test("O3: after sign-in the sync branch actually reaches gmailSync.sync in oauth mode", async () => {
+  test("O3: after sign-in the sync branch reaches gmailSync.syncViaAPI (token on the sync owner)", async () => {
     const cfg = { emailMemory: { ...SAVED_CREDS }, connectors: { email: {} } };
-    const { handlers, syncCalls } = mount(cfg);
+    const { handlers, apiCalls, syncCalls } = mount(cfg);
     await handlers["email-oauth-start"]({}, {});
     syncCalls.length = 0; // ignore anything the start handler itself triggered
+    apiCalls.length = 0;
     const out = await handlers["email-sync-start"]({}, {});
-    expect(syncCalls.length).toBeGreaterThan(0);
-    expect(syncCalls[0].mode).toBe("oauth");
+    // [email-sync-wiring] sync() is IMAP-only (it answers "No credentials configured"
+    // without configure()); the Gmail API path is syncViaAPI() with setAccessToken().
+    expect(apiCalls.length).toBeGreaterThan(0);
+    expect(syncCalls.length).toBe(0);
     expect(out.error).toBeUndefined();
   });
 

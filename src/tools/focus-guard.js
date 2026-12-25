@@ -155,12 +155,18 @@ function _openApp(appName) {
         resolve(false);
         return;
       }
+      // [2026-12-24 STRAY-APP-CURE] `tell application "X" to version` resolves X's bundle
+      // WITHOUT launching it and exits 0 (verified 2026-12-24: Calculator returned 12.0 and
+      // Stickies 10.3 while neither was running) — so the 2026-11-09 probe never rejected a
+      // non-running app and `open -a` launched it anyway (blank Safari favorites:// windows
+      // found on the MacBook + mini1, Maps reopened at boot). `application X is running`
+      // returns true/false and never launches; only then `open -a`.
       cp.execFile(
         "osascript",
-        ["-e", 'tell application "' + name + '" to version'],
+        ["-e", 'application "' + name + '" is running'],
         { timeout: 3000 },
-        function (probeErr) {
-          if (probeErr && /-600|isn.t running|Can.t get application/i.test(String(probeErr.message || ""))) {
+        function (probeErr, probeOut) {
+          if (probeErr || String(probeOut || "").trim() !== "true") {
             console.debug("[FocusRefocus] skip open -a (not running): " + name);
             resolve(false);
             return;

@@ -34,6 +34,8 @@ const DEFAULTS = {
   maxSnippet: 220,
   maxBodyScan: 6000,
   staleAskDays: 60,
+  stalePromiseDays: 60,
+  staleItemDays: 14,
 };
 
 const NO_REPLY_RX =
@@ -125,6 +127,26 @@ function nameOf(email) {
 function recipientsOf(email) {
   const raw = [].concat(email.to || [], email.cc || []).join(", ");
   return (raw.match(/[^\s,<>"]+@[^\s,<>"]+/g) || []).map((a) => a.toLowerCase());
+}
+
+// [THREAD 2026-12-22 Hugo] RFC 5322 thread root. `references` is the ordered
+// chain (root first); `inReplyTo` names the direct parent. The root id is the
+// stable thread identity — every reply in the chain resolves to the same key.
+function threadRootOf(email) {
+  const norm = (v) =>
+    String(v || "")
+      .trim()
+      .replace(/^<|>$/g, "")
+      .toLowerCase();
+  const refs = Array.isArray(email.references)
+    ? email.references
+    : String(email.references || "").match(/<[^>]+>|[^\s]+@[^\s]+/g) || [];
+  for (const r of refs) {
+    const id = norm(r);
+    if (id) return id;
+  }
+  const parent = norm(email.inReplyTo);
+  return parent || "";
 }
 
 class EmailMemory {
@@ -260,6 +282,12 @@ class EmailMemory {
 
   _threadKey(email) {
     if (email.threadId) return "t:" + email.threadId;
+    // [THREAD 2026-12-22 Hugo] The RFC 5322 References root is the true thread
+    // identity — use it BEFORE the subject guess. The subject fallback merged
+    // unrelated "Invoice" mails into one thread and split "Re:" replies from
+    // their originals.
+    const root = threadRootOf(email);
+    if (root) return "r:" + root;
     const subj = subjectOf(email)
       .toLowerCase()
       .replace(/^(re|fwd|fw|aw)\s*:\s*/gi, "")
@@ -273,6 +301,41 @@ class EmailMemory {
     if (!from) return false;
     for (const ue of userEmails) if (from.includes(ue)) return true;
     return false;
+  }
+
+  // [GAP2 2026-12-22] Per-account memory isolation helpers.
+  // Which mailbox does this message belong to? Sent mail -> the From address is
+  // the mailbox; received mail -> the user address among To/Cc. null = unknown.
+  _accountOf(email, userEmails) {
+    if (!userEmails || typeof userEmails.has !== "function" || !userEmails.size) return null;
+    const from = addrOf(email);
+    if (from && userEmails.has(from)) return from;
+    for (const r of recipientsOf(email)) {
+      if (userEmails.has(r)) return r;
+    }
+    return null;
+  }
+
+  _stampAccount(st, email, accountId, isSent) {
+    const add = (arr) => {
+      const cur = Array.isArray(arr) ? arr : [];
+      if (cur.includes(accountId)) return cur;
+      return this._capList([...cur, accountId], 6);
+    };
+    const t = st.threads[this._threadKey(email)];
+    if (t) t.accountIds = add(t.accountIds);
+    const counterparty = isSent ? recipientsOf(email)[0] || "" : addrOf(email);
+    const c = counterparty ? st.contacts[counterparty] : null;
+    if (c) c.accountIds = add(c.accountIds);
+  }
+
+  // Visible under an accountId filter when the record belongs to that mailbox,
+  // or when it is legacy (never stamped) — legacy is never hidden.
+  _matchAccount(rec, accountId) {
+    if (!accountId) return true;
+    const ids = Array.isArray(rec && rec.accountIds) ? rec.accountIds : [];
+    if (!ids.length) return true;
+    return ids.includes(String(accountId).toLowerCase());
   }
 
   _extract(email, isSent) {
@@ -319,9 +382,18 @@ class EmailMemory {
   _apply(email, userEmails, settings) {
     const st = this._ensureState();
     const fp = this._fingerprint(email);
-    if (st.processed[fp]) return false;
-
     const isSent = this._isSentByUser(email, userEmails);
+    // [GAP2 2026-12-22] Per-account memory isolation: which mailbox owns this
+    // message (sent -> From address, received -> the user address in To/Cc).
+    // null = unknown (legacy) — legacy records are never hidden by a filter.
+    const accountId = this._accountOf(email, userEmails);
+    if (st.processed[fp]) {
+      // Legacy backfill: records built before the account dimension existed get
+      // stamped on the next build pass — no re-extraction, nothing deleted.
+      if (accountId) this._stampAccount(st, email, accountId, isSent);
+      return false;
+    }
+
     const ts = this._emailMs(email);
     const iso = ts ? new Date(ts).toISOString() : null;
     const threadKey = this._threadKey(email);
@@ -350,6 +422,7 @@ class EmailMemory {
       asks: ex.asks,
       topics: ex.topics,
       decisions: ex.decisions,
+      accountId: accountId,
     };
     this._applyContact(st, ctx);
     this._applyThread(st, ctx);
@@ -378,6 +451,10 @@ class EmailMemory {
       st.contacts[ctx.counterparty] = c;
     }
     c.messages += 1;
+    if (ctx.accountId) {
+      const accts = Array.isArray(c.accountIds) ? c.accountIds : [];
+      if (!accts.includes(ctx.accountId)) c.accountIds = this._capList([...accts, ctx.accountId], 6);
+    }
     if (isSent) c.sent += 1;
     else c.received += 1;
     this._touchSeen(c, iso);
@@ -427,6 +504,10 @@ class EmailMemory {
       st.threads[threadKey] = t;
     }
     t.messages += 1;
+    if (ctx.accountId) {
+      const accts = Array.isArray(t.accountIds) ? t.accountIds : [];
+      if (!accts.includes(ctx.accountId)) t.accountIds = this._capList([...accts, ctx.accountId], 6);
+    }
     this._touchSeen(t, iso);
     if (!t.subject && subj) t.subject = subj;
     for (const p of [ctx.from].concat(recipientsOf(email))) {
@@ -451,13 +532,18 @@ class EmailMemory {
   _prune(settings) {
     const st = this._ensureState();
     const cutoff = nowMs() - settings.staleAskDays * 86400000;
+    const promiseCutoff = nowMs() - (settings.stalePromiseDays || settings.staleAskDays) * 86400000;
     for (const c of Object.values(st.contacts)) {
       c.openAsks = (c.openAsks || []).filter((a) => {
         if (a.resolved) return false;
         const ms = a.at ? new Date(a.at).getTime() : 0;
         return !ms || ms >= cutoff;
       });
-      c.openPromises = (c.openPromises || []).filter((p) => !p.resolved);
+      c.openPromises = (c.openPromises || []).filter((p) => {
+        if (p.resolved) return false;
+        const ms = p.at ? new Date(p.at).getTime() : 0;
+        return !ms || ms >= promiseCutoff;
+      });
     }
     const trimMap = (map, max) => {
       const keys = Object.keys(map);
@@ -532,10 +618,76 @@ class EmailMemory {
     return st.threads[key] || null;
   }
 
+  /**
+   * G6 (2026-12-22) — most recently active threads, newest lastSeen first.
+   * Used by the morning briefing email hard-read.
+   */
+  recentThreads(opts = {}) {
+    const st = this._ensureState();
+    const all = Object.values(st.threads || {}).filter((t) => this._matchAccount(t, opts.accountId));
+    all.sort((a, b) => String(b.lastSeen || "").localeCompare(String(a.lastSeen || "")));
+    return opts.limit ? all.slice(0, opts.limit) : all;
+  }
+
+  /**
+   * G7 (2026-12-22 Hugo) — thread chase. Every archived message that resolves to
+   * the same thread key (RFC 5322 References root, see threadRootOf), oldest
+   * first, so the model reads the whole back-and-forth instead of one orphan
+   * mail. Bounded: newest `limit` messages, each with a body excerpt.
+   */
+  threadMessages(threadKey, opts = {}) {
+    const key = String(threadKey || "").trim();
+    if (!key) return [];
+    const limit = Math.min(Math.max(parseInt(opts.limit, 10) || 20, 1), 50);
+    const snip = Math.min(Math.max(parseInt(opts.snippetChars, 10) || 600, 0), 2000);
+    const all = this._loadArchiveEmails(opts.scanLimit || 5000);
+    // The root mail carries no References header, so its own _threadKey() is a
+    // subject guess — match it by Message-ID against the r:<root> key too, or
+    // the chain would load without the message that started it.
+    const normId = (v) =>
+      String(v || "")
+        .trim()
+        .replace(/^<|>$/g, "")
+        .toLowerCase();
+    const rootId = key.startsWith("r:") ? key.slice(2).toLowerCase() : "";
+    const hits = [];
+    for (const e of all) {
+      if (this._threadKey(e) === key || (rootId && normId(e.messageId) === rootId)) hits.push(e);
+    }
+    if (opts.accountId) {
+      const ue = this._userEmails();
+      const wanted = String(opts.accountId).toLowerCase();
+      const filtered = hits.filter((e) => this._accountOf(e, ue) === wanted);
+      if (filtered.length) {
+        hits.length = 0;
+        for (const x of filtered) hits.push(x);
+      }
+    }
+    hits.sort((a, b) => (this._emailMs(a) || 0) - (this._emailMs(b) || 0));
+    return hits.slice(-limit).map((e) => ({
+      at: e.date || e.internalDate || null,
+      from: e.from || "",
+      to: e.to || "",
+      subject: subjectOf(e),
+      messageId: e.messageId || null,
+      inReplyTo: e.inReplyTo || null,
+      snippet: bodyOf(e).replace(/\s+/g, " ").trim().slice(0, snip),
+    }));
+  }
+
   openItems(opts = {}) {
     const st = this._ensureState();
+    const settings = this._settings();
+    const staleDays = settings.staleItemDays || 14;
+    const now = nowMs();
+    const decorate = (it) => {
+      const ms = it.at ? new Date(it.at).getTime() : 0;
+      const ageDays = ms ? Math.max(0, Math.floor((now - ms) / 86400000)) : null;
+      return { ...it, ageDays, stale: ageDays !== null && ageDays >= staleDays };
+    };
     const out = [];
     for (const c of Object.values(st.contacts)) {
+      if (!this._matchAccount(c, opts.accountId)) continue;
       for (const p of c.openPromises || []) {
         if (!p.resolved)
           out.push({ kind: "promise", address: c.address, text: p.text, at: p.at, threadKey: p.threadKey });
@@ -545,7 +697,8 @@ class EmailMemory {
       }
     }
     out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
-    return opts.limit ? out.slice(0, opts.limit) : out;
+    const decorated = out.map(decorate);
+    return opts.limit ? decorated.slice(0, opts.limit) : decorated;
   }
 
   searchMemory(query, opts = {}) {
@@ -568,6 +721,7 @@ class EmailMemory {
     };
 
     for (const c of Object.values(st.contacts)) {
+      if (!this._matchAccount(c, opts.accountId)) continue;
       const hay = [c.address, c.name]
         .concat(
           c.topics || [],
@@ -587,6 +741,7 @@ class EmailMemory {
         });
     }
     for (const t of Object.values(st.threads)) {
+      if (!this._matchAccount(t, opts.accountId)) continue;
       const hay = [t.subject]
         .concat(
           t.topics || [],
@@ -648,7 +803,7 @@ class EmailMemory {
       );
     const threads = (c.threads || [])
       .map((k) => st.threads[k])
-      .filter(Boolean)
+      .filter((t) => t && this._matchAccount(t, opts.accountId))
       .sort((a, b) => String(b.lastSeen || "").localeCompare(String(a.lastSeen || "")))
       .slice(0, opts.maxThreads || 5);
     for (const t of threads) {
@@ -669,11 +824,14 @@ class EmailMemory {
 
   stats() {
     const st = this._ensureState();
+    const accts = new Set();
+    for (const t of Object.values(st.threads || {})) for (const a of t.accountIds || []) accts.add(a);
     return {
       contacts: Object.keys(st.contacts).length,
       threads: Object.keys(st.threads).length,
       processed: Object.keys(st.processed).length,
       updatedAt: st.updatedAt,
+      accounts: [...accts],
     };
   }
 }

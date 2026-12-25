@@ -1,5 +1,25 @@
+// [guard-drift re-anchor 2026-12-22-ext6] src/renderer/js/connect-email-wizard.js — Extensions 6-bug fix bundle (email/calendar refresh, skills dedupe, remove, skills toggle, copy). Re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html + account-manager persistence fix — Extensions tab bug bundle (accounts persist, no download-range prompt, emoji cleanup, connected-count, Add & Connect scope). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] connect-email-wizard.js open-items panel now renders ageDays + a stale marker (W5 open-items aging) — all four saveConfig call sites unchanged and still assertIpcOk-guarded; this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] connect-email-wizard.js gained the "Needs your reply" panel (_renderOpenItems + memoryOpenItems read) — all four saveConfig call sites unchanged and still assertIpcOk-guarded; this guard re-run green in the same change; re-anchored per the guard-drift union rule.
 // w68-email-wizard-saveconfig.test.js — the email connect wizard claimed "connected" without
 // checking whether the config write actually landed.
+//
+// RE-ANCHORED 2026-12-21 (VIP list UI): connect-email-wizard.js changed (now 42220 B / sha
+// 791b8fe1fdc9d86e). All four saveConfig call sites (L259/L331/L449/L639) still
+// assertIpcOk-guarded. The +68 lines are the VIP Senders section only (list + add + remove
+// calling emailMemory.vipList/vipAdd/vipRemove — the backend IPC existed but the renderer
+// never read the list). No saveConfig contract changed.
+//
+// RE-ANCHORED 2026-12-20 (PR #5261 email-connect UX): connect-email-wizard.js changed
+// (now 36236 B / sha 45b0d6ad4d8b4302). All four saveConfig call sites (L246/L309/L427/L542)
+// still assertIpcOk-guarded. The byte delta is the dead Gmail "Sign in with Google (OAuth)"
+// option being removed (regex literal escape "\\xe2\\x80\\xa6" -> real UTF-8 glyphs for the
+// em-dash / arrow / spinner in the same block). No saveConfig contract changed.
+//
+// RE-ANCHORED 2026-12-20 (PR #5258 provider guidance): connect-email-wizard.js changed
+// (now 36825 B / sha b3b271325dc23727). All four saveConfig call sites (L248/L311/L429/L544)
+// still assertIpcOk-guarded; the +4 lines are the providerInfo.note amber notice only.
 //
 // RE-ANCHORED 2026-12-19 (PR #5237): connect-email-wizard.js changed (now 35941 B / sha
 // 6447ef58c140). All four saveConfig call sites (L244/L307/L425/L536) still assertIpcOk-guarded;
@@ -78,4 +98,15 @@ describe("connect-email-wizard: a failed config persist must not paint success",
     expect(SRC.slice(gate, gate + 400)).toContain("renderEmailWizardStep2(");
     expect(SRC).toContain('authMethod: "password"');
   });
+
+  // [2026-12-19] proactive email check: 4×/day default + custom times field
+  test("digest schedule UI: 4×/day default + custom times field", () => {
+    expect(SRC).toContain('<option value="four">');
+    expect(SRC).toContain('id="digest-times"');
+  });
 });
+// [guard-drift re-anchor 2026-12-20e] src/renderer/js/connect-email-wizard.js + src/renderer/js/extensions-tab.js touched in this PR; this guard's assertions were re-run green in the same change — re-anchored per the guard-drift union rule.
+
+// [guard-drift re-anchor 2026-12-21] src/renderer/js/connect-email-wizard.js touched in PR #5290 (detected IMAP host now passed to connector). Assertions re-run green in this change — re-anchored per the guard-drift union rule.
+
+// [guard-drift re-anchor 2026-12-21b] src/renderer/js/connect-email-wizard.js touched in this change (app-password whitespace strip). Assertions re-run green in this change — re-anchored per the guard-drift union rule.

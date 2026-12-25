@@ -74,6 +74,11 @@ module.exports = [
             type: "string",
             description: "App name (default: frontmost)",
           },
+          goal: {
+            type: "string",
+            description:
+              "Optional: the user goal this click is part of. When set, a completion judge verifies the click actually advanced it (extra LLM call).",
+          },
         },
         required: ["description"],
       },
@@ -129,6 +134,33 @@ module.exports = [
           },
         },
         required: ["task"],
+      },
+    },
+  },
+  // ── Desktop verify lane (P15-005) — window-targeted pixel verification ──
+  {
+    type: "function",
+    function: {
+      name: "desktop_verify",
+      description:
+        "Verify a desktop action actually changed what it should — window-targeted pixel diff (CJK-safe) with OCR fallback. Ops: window (locate a window rect by title or pid), verify (capture -> wait -> capture -> pixel diff), diff (compare two base64 PNG screenshots).",
+      parameters: {
+        type: "object",
+        properties: {
+          op: { type: "string", description: "window | verify | diff (default: verify)" },
+          window: { type: "string", description: "Window title substring or pid (op: window)" },
+          region: { type: "object", description: "Region {x,y,w,h} to compare (optional)" },
+          before: { type: "string", description: "Base64 PNG before (op: diff)" },
+          after: { type: "string", description: "Base64 PNG after (op: diff)" },
+          keywords: {
+            type: "array",
+            items: { type: "string" },
+            description: "English OCR keywords expected on screen",
+          },
+          waitMs: { type: "number", description: "Wait before the after-capture (default 400)" },
+          threshold: { type: "number", description: "Per-channel diff tolerance 0-255 (default 24)" },
+        },
+        required: [],
       },
     },
   },

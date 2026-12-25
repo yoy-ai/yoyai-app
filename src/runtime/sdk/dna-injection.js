@@ -28,22 +28,18 @@ function buildDnaInjection({ text, thinkDepth }) {
   let _dnaInjection = "";
   // Explicit Deep/Ultra selection overrides the simple-message gate (2026-12-05 P3).
   const _gateSimple = _isSimpleMsg && thinkDepth < 2;
-  if (thinkDepth === 3 && !_gateSimple) {
-    // 💎 ULTRA — Enforced verification (2 passes) + deep framing
+  if (thinkDepth >= 2 && !_gateSimple) {
+    // 🔥 DEEP THINK (top tier since Ultra was removed 2026-12-21) —
+    // interpretation frame + clarification + research nudge + enforced verification (2 passes)
     _dnaInjection =
-      "\n[💎 ULTRA THINK ACTIVE — maximum depth reasoning engaged.\n" +
-      "Address the user's REAL problem, not just surface symptoms.\n" +
-      "Use all available tools to verify your work — syntax checks, tests, web searches.\n" +
-      "Consider: What assumption, if wrong, invalidates your entire response?\n" +
-      "Then give your response with maximum depth.]\n" +
-      (buildVerificationPrompt(3, "general") || "");
-  } else if (thinkDepth === 2 && !_gateSimple) {
-    // 🔥 DEEP THINK — Interpretation frame + clarification + research nudge
-    _dnaInjection =
-      "\n[🔥 DEEP THINK ACTIVE — apply maximum depth and structured reasoning. " +
+      "\n[🔥 DEEP THINK ACTIVE — maximum depth reasoning engaged. " +
       "Open your response with one sentence stating your interpretation of the user's real goal (so they can correct it if wrong). " +
       "If the request is genuinely ambiguous in a way that changes the answer, FINISH ALL the work with best judgment first, then add ONE brief clarifying question at the very end — never stop early to wait for an answer. " +
-      "If this involves research or fact-gathering, use the research_topic tool with depth='deep' for comprehensive results.]\n" +
+      "If this involves research or fact-gathering, use the research_topic tool with depth='deep' for comprehensive results. " +
+      "Address the user's REAL problem, not just surface symptoms. " +
+      "Use all available tools to verify your work — syntax checks, tests, web searches. " +
+      "Consider: What assumption, if wrong, invalidates your entire response? " +
+      "Then give your response with maximum depth.]\n" +
       (buildVerificationPrompt(2, "general") || "");
   } else if (thinkDepth === 1) {
     // 🧠 THINK — Enforced pre-task checklist

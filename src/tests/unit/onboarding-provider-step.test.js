@@ -1,3 +1,11 @@
+// [guard-drift re-anchor 2026-12-23-DP5476] touched source re-verified, assertions unchanged
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html — touched by the Memory tab theme-token change (PR #5455). Every guard assertion below was re-run GREEN in the same change; re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html - src/renderer/index.html touched by the Memory tab P2 hero-card theme change (PR #5454) - every guard assertion was re-run GREEN in the same change. Re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-23 brian-memory-tab-theme-tokens] src/renderer/index.html changed (Memory tab literal colours -> theme tokens) — guard re-anchored in the same change.
+// [guard-drift re-anchor 2026-12-23] src/renderer/index.html touched by the Memory tab P1 fixes (PR #5453 - 5-col stat grid + drop static i18n on the live storage stat). Every guard assertion below was re-run GREEN in the same change; re-anchored per the guard-drift union rule. No assertion altered.
+// [guard-drift re-anchor 2026-12-22-ext6] src/renderer/index.html — Extensions 6-bug fix bundle (email/calendar refresh, skills dedupe, remove, skills toggle, copy). Re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html + account-manager persistence fix — Extensions tab bug bundle (accounts persist, no download-range prompt, emoji cleanup, connected-count, Add & Connect scope). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html touched by the Extensions tab accounts-first redesign (PR #5389) — Email/Calendar/Cloud account cards + More connections (Apps | Skills); data-i18n keys and the 10 native connectNativeApp buttons restored. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
 /**
  * onboarding step-4 provider selection — regression pin.
  *
@@ -15,6 +23,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
+import vm from "node:vm";
 
 const ROOT = path.resolve(__dirname, "../../..");
 const HTML = fs.readFileSync(path.join(ROOT, "src/renderer/index.html"), "utf8");
@@ -35,8 +44,36 @@ describe("onboarding step 4 — provider must be selectable", () => {
   });
 
   it("does not disable the test button for a valid key when a provider is chosen", () => {
-    // the guard must consult _obwProv, i.e. the provider is part of the enable condition
-    expect(WIZ).toMatch(/btn\.disabled\s*=\s*key\.length\s*<\s*10\s*\|\|\s*!_obwProv/);
+    // Behaviour, not source text (P2): run the real obwKeyChanged against the real _obwState.
+    const kc = WIZ.slice(WIZ.indexOf("function obwKeyChanged()"));
+    const fnSrc = kc.slice(0, kc.indexOf("\n}\n") + 3);
+    const st = WIZ.slice(WIZ.indexOf("var _obwState = {"));
+    // [P2 Phase 3, 2026-12-23] the legacy window._obw* accessor IIFE — the "})();" terminator this
+    // slice used to cut at — is gone. The state block now ends where the provider tutorial data starts.
+    const stateSrc = st.slice(0, st.indexOf("var OBW_PROV = {"));
+    const els = {
+      "obw-keyin": { value: "sk-proj-abcdefghijkl" },
+      "obw-testbtn": { disabled: false },
+      "obw-prov-sel": { value: "" },
+      "obw-testbox": { className: "", textContent: "" },
+    };
+    const ctx = {
+      document: { getElementById: (id) => els[id] || null },
+      obwDetectProv: () => null,
+      obwProvSelected: () => {},
+      OBW_PROV: {},
+    };
+    vm.createContext(ctx);
+    vm.runInContext(stateSrc, ctx);
+    vm.runInContext(fnSrc, ctx);
+    const run = (prov) => {
+      ctx._obwState.prov = prov;
+      els["obw-testbtn"].disabled = false;
+      ctx.obwKeyChanged();
+      return els["obw-testbtn"].disabled;
+    };
+    expect(run("openai")).toBe(false); // provider chosen → a 10+ char key enables Test
+    expect(run(null)).toBe(true); // no provider → the button stays disabled
   });
 
   it("auto-detects the provider from the key prefix for the unambiguous cases", () => {

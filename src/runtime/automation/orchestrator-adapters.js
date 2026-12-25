@@ -194,6 +194,7 @@ function withBeforeCapture(handler, actionVerifier, logger = null) {
  * @param {Function} [deps.ingest]        override failure-patterns ingest (tests)
  * @param {Function} [deps.markRecovered] override failure-patterns recovery (tests)
  * @param {Function} [deps.onSuccess]     extra recipe hook after a verified success
+ * @param {Function|object} [deps.judge]  goal-level completion judge (see completion-judge-adapter.js)
  * @param {object} [deps.logger]          logger with debug()
  * @param {object} [deps.metrics]         metrics with record()
  * @returns {{orchestrator: object, wrap: Function}}
@@ -210,6 +211,7 @@ function createWiredOrchestrator(deps = {}) {
       onSuccess: deps.onSuccess,
       logger: deps.logger,
     }),
+    judge: deps.judge,
     logger: deps.logger,
     metrics: deps.metrics,
   });

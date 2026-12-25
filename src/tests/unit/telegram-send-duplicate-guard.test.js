@@ -183,7 +183,10 @@ describe("P2-15 — wiring source guards", () => {
   it("both files stay under the r37 G5 red line", () => {
     // [re-anchor 2026-12-16, PR site-consent-one-tap] telegram.js touched: the
     // "always"/"once" tap outcomes are now handled in _handleConsentCallback.
-    // Measured 38298 bytes (< 40960, 2662 headroom) — red line still holds.
+    // Measured 39785 bytes (< 40960, 1175 headroom) — red line still holds.
+    // [2026-12-24 re-anchor, Grace] draft card Edit/Next wiring (+145 B) -> 39785 B.
+    // [2026-12-23 re-anchor, Grace] enquiry-watch + secure-input/reply-card wiring -> 39640 B; red line still holds.
+    // re-anchor 2026-12-20: telegram.js slash whitelist gained regenerate|retry|tokenstats (+52 B).
     expect(fs.statSync(path.join(__dirname, "../../chatroom/telegram.js")).size).toBeLessThan(40960);
     expect(fs.statSync(path.join(__dirname, "../../chatroom/telegram-media-methods.js")).size).toBeLessThan(40960);
   });

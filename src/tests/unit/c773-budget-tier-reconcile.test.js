@@ -1,4 +1,6 @@
+// [guard-drift re-anchor 2026-12-21] src/runtime/sdk/gs-history-compression.js touched by CTX-V3 W3-1 (two-tier safety net: S1 90% Zone-3 trim then S2) — this guard was re-run green in the same change; re-anchored per the guard-drift union rule.
 // c773-budget-tier-reconcile.test.js
+// [re-anchor 2026-12-21] CTX-V3 (PR #5317): gs-history-compression.js profile-path read (config.context.profile) changed — c773 pin re-verified, internal-spend strings intact.
 // C773 (2026-11-12): the triple budget-block root cause chain —
 //   1. Persisted usage.json tier ("free", written at cycle creation) was never
 //      reconciled with runtime config → a machine with 6 BYO keys stayed gated

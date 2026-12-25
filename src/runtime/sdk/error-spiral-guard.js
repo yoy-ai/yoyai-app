@@ -66,9 +66,28 @@ function checkErrorSpiral({ _consecutiveErrorSteps, _errorNudgesSent, ERROR_LOOP
         " consecutive error steps — injected strategy-change instruction.";
     }
   }
-  if (_consecutiveErrorSteps >= ERROR_LOOP_THRESHOLD) {
-    decision.abort = true;
-    decision.abortLog = `[SDK:Agent] ⚠️ Error loop detected — ${_consecutiveErrorSteps} consecutive all-error steps. Aborting early to save tokens.`;
+  // [2026-12-24 ROOT FIX — Boss directive] Never self-abort the turn. Reaching
+  // ERROR_LOOP_THRESHOLD used to set abort=true and kill the run ("Aborting early
+  // to save tokens"). Boss: the run must only stop when the LM stops or the user
+  // stops it — hard-coded stops deliver the "I stopped part-way…" message.
+  // At the threshold we send ONE escalation nudge (nudge #3) and keep stepping;
+  // identical failing calls are already blocked by the repeat-guard.
+  if (_consecutiveErrorSteps >= ERROR_LOOP_THRESHOLD && _errorNudgesSent < 3) {
+    decision.nudgesSent = _errorNudgesSent + 1;
+    decision.message = {
+      role: "user",
+      content:
+        "[SYSTEM STRATEGY ESCALATION 3/3] " +
+        _consecutiveErrorSteps +
+        " consecutive steps have all failed. Repeating this will not work. Stop the current approach " +
+        "completely: pick a different tool/path, or tell the user plainly what is blocking and what you tried.",
+    };
+    decision.logLine =
+      "[SDK:Agent] 🔄 Error-spiral escalation " +
+      decision.nudgesSent +
+      "/3 at " +
+      _consecutiveErrorSteps +
+      " consecutive error steps (no abort — Boss 2026-12-24).";
   }
 
   return decision;

@@ -186,25 +186,40 @@ module.exports = [
     type: "function",
     function: {
       name: "create_3d_model",
-      description: "Create 3D models (geometric shapes) as GLB/STL/OBJ. trimesh, no GPU.",
+      description:
+        "Create 3D models as GLB/STL/OBJ. Pass `script` (Bob-Pipe) to use the Bob engine: per-part checks (watertight/volume/bbox) + a path-traced cover PNG. Call with spec:'cli' first to read the Bob-Pipe language. Without `script` it falls back to the simple trimesh keyword path (e.g. 'box 2x1x3').",
       parameters: {
         type: "object",
         properties: {
           description: {
             type: "string",
-            description: "What to create (e.g. 'box 2x1x3', 'sphere r=2')",
+            description: "What to create (e.g. 'box 2x1x3', 'sphere r=2'). Optional when script is given.",
           },
           format: {
             type: "string",
-            enum: ["glb", "gltf", "stl", "obj"],
+            enum: ["glb", "gltf", "stl", "obj", "3mf"],
             description: "Output format (default glb)",
           },
           output_path: {
             type: "string",
             description: "Optional output path",
           },
+          script: {
+            type: "string",
+            description:
+              "Bob-Pipe source (Bob engine). Z up, metres, degrees. e.g. 'box(1,0.8,0.04) | bevel(vertical, 0.05) | mat(\"walnut\")'. Errors come back with line/column + the fix — read them and retry.",
+          },
+          render_cover: {
+            type: "boolean",
+            description: "When a script is given, also render a cover PNG next to the model (default true).",
+          },
+          spec: {
+            type: "string",
+            description:
+              "Return the Bob-Pipe language reference instead of creating a model. Omit the topic for the core language; topics: materials|scene|anim|rig|sculta|cli|all.",
+          },
         },
-        required: ["description"],
+        required: [],
       },
     },
   },

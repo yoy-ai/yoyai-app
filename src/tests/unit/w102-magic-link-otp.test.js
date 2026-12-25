@@ -17,7 +17,7 @@ const { SignupFunnel } = require("../../account/signup-funnel.js");
 
 const BASE = "https://example.supabase.co";
 const ANON = "anon-key";
-const EMAIL = "Andy@Example.COM";
+const EMAIL = "user@example.com";
 
 /** Minimal Response stand-in — _safeFetch only needs ok/status/headers/json. */
 function mockRes({ ok = true, status = 200, body = {}, headers = {} } = {}) {
@@ -57,7 +57,7 @@ afterEach(() => {
 // ── Email helpers ──────────────────────────────────────────────────────────
 describe("W102 — email normalisation and validation", () => {
   it("trims and lowercases for comparison", () => {
-    expect(SupabaseClient.normaliseEmail("  Andy@Example.COM ")).toBe("andy@example.com");
+    expect(SupabaseClient.normaliseEmail("  user@example.com ")).toBe("user@example.com");
   });
 
   it("returns empty string for non-strings (never throws)", () => {
@@ -109,11 +109,11 @@ describe("W102 — sendMagicLink", () => {
     const out = await newClient().sendMagicLink(EMAIL);
 
     expect(out.ok).toBe(true);
-    expect(out.email).toBe("andy@example.com");
+    expect(out.email).toBe("user@example.com");
     expect(sentUrl(fetchMock)).toBe(`${BASE}/auth/v1/otp`);
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
     expect(fetchMock.mock.calls[0][1].headers.apikey).toBe(ANON);
-    expect(sentBody(fetchMock).email).toBe("andy@example.com");
+    expect(sentBody(fetchMock).email).toBe("user@example.com");
   });
 
   it("enables lazy registration by default (offer, not a wall)", async () => {
@@ -220,8 +220,8 @@ describe("W102 — sendMagicLink", () => {
     fetchMock.mockResolvedValue(mockRes({ ok: false, status: 400, body: { msg: "nope" } }));
     await newClient().sendMagicLink(EMAIL);
     const logged = vi.mocked(console.error).mock.calls.flat().join(" ");
-    expect(logged).not.toContain("andy@example.com");
-    expect(logged).toContain("a***@example.com");
+    expect(logged).not.toContain("user@example.com");
+    expect(logged).toContain("u***@example.com");
   });
 
   it("survives a body that is not JSON", async () => {
@@ -244,7 +244,7 @@ describe("W102 — verifyOtp", () => {
   const session = {
     access_token: "at-123",
     refresh_token: "rt-456",
-    user: { id: "u-1", email: "andy@example.com" },
+    user: { id: "u-1", email: "user@example.com" },
   };
 
   it("exchanges a link token for a session and adopts it", async () => {
@@ -256,11 +256,11 @@ describe("W102 — verifyOtp", () => {
     expect(out.user.id).toBe("u-1");
     expect(client.accessToken).toBe("at-123");
     expect(client.refreshToken).toBe("rt-456");
-    expect(client.user.email).toBe("andy@example.com");
+    expect(client.user.email).toBe("user@example.com");
     expect(sentUrl(fetchMock)).toBe(`${BASE}/auth/v1/verify`);
     expect(sentBody(fetchMock)).toEqual({
       type: "magiclink",
-      email: "andy@example.com",
+      email: "user@example.com",
       token: "tok-abc",
     });
   });

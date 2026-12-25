@@ -63,6 +63,24 @@ function registerWorkspaceWatcher(ctx) {
             return;
           }
           const buf = fs.readFileSync(filePath);
+          // [2026-12-25 FIX] html/text were hardcoded "" here, so every deliverable that
+          // arrived through the workspace output watcher (agent-built DOCX/XLSX/PPTC via
+          // create_document, python-docx …) rendered the bare "Document ready — click Open
+          // to view" placeholder instead of a real inline preview — while the relay path
+          // (_extractRichCard) showed a preview for the same file. Extract the same card
+          // here so both delivery paths render identically.
+          let _card = null;
+          try {
+            _card = await require("../chatroom/relay-utils")._extractRichCard(
+              path.extname(name).toLowerCase(),
+              buf,
+              filePath,
+            );
+          } catch (_cardErr) {
+            logger.debug("[OutputWatcher] rich card extract failed:", _cardErr.message);
+          }
+          const _cardHtml = (_card && _card.html) || "";
+          const _cardText = (_card && _card.text) || "";
           for (const win of BrowserWindow.getAllWindows()) {
             if (!win || win.isDestroyed()) continue;
             win.webContents.send("rich-card-ready", {
@@ -71,8 +89,8 @@ function registerWorkspaceWatcher(ctx) {
               title: name,
               ext: path.extname(name).slice(1).toLowerCase(),
               size: buf.length,
-              html: "",
-              text: "",
+              html: _cardHtml,
+              text: _cardText,
             });
           }
           try {

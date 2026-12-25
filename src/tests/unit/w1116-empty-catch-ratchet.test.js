@@ -45,7 +45,11 @@ const SRC_DIR = path.join(SRC_ROOT, "src");
 
 // Not production source: test trees, vendored code, and fixture corpora. A
 // catch in a fixture is test data, not swallowed production failure.
-const EXCLUDED_DIRS = new Set(["node_modules", "tests", "__tests__", "fixtures"]);
+// [2026-12-24] "vendor" added — the comment above already declared vendored code
+// out of scope, but the set omitted it: three.min.js (vendored third-party, MIT)
+// ships one upstream empty catch we cannot edit. Third-party bytes are not our
+// swallow debt; keep them out of the ratchet instead of raising a ceiling for them.
+const EXCLUDED_DIRS = new Set(["node_modules", "tests", "__tests__", "fixtures", "vendor"]);
 
 const BASELINE_TOTAL = 351; // -1: 2026-11-19 16:06 beat - chatroom/telegram-offset-checkpoint.js:59 save-failure empty catch -> bounded logger.debug, widened to a real defect: the payload was written straight to the FINAL path, so a torn write left invalid JSON which _loadOffsetCheckpoint reads as "fresh start" (phantom replay returns silently). Save is now tmp+rename via chatroomFs.renameSync. 356 - 2: 2026-11-19 11:52 beat — src/runtime/util/optional-module.js:39 tryRequireFrom layout-probe catch routed to bounded YOY_DEBUG console.warn (worktree-zone.js:38 sibling style); prior -1: 2026-11-18 08:11 beat — action-verifier.js:397 nut.js-fork optional require empty catch routed to bounded YOY_DEBUG console.warn (sibling style); prior -1 was 17th echo-guard URL-ref; -1: 2026-11-18 21:10 beat — main/worktree-zone.js:38 .git probe catch routed to bounded YOY_DEBUG console.warn (same style)
 
@@ -69,6 +73,7 @@ const BASELINE = {
   "src/ai/archive-extractor/cad-bim.js": 1,
   "src/app-control/harnesses/calculator.js": 1,
   "src/app-control/index.js": 4,
+  "src/calendar/calendar-sync-background.js": 2, // [2026-12-22 declared delta] #5372 added the periodic background refresh tick — 2 deliberate swallow sites that must never throw from a timer: the outer tick guard ("never throw out of a background tick") and stop()'s non-fatal catch. Bounded: ceiling 2, no growth allowed.
   "src/capability-probe.js": 3,
   "src/chatroom-init.js": 1,
   "src/chatroom/matrix.js": 1,
@@ -88,7 +93,6 @@ const BASELINE = {
   "src/email/attachment-extractor.js": 1,
   "src/email/email-memory.js": 2,
   "src/email/email-semantic.js": 1,
-  "src/email/voice-learning.js": 1,
   "src/init-subsystems.js": 1,
   "src/installer/tier1.js": 1,
   "src/integrations/connectors/gmail.js": 1,
@@ -101,7 +105,9 @@ const BASELINE = {
   "src/ipc/ai-engine-handlers.js": 3,
   "src/ipc/backup-handlers.js": 2,
   "src/ipc/browser-sensor-handlers.js": 1,
-  "src/ipc/email-handlers-sync-oauth.js": 3,
+  // 2026-12-22: +1 deliberate — post-sync email-memory index self-heal probes
+  // stats() inside a best-effort catch so a memory failure can never fail the sync.
+  "src/ipc/email-handlers-sync-oauth.js": 4,
   "src/ipc/email-handlers.js": 3,
   "src/ipc/file-shell-handlers.js": 2,
   "src/ipc/integration-oauth-handlers.js": 2,
@@ -192,8 +198,10 @@ const BASELINE = {
   "src/runtime/scheduler/lifecycle-family.js": 1,
   "src/runtime/sdk/aco.js": 1,
   "src/runtime/sdk/agent-helpers-provider-state.js": 2,
-  "src/runtime/sdk/agent-helpers.js": 1, // [2026-12-09 declared delta, ceiling unchanged] +7L: the hub-mirror noise check reuses the admission gate marker (a scheduled-task firing was mirrored as a lesson) — no catch added, AST count is still 1
+  "src/runtime/sdk/agent-helpers.js": 1, // [2026-12-24 declared delta, ceiling unchanged] terminal-quota matcher now includes credit_balance_exhausted / no credits remaining / insufficient_quota (OpenAI dead-key wording) — no catch added, AST count is still 1
+  // [2026-12-09 declared delta, ceiling unchanged] +7L: the hub-mirror noise check reuses the admission gate marker (a scheduled-task firing was mirrored as a lesson) — no catch added, AST count is still 1
   // previous delta, same day: +2L re-export of getParkedProbeTargets (background parked-key probe, Boss directive) — no catch added, the count is still 1
+  // [2026-12-19 declared delta, ceiling unchanged] −84L: _friendlyError's nine bespoke "Error: ⚠️ …" early branches deleted (launch policy 2026-12-13 — user-facing-failure.js is the ONE owner of user-visible failure strings) — no catch added, AST count is still 1
   "src/runtime/sdk/api-error-dump.js": 1,
   "src/runtime/sdk/cascade-failover.js": 1,
   "src/runtime/sdk/context-cap-registry.js": 1,
@@ -410,6 +418,19 @@ describe("empty-catch debt may not grow", () => {
     const grown = Object.keys(counts)
       .filter((f) => counts[f] > (BASELINE[f] || 0))
       .map((f) => `${f}: ${counts[f]} > ceiling ${BASELINE[f] || 0}`);
+    // [2026-12-23 P4] The refusal used to be a bare "X > ceiling Y" — correct,
+    // but without a next step it fired 16x in 3 days. Name the two legal moves.
+    if (grown.length) {
+      console.error(
+        "NEXT STEP (pick one, then re-run this test):\n" +
+          "  1. Make the catch real — log it through the one owner (diag-trail) or a " +
+          "`global.YOY_DEBUG` guarded console line; a bare catch is what this gate counts.\n" +
+          "  2. If the swallow is INTENTIONAL and must never throw, declare the delta in " +
+          "BASELINE with a comment saying WHY (see the 2026-12-22 calendar entry for the shape) " +
+          "AND raise the file's ceiling in the same edit.\n" +
+          "Re-sending the same code cannot pass this gate — one of the two moves is required.",
+      );
+    }
     expect(grown).toEqual([]);
   });
 

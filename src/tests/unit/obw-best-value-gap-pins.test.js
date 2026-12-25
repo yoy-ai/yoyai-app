@@ -129,6 +129,18 @@ test("G2b every DEFAULT_MODELS provider: pick exists iff a qualifying candidate 
 });
 
 /* ── G3: the DOM layer must not resurrect the flagship via the list[0] fallback ── */
+/** The wizard's REAL state block (P2 single owner) — seeded into the vm so this harness
+    drives the same state object the app does instead of hand-mirroring loose globals. */
+function stateBlockSource() {
+  const start = WIZ_SRC.indexOf("var _obwState = {");
+  assert.ok(start > -1, "onboarding-wizard.js must define the _obwState single owner");
+  // [P2 Phase 3, 2026-12-23] the legacy window._obw* accessor IIFE — the "})();" terminator this
+  // slice used to cut at — is gone. The state block now ends where the provider tutorial data starts.
+  const end = WIZ_SRC.indexOf("var OBW_PROV = {", start);
+  assert.ok(end > start, "the _obwState block must be closed by the next top-level block");
+  return WIZ_SRC.slice(start, end);
+}
+
 function runPopulate(list) {
   const opts = [];
   const sel = {
@@ -149,11 +161,12 @@ function runPopulate(list) {
   };
   const ctx = vm.createContext({
     document,
-    _obwProv: "openai",
     pickBestValueModel,
     getSurfaceModels: () => list,
     DEFAULT_MODELS: { openai: list },
   });
+  vm.runInContext(stateBlockSource(), ctx); // P2: the real single state owner
+  ctx._obwState.prov = "openai";
   vm.runInContext(
     extractFn(WIZ_SRC, "obwModelsFor") +
       "\n" +

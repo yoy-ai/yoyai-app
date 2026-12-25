@@ -4,37 +4,51 @@
  * safety, DELETE explicit-retraction-only, kill switch, fail-open, purity.
  * Vitest globals (describe/it/expect) — per vitest.config.js globals:true.
  */
-const { KILL_SWITCH_ENV, SINGLE_VALUED_PREDICATES, factOpsEnabled, classifyIncoming, _normalize, _isSingleValuedPredicate } = require("../../memory-dci-pure/fact-ops.js");
+const {
+  KILL_SWITCH_ENV,
+  SINGLE_VALUED_PREDICATES,
+  factOpsEnabled,
+  classifyIncoming,
+  _normalize,
+  _isSingleValuedPredicate,
+} = require("../../memory-dci-pure/fact-ops.js");
 
-const EMAIL_FACT = { key: "f-001", subject: "Andy Tse", object: "email is andy@liteco.com.au", category: "contact" };
+const EMAIL_FACT = { key: "f-001", subject: "Andy Tse", object: "email is user@example.com", category: "contact" };
 const CITY_FACT = { key: "f-010", subject: "Andy Tse", object: "lives in Sydney", category: "home" };
-const PROJECT_FACT = { key: "f-020", subject: "Andy Tse", object: "works on YOY AI assistant", category: "work_project" };
+const PROJECT_FACT = {
+  key: "f-020",
+  subject: "Andy Tse",
+  object: "works on YOY AI assistant",
+  category: "work_project",
+};
 
 describe("fact-ops: NOOP (identical restatement)", () => {
   it("same subject + same object (normalized) ⇒ NOOP with existingKey", () => {
-    const r = classifyIncoming({ subject: "andy tse", object: "email is andy@liteco.com.au" }, [EMAIL_FACT]);
+    const r = classifyIncoming({ subject: "andy tse", object: "email is user@example.com" }, [EMAIL_FACT]);
     expect(r.op).toBe("NOOP");
     expect(r.existingKey).toBe("f-001");
     expect(r.reason).toMatch(/identical restatement/i);
   });
 
   it("normalization: case + whitespace + trailing period still NOOP", () => {
-    const r = classifyIncoming({ subject: "  ANDY   TSE ", object: "Email is Andy@Liteco.com.au. " }, [EMAIL_FACT]);
+    const r = classifyIncoming({ subject: "  ANDY   TSE ", object: "Email is user@example.com. " }, [EMAIL_FACT]);
     expect(r.op).toBe("NOOP");
   });
 
   it("NOOP never mutates inputs (purity)", () => {
-    const incoming = { subject: "Andy Tse", object: "email is andy@liteco.com.au" };
+    const incoming = { subject: "Andy Tse", object: "email is user@example.com" };
     const before = JSON.stringify(EMAIL_FACT);
     classifyIncoming(incoming, [EMAIL_FACT]);
     expect(JSON.stringify(EMAIL_FACT)).toBe(before);
-    expect(incoming).toEqual({ subject: "Andy Tse", object: "email is andy@liteco.com.au" });
+    expect(incoming).toEqual({ subject: "Andy Tse", object: "email is user@example.com" });
   });
 });
 
 describe("fact-ops: UPDATE (single-valued supersede)", () => {
   it("same subject + same predicate + singleValued ⇒ UPDATE with supersededKeys", () => {
-    const r = classifyIncoming({ subject: "Andy Tse", object: "lives in Melbourne" }, [CITY_FACT], { singleValued: true });
+    const r = classifyIncoming({ subject: "Andy Tse", object: "lives in Melbourne" }, [CITY_FACT], {
+      singleValued: true,
+    });
     expect(r.op).toBe("UPDATE");
     expect(r.supersededKeys).toEqual(["f-010"]);
     expect(r.reason).toMatch(/single-valued/);
@@ -47,7 +61,9 @@ describe("fact-ops: UPDATE (single-valued supersede)", () => {
 
   it("UPDATE predicate keying: leading-4-words approximation", () => {
     const oldFacts = [{ key: "k1", subject: "Andy", object: "current role is engineer" }];
-    const r = classifyIncoming({ subject: "Andy", object: "current role is founder" }, oldFacts, { singleValued: true });
+    const r = classifyIncoming({ subject: "Andy", object: "current role is founder" }, oldFacts, {
+      singleValued: true,
+    });
     expect(r.op).toBe("UPDATE");
     expect(r.supersededKeys).toEqual(["k1"]);
   });
@@ -74,7 +90,9 @@ describe("fact-ops: DELETE (explicit retraction only)", () => {
   });
 
   it("by fact object match ⇒ DELETE", () => {
-    const r = classifyIncoming(null, [EMAIL_FACT], { delete: { subject: "Andy Tse", object: "email is andy@liteco.com.au" } });
+    const r = classifyIncoming(null, [EMAIL_FACT], {
+      delete: { subject: "Andy Tse", object: "email is user@example.com" },
+    });
     expect(r.op).toBe("DELETE");
   });
 
@@ -85,7 +103,9 @@ describe("fact-ops: DELETE (explicit retraction only)", () => {
   });
 
   it("DELETE is never inferred from contradiction-looking input", () => {
-    const r = classifyIncoming({ subject: "Andy Tse", object: "lives in Melbourne" }, [CITY_FACT], { singleValued: true });
+    const r = classifyIncoming({ subject: "Andy Tse", object: "lives in Melbourne" }, [CITY_FACT], {
+      singleValued: true,
+    });
     expect(r.op).toBe("UPDATE"); // not DELETE — retraction must be explicit
   });
 });
@@ -94,7 +114,7 @@ describe("fact-ops: kill switch + fail-open", () => {
   it("YOY_FACT_OPS=off ⇒ legacy passthrough ADD for everything", () => {
     process.env[KILL_SWITCH_ENV] = "off";
     expect(factOpsEnabled()).toBe(false);
-    const r = classifyIncoming({ subject: "andy tse", object: "email is andy@liteco.com.au" }, [EMAIL_FACT]);
+    const r = classifyIncoming({ subject: "andy tse", object: "email is user@example.com" }, [EMAIL_FACT]);
     expect(r.op).toBe("ADD");
     expect(r.reason).toMatch(/kill-switch/i);
     delete process.env[KILL_SWITCH_ENV];
@@ -114,8 +134,12 @@ describe("fact-ops: kill switch + fail-open", () => {
 
 describe("fact-ops: baseline alignment (real-corpus semantics)", () => {
   it("email 14x restatement pattern ⇒ all NOOP (not 14 duplicates)", () => {
-    const corpus = Array.from({ length: 14 }, (_, i) => ({ key: `f-${i}`, subject: "Andy Tse", object: "email is andy@liteco.com.au" }));
-    const r = classifyIncoming({ subject: "andy tse", object: "email is andy@liteco.com.au" }, corpus);
+    const corpus = Array.from({ length: 14 }, (_, i) => ({
+      key: `f-${i}`,
+      subject: "Andy Tse",
+      object: "email is user@example.com",
+    }));
+    const r = classifyIncoming({ subject: "andy tse", object: "email is user@example.com" }, corpus);
     expect(r.op).toBe("NOOP");
   });
 
@@ -137,7 +161,13 @@ describe("fact-ops: NOOP predicate identity (PRED-GUARD)", () => {
   // Real-corpus collision class (2026-11-08 scan, 79 files / 1113 facts):
   // 44 same-subject+object pairs with DIFFERENT predicates. Deduping them
   // silently drops distinct facts on the production ingest path.
-  const INJURY_HAD = { key: "i-001", subject: "Melanie", predicate: "had", object: "an injury in September", category: "health" };
+  const INJURY_HAD = {
+    key: "i-001",
+    subject: "Melanie",
+    predicate: "had",
+    object: "an injury in September",
+    category: "health",
+  };
 
   it("same subject+object but DIFFERENT predicate ⇒ ADD (never silently dropped)", () => {
     const r = classifyIncoming(
@@ -158,10 +188,9 @@ describe("fact-ops: NOOP predicate identity (PRED-GUARD)", () => {
   });
 
   it("incoming WITHOUT predicate vs existing WITH predicate ⇒ legacy subject+object NOOP (cross-shape)", () => {
-    const r = classifyIncoming(
-      { subject: "Melanie", object: "an injury in September", category: "health" },
-      [INJURY_HAD],
-    );
+    const r = classifyIncoming({ subject: "Melanie", object: "an injury in September", category: "health" }, [
+      INJURY_HAD,
+    ]);
     expect(r.op).toBe("NOOP");
   });
 

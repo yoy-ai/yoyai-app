@@ -25,10 +25,19 @@
 
 const DEFAULT_STEP_BUDGET = 120;
 
-/** Read the env cap. Returns null when disabled, else a positive integer. */
+/**
+ * Read the env cap. Returns null when disabled (DEFAULT), else a positive integer.
+ *
+ * [2026-12-24 ROOT FIX — Boss directive] The 120-step cap used to apply by
+ * DEFAULT to every tier, including the unlimited one. That is OUR OWN hard stop:
+ * long research / multi-hour jobs (user: "要等佢行幾個鐘頭") were cut at 120 steps
+ * even when the model was making progress, delivered as "I stopped part-way…".
+ * Boss: never stop the run ourselves unless the LM stops. So the per-turn cap is
+ * now OPT-IN only (explicit YOY_MAX_STEPS_PER_TURN=N); unset = no cap.
+ */
 function readStepBudgetEnv() {
   const raw = process.env.YOY_MAX_STEPS_PER_TURN;
-  if (raw === undefined || raw === null || String(raw).trim() === "") return DEFAULT_STEP_BUDGET;
+  if (raw === undefined || raw === null || String(raw).trim() === "") return null;
   const v = String(raw).trim().toLowerCase();
   if (v === "0" || v === "off" || v === "false" || v === "no" || v === "disabled") return null;
   const n = Number(v);

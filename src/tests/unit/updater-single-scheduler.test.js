@@ -7,7 +7,7 @@
  *   A. src/main/boot-telemetry.js -> dualUpdater.startPeriodicCheck()
  *      boot + exactly 60 s, then every 24 h. Fixed timing, no jitter.
  *   B. src/main/whenready-autoupdate.js -> registerAutoUpdate()
- *      boot 30–90 s jitter, a per-device random minute inside 09:00–23:00,
+ *      boot 1.5 s fixed (immediate-check directive 2026-12-22), a per-device random minute inside 09:00–23:00,
  *      and 6 h ± 30 min. This is the anti-update-storm design: every device
  * checks at a DIFFERENT time so a fleet never hammers the feed at once.
  *
@@ -163,7 +163,10 @@ describe("one update scheduler — boot-telemetry wires the updater, it does not
     const scheduledChecks = AUTOUPDATE_SRC.match(/dualUpdater\.checkForUpdates\(\)/g) || [];
     // startup + daily + interval — the three staggered chains
     expect(scheduledChecks).toHaveLength(3);
-    expect(AUTOUPDATE_SRC).toMatch(/30 \+ Math\.random\(\) \* 60/);
+    // Boss directive 2026-12-22: startup check is immediate (fixed 1500ms),
+    // the old 30–90s startup jitter must NOT come back.
+    expect(AUTOUPDATE_SRC).toMatch(/1500,\s*\n\s*generation,/);
+    expect(AUTOUPDATE_SRC).not.toMatch(/30 \+ Math\.random\(\) \* 60/);
     expect(AUTOUPDATE_SRC).toMatch(/_minuteOfDay/);
     expect(AUTOUPDATE_SRC).toMatch(/5\.5 \* 60 \+ Math\.random\(\) \* 60/);
   });

@@ -462,8 +462,10 @@ async function _loadDigestSettingsIntoWizard() {
     const s = await window.YOY.emailMemory.getDigestSettings();
     const freq = document.getElementById("digest-freq");
     const time = document.getElementById("digest-time");
-    if (freq) freq.value = s.frequency || "daily";
+    const timesEl = document.getElementById("digest-times");
+    if (freq) freq.value = s.frequency || "four";
     if (time) time.value = s.timeOfDay || "08:00";
+    if (timesEl && Array.isArray(s.times) && s.frequency === "custom") timesEl.value = s.times.join(", ");
   } catch (_) { /* best-effort probe: no saved digest settings yet — wizard keeps built-in defaults; optional; non-fatal; safe to ignore */ }
   _renderEmailAccounts();
   const _btn = document.getElementById("email-accounts-refresh");
@@ -472,10 +474,20 @@ async function _loadDigestSettingsIntoWizard() {
 
 async function saveDigestSettings() {
   try {
-    const freq = document.getElementById("digest-freq")?.value || "daily";
+    const freq = document.getElementById("digest-freq")?.value || "four";
     const time = document.getElementById("digest-time")?.value || "08:00";
-    const s = await window.YOY.emailMemory.saveDigestSettings({ frequency: freq, timeOfDay: time });
-    showToast("\u2705 Briefing saved — " + (s.frequency === "off" ? "off" : s.frequency + " @ " + s.timeOfDay), "success");
+    const rawTimes = (document.getElementById("digest-times")?.value || "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const payload = { frequency: freq, timeOfDay: time };
+    if (freq === "custom" && rawTimes.length) payload.times = rawTimes;
+    const s = await window.YOY.emailMemory.saveDigestSettings(payload);
+    showToast(
+      "\u2705 Briefing saved — " +
+        (s.frequency === "off" ? "off" : (Array.isArray(s.times) && s.times.length ? s.times.join(" · ") : s.timeOfDay)),
+      "success",
+    );
   } catch (e) {
     showToast("Save error: " + e.message, "error");
   }

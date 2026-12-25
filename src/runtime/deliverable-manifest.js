@@ -255,6 +255,14 @@ function _matchForManifest(m, ctx) {
     _logTelemetry("reuse-path-mismatch", { slug: m.slug });
     return null;
   }
+  // [W-DEDUP 2026-12-21] SAME outPath === the caller is UPDATING that very file
+  // in place. That is exactly what the "reuse" message below tells them to do,
+  // yet returning "reuse" blocked it (force:true was the only way through).
+  // Same-path is an in-place update, not a duplicate: allow it.
+  if (existingPath && ctx.outPath && path.resolve(String(ctx.outPath)) === path.resolve(String(existingPath))) {
+    _logTelemetry("reuse-same-path-inplace", { slug: m.slug });
+    return null;
+  }
   return {
     action: "reuse",
     existingPath,

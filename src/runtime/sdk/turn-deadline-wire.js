@@ -11,7 +11,8 @@ const { createTurnDeadline } = require("./turn-hard-deadline");
 
 // The pre-stream window only: connect + first response. A fetch that takes longer than this is dead (the per-fetch
 // AbortSignal is 10 min, so this is the outer bound for the same window, not a cap on the turn).
-const DEFAULT_MS = 10 * 60 * 1000;
+// [2026-12-24] pre-stream silence 10 min → 20 min (big upload + deep thinking).
+const DEFAULT_MS = 20 * 60 * 1000;
 let _warnFailures = 0; // census-visible accounting for the two best-effort catches below
 let _abortFailures = 0;
 

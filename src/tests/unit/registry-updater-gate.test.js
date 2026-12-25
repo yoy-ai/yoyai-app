@@ -55,7 +55,7 @@ const base = () => ({
 const gate = (reg) => schema.validateRegistry(schema.normalizeRegistry(reg));
 
 describe("registry auto-updater (schema v1 gate)", () => {
-  it("cloud metadata wins, local-only models survive the merge, gate passes", () => {
+  it("cloud metadata wins, new cloud models are added, gate passes", () => {
     const local = base();
     const cloud = base();
     cloud.providers.p.models.a.costIn = 9;

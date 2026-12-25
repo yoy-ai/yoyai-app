@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-23 — fix/rootcause-exec-env-1223] src/tool-handlers/shell-exec-engine-family.js touched (exec-env failure classes blocked); no byte/geometry assertion in this file moved — suite re-run green.
 /**
  * shell-timeout-retry-guard.test.js — P2-4 fleet timeout-loop class fix
  *
@@ -49,32 +50,36 @@ describe("shell timeout retry guard (P2-4)", () => {
     expect(_normalizeTimedCmd(12345)).toBe("12345");
   });
 
-  test.skipIf(process.platform === "win32")( // TODO(windows-variant): unix shell semantics — needs Windows harness variant (Ivan/Jason lane, flagged to Charles)
-  "list_directory expands ~ instead of ENOENT (16 fleet hits/5h)", async () => {
-    // HERMETIC (2026-10-25): the old assertion was `items.some(i => i.name === "YOY")`,
-    // true only on a machine whose home holds a YOY dir — on CI HOME is
-    // /home/runner and it failed. Point HOME at a temp dir with a known marker
-    // instead: that proves ~ maps to the CURRENT home (the real contract) rather
-    // than to one hardcoded path.
-    const tmpHome = mkTmpDir("p24-tilde-home-");
-    fs.mkdirSync(path.join(tmpHome, "YOY-marker"), { recursive: true });
-    const hadHome = "HOME" in process.env;
-    const realHome = process.env.HOME;
-    process.env.HOME = tmpHome; // os.homedir() reads $HOME on POSIX
-    try {
-      const ex = new ToolExecutor({ dataDir: path.join(tmpHome, "p24-tilde-smoke") });
-      const r = await ex._caseFilesMemoryFamily("list_directory", { path: "~" });
-      expect(r.success).toBe(true);
-      expect(r.path).toBe(tmpHome);
-      expect(Array.isArray(r.items)).toBe(true);
-      expect(r.items.some((i) => i.name === "YOY-marker")).toBe(true);
-      const r2 = await ex._caseFilesMemoryFamily("list_directory", { path: "~/" });
-      expect(r2.success).toBe(true);
-    } finally {
-      if (hadHome) process.env.HOME = realHome; else delete process.env.HOME;
-      fs.rmSync(tmpHome, { recursive: true, force: true });
-    }
-  });
+  test.skipIf(process.platform === "win32")(
+    // TODO(windows-variant): unix shell semantics — needs Windows harness variant (Ivan/Jason lane, flagged to Charles)
+    "list_directory expands ~ instead of ENOENT (16 fleet hits/5h)",
+    async () => {
+      // HERMETIC (2026-10-25): the old assertion was `items.some(i => i.name === "YOY")`,
+      // true only on a machine whose home holds a YOY dir — on CI HOME is
+      // /home/runner and it failed. Point HOME at a temp dir with a known marker
+      // instead: that proves ~ maps to the CURRENT home (the real contract) rather
+      // than to one hardcoded path.
+      const tmpHome = mkTmpDir("p24-tilde-home-");
+      fs.mkdirSync(path.join(tmpHome, "YOY-marker"), { recursive: true });
+      const hadHome = "HOME" in process.env;
+      const realHome = process.env.HOME;
+      process.env.HOME = tmpHome; // os.homedir() reads $HOME on POSIX
+      try {
+        const ex = new ToolExecutor({ dataDir: path.join(tmpHome, "p24-tilde-smoke") });
+        const r = await ex._caseFilesMemoryFamily("list_directory", { path: "~" });
+        expect(r.success).toBe(true);
+        expect(r.path).toBe(tmpHome);
+        expect(Array.isArray(r.items)).toBe(true);
+        expect(r.items.some((i) => i.name === "YOY-marker")).toBe(true);
+        const r2 = await ex._caseFilesMemoryFamily("list_directory", { path: "~/" });
+        expect(r2.success).toBe(true);
+      } finally {
+        if (hadHome) process.env.HOME = realHome;
+        else delete process.env.HOME;
+        fs.rmSync(tmpHome, { recursive: true, force: true });
+      }
+    },
+  );
 
   test("source guard: SIGTERM branch uses the detector (not the old static string)", () => {
     const src = fs.readFileSync(path.join(__dirname, "../../tool-handlers/shell-exec-engine-family.js"), "utf8"); // [AME C592] SIGTERM detector branch moved; guard follows

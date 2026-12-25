@@ -120,17 +120,17 @@ function buildChannelConfigured(config) {
   // Unconfigured channels register as inactive (silent noop) to eliminate log noise
   const ch = config.channels || {};
   return {
-    discord: !!(ch.discord?.token || ch.discord?.clientId),
+    discord: !!(ch.discord?.botToken || ch.discord?.token || ch.discord?.clientId),
     whatsapp: !!(ch.whatsapp?.accessToken || ch.whatsapp?.accountSid || ch.whatsapp?.testNumber),
-    slack: !!ch.slack?.token,
-    matrix: !!ch.matrix?.homeserver,
+    slack: !!(ch.slack?.botToken || ch.slack?.token),
+    matrix: !!(ch.matrix?.homeserverUrl || ch.matrix?.homeserver || ch.matrix?.accessToken),
     dingtalk: !!ch.dingtalk?.appKey,
-    line: !!ch.line?.channelAccessToken,
+    line: !!(ch.line?.accessToken || ch.line?.channelAccessToken),
     messenger: !!ch.messenger?.pageAccessToken,
     lark: !!ch.lark?.appId,
     wecom: !!ch.wecom?.corpId,
     zalo: !!ch.zalo?.appId,
-    qq: !!ch.qq?.channelId,
+    qq: !!(ch.qq?.appId || ch.qq?.channelId || ch.qq?.token),
     weixin: !!(ch.weixin?.token || ch.weixin?.accountId),
   };
 }
@@ -275,10 +275,11 @@ function startHeartbeat(relay) {
 }
 
 function appendCrashedTurnNotice(ctx, crashed, nSteps, outcome, savedPaths, lastSteps) {
-  // [P1] Surface to the user — design intent is a one-shot "re-run?" question.
-  // The session-close snapshot proves the daily log is the startup-brief
-  // channel, so append the interruption there: the next turn's DAILY LOG
-  // context shows it and the assistant can ask whether to re-run.
+  // [2026-12-21 Boss policy] A restart must NEVER look like an automatic re-run.
+  // The old comment said the assistant "can ask whether to re-run" — but this
+  // notice is re-injected EVERY turn, so that instruction turned into the
+  // assistant re-raising (and re-running) the dead task on its own. Policy:
+  // the turn stays dead until the USER sends a message. Never ask unprompted.
   try {
     const _fs = require("fs");
     const _path = require("path");
@@ -303,9 +304,24 @@ function appendCrashedTurnNotice(ctx, crashed, nSteps, outcome, savedPaths, last
             ...savedPaths.map((pp) => `  - ${pp}`),
           ]
         : []),
-      "**Action:** confirm with the user whether to re-run (never auto-replay side effects). Resume from the last completed step — do NOT redo verified steps. Before regenerating any document, check ~/YOY/shared-knowledge/deliverable-manifests/ for an existing deliverable on this topic and update it in place.",
+      "**Policy (do NOT auto-run):** DO NOT re-run or resume this task, and DO NOT ask the user about it. It was cut off by a restart and the user may have stopped it on purpose. Wait — only continue if the user explicitly sends a message asking to continue, and then resume from the last completed step (never redo verified steps). Before regenerating any document, check ~/YOY/shared-knowledge/deliverable-manifests/ for an existing deliverable on this topic and update it in place.",
     ].join("\n");
-    _fs.appendFileSync(_path.join(_dailyDir, `${_today}.md`), _notice + "\n", "utf8");
+    // One-shot per task: the same taskId must never be noted twice. Without
+    // this, every restart appends another copy — and since the daily log is
+    // injected on every turn, the notice is then re-paid for forever.
+    const _marker = `<!-- turn-interrupted:${crashed.taskId} -->`;
+    const _logPath = _path.join(_dailyDir, `${_today}.md`);
+    let _existing = "";
+    try {
+      _existing = _fs.existsSync(_logPath) ? _fs.readFileSync(_logPath, "utf8") : "";
+    } catch (_readErr) {
+      _existing = "";
+    }
+    if (_existing.includes(_marker) || _existing.includes(`**Task:** ${crashed.taskId}`)) {
+      logger.debug("[TaskState] interruption notice already present for this task — skipped (no duplicate)");
+      return;
+    }
+    _fs.appendFileSync(_logPath, _notice + "\n" + _marker + "\n", "utf8");
     logger.debug("[TaskState] Interruption notice appended to daily log");
   } catch (_e) {
     console.log("[TaskState] daily-log notice failed (non-fatal):", _e.message);
@@ -321,7 +337,7 @@ function recoverCrashedTurn(ctx) {
     if (crashed && crashed.taskId) {
       const nSteps = (crashed.stepsAttempted || []).length;
       console.warn(
-        `[TaskState] ⚠️ Recovered crashed turn: ${crashed.taskId} (${nSteps} steps in flight). Ask user whether to re-run — never auto-replay.`,
+        `[TaskState] ⚠️ Recovered crashed turn: ${crashed.taskId} (${nSteps} steps in flight). NOT re-running — waiting for the user to send a message.`,
       );
       // [P2 2026-09-28] Enrich the daily-log notice with checkpoint CONTENT.
       // The old notice showed only a meaningless taskId + count ("0 tool steps")
@@ -624,3 +640,6 @@ function initChatroomRelay(ctx) {
 }
 
 module.exports = { initChatroomRelay };
+// [2026-12-23] extra export for the channel-key parity test
+// (src/tests/unit/anywhere-channel-configured.test.js). G8 contract line above is untouched.
+module.exports.buildChannelConfigured = buildChannelConfigured;

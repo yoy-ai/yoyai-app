@@ -138,7 +138,7 @@ node scripts/check-feed-chain.js
 
 The auto-updater fetches, in order:
 
-1. `https://raw.githubusercontent.com/yoy-ai/registry/main/ai-model-registry.json` (official, public)
+1. `https://yoy-registry.pages.dev/ai-model-registry.json` (official, public)
 2. `https://nindeai.cn/registry/ai-model-registry.json` (China mirror)
 3. the bundled file inside the app (always present -> app always works)
 

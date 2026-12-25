@@ -1,0 +1,56 @@
+name: Main Signal
+
+# [2026-12-25 main-ci-blind-1225] MEASURED GAP — main carried a RED
+# `lint-gate (no-undef)` (run 51525817491 @ b1ca1673f7) for 21 hours and
+# nobody knew. Reason: unit-tests.yml is pull_request-only (2026-11-15
+# billing directive — pushes are ~20x more frequent than PRs) and NO other
+# workflow runs a correctness gate on push. So a green PR says nothing about
+# the tree that actually lands: a semantic merge (PR green on an older base)
+# or a commit pushed straight to main can redden main and the red stays
+# invisible until somebody opens the next PR.
+#
+# WHY THIS SHAPE (minutes discipline: 2026-11-05 + 2026-11-14 directives):
+#   - ONE job, ONE `npm ci --ignore-scripts` (~1 min, no electron binary),
+#     running the two CHEAP static gates with the exact commands
+#     unit-tests.yml already owns, so the two files cannot drift:
+#       `npx eslint src/ --quiet`            (no-undef class)
+#       `node scripts/audit-silent-catch.cjs` (swallowed-catch ratchet)
+#   - NOT the 60-min vitest matrix: that stays PR-only. A signal that costs
+#     an hour can never be allowed to run on every merge.
+#   - concurrency + cancel-in-progress: main moves fast (86 commits in the
+#     24h measured on 2026-12-24), so a burst of pushes collapses onto the
+#     last one instead of queueing one run per commit.
+#   - paths filter: only the files that can actually break the product.
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - ".github/workflows/main-signal.yml"
+      - "eslint.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/audit-silent-catch.cjs"
+  workflow_dispatch:
+
+concurrency:
+  group: main-signal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  main-lint:
+    name: main-signal (no-undef + catch ratchet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install eslint toolchain (scripts only, no electron binary)
+        run: npm ci --ignore-scripts
+      - name: ESLint — fail on any error (no-undef et al.)
+        run: npx eslint src/ --quiet
+      - name: Swallowed-catch ratchet (fail if the count grows)
+        run: node scripts/audit-silent-catch.cjs

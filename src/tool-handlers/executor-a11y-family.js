@@ -73,11 +73,15 @@ function applyA11yFamily(ToolExecutor, deps = {}) {
   ToolExecutor.prototype._a11yClickWithLadder = async function (args) {
     if (this._automationExecutor && this._automationExecutor.execute) {
       try {
-        const _ladder = await this._automationExecutor.execute({
+        const _ladderReq = {
           action: "click",
           target: args && args.description,
           app: args && args.app,
-        });
+        };
+        // W1222: goal is opt-in — when the caller supplies it, the model-backed
+        // completion judge verifies the click actually advanced the goal.
+        if (args && typeof args.goal === "string" && args.goal.trim()) _ladderReq.goal = args.goal.trim();
+        const _ladder = await this._automationExecutor.execute(_ladderReq);
         if (_ladder && _ladder.success) {
           const _rungKey = _ladder.rung && _ladder.rung.key ? _ladder.rung.key : "ladder";
           return {
@@ -180,6 +184,8 @@ function applyA11yFamily(ToolExecutor, deps = {}) {
         return await this._fillFieldGuarded(args);
       case "get_mouse_position":
         return await this._getMousePosition();
+      case "desktop_verify":
+        return await this._desktopVerify(args);
       default:
         return { success: false, error: "Tool not implemented: " + toolName };
     }

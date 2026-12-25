@@ -1,3 +1,4 @@
+// [guard-drift re-anchor 2026-12-22] src/tool-executor.js + src/tool-handlers/executor-prelude-family.js + src/tool-handlers/tool-enabled-set.js touched by situation_record tool (user-situation registry write side) — this guard re-run green in the same change.
 // [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-executor.js, executor-prelude-family.js —
 // additive only (one new tool registration alongside web_agent_extract; no existing
 // behaviour changed). Pin re-verified green after the touch.

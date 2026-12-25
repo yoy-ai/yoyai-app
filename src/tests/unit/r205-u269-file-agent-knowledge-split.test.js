@@ -37,7 +37,10 @@ describe("r205-u269-file-agent-knowledge-split", () => {
     const part = partBuf.toString("utf8");
 
     console.log("G1 host hygiene");
-    T("host 819L", () => assert.strictEqual(host.split("\n").length - 1, 819, "got " + (host.split("\n").length - 1)));
+    // re-pinned (2026-12-21, PR #5322): KB hint effectiveness — file-agent/index.js gained the
+    // 140-char preview + limit-pass-through for the KB map brief. Host 819L -> 828L; split
+    // contract (zone/part lineage) untouched.
+    T("host 828L", () => assert.strictEqual(host.split("\n").length - 1, 828, "got " + (host.split("\n").length - 1)));
     T("host LF-only", () => assert.ok(!host.includes("\r")));
     T("host no BOM", () => assert.ok(!(hostBuf[0] === 0xef && hostBuf[1] === 0xbb && hostBuf[2] === 0xbf)));
     T("host trailing NL", () => assert.ok(host.endsWith("\n")));
@@ -61,7 +64,7 @@ describe("r205-u269-file-agent-knowledge-split", () => {
     T("host sha256", () =>
       assert.strictEqual(
         sha256(hostBuf),
-        "5288f6352402991cc059ed9f7f4f311556b7d17770baf8fa3556d259faed680a",
+        "d798878b41df6c53795bc2b9962a89b87d3d13aeee1ce0c7d39166696dcfc551",
         sha256(hostBuf),
       ),
     );

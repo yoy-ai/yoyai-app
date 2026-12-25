@@ -1,3 +1,10 @@
+// [re-anchor 2026-12-23 blockrun-telemetry] block_run telemetry blind-spot fix touched tool-tables-tier.js —
+// additive only (blockRun.execute now calls toolTelemetry.record; no existing behaviour changed).
+// Pins re-verified green after the touch.
+// [re-anchor 2026-12-22 usap] credential_lookup (USAP) touched tool-tables-tier.js —
+// additive only (one new tool registration; the def itself now lives in tool-defs-core.js,
+// so tool-defs-documents.js stays under its 650L anti-regrowth guard).
+// No existing behaviour changed. Pins re-verified green after the touch.
 // [re-anchor 2026-12-19 w1225] web_agent_batch (w1225, cell-loop Phase 2) touched tool-tables-tier.js —
 // additive only (one new tool registration alongside web_agent_extract; no existing
 // behaviour changed). Pin re-verified green after the touch.
@@ -345,4 +352,7 @@ describe("R14 block_run — failure line speaks to a human", () => {
 // recorded per the union rule (PR #5107 / #5123 / #5185 precedent).
 
 // [guard-drift re-anchor 2026-12-19] src/runtime/sdk/tools/tool-composition.js touched by the Security-tab MCP switch removal;
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-23] src/runtime/sdk/tools/tool-composition.js +2 lines (tool-awareness require + applyAwarenessDemotion call);
 // assertions unchanged — re-verified green by running the suite.

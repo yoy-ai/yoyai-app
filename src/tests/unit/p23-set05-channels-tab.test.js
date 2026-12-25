@@ -139,7 +139,7 @@ describe("SET-05 settings › Channels tab", () => {
 
     // every channel card present on the tab must be reachable from the map
     const cardPrefixes = [...tabText.matchAll(/id="([a-z]+)-card-body"/g)].map((m) => m[1]);
-    expect(cardPrefixes.length).toBe(13);
+    expect(cardPrefixes.length).toBe(12); // 2026-12-25: Weixin card removed from channels tab
     const mapBlock = src.slice(
       src.indexOf("const CHANNEL_CARD_PREFIX"),
       src.indexOf("};", src.indexOf("const CHANNEL_CARD_PREFIX")),

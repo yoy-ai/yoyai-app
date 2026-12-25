@@ -55,9 +55,10 @@ class SmartRouter {
    * Resolve the ordered key list given the full apiKeys array and routing config.
    * @param {Array} apiKeys  — full apiKeys from config (unordered)
    * @param {Object} routing — routing config (priorityList, autoFailover, returnToPreferred)
+   * @param {string} [taskText] — the user's message. Only read when routing.autoTier.enabled === true.
    * @returns {{ orderedKeys: Array, activeRouteKey: string, reason: string }}
    */
-  resolve(apiKeys, routing = {}) {
+  resolve(apiKeys, routing = {}, taskText = "") {
     const priorityList = routing.priorityList || [];
     apiKeys = asKeyArray(apiKeys);
 
@@ -77,13 +78,151 @@ class SmartRouter {
     }
 
     const healthSunk = this._sinkCoolingKeys(resolved);
+    // [2026-12-23] Content-aware ranking — ON by default; only an explicit
+    // routing.autoTier.enabled === false turns it off (was opt-in, so it never ran).
+    // Past the failover order, the message decides the tier and the registry decides
+    // which key can actually serve it.
+    const tierOn = !(routing.autoTier && routing.autoTier.enabled === false);
+    const tierInfo = tierOn ? this._applyTierRanking(resolved, taskText, routing) : null;
     const active = resolved[0];
 
     return {
       orderedKeys: resolved.map((r) => r.keyEntry),
       activeRouteKey: active.routeKey,
-      reason: (this._benched.size > 0 ? "priority-with-failover" : "priority") + (healthSunk > 0 ? "+health" : ""),
+      reason:
+        (this._benched.size > 0 ? "priority-with-failover" : "priority") +
+        (healthSunk > 0 ? "+health" : "") +
+        (tierInfo ? `+tier:${tierInfo.tier}` : "") +
+        (tierInfo && tierInfo.costRanked ? "+cost" : ""),
+      ...(tierInfo ? { tier: tierInfo.tier, tierScore: tierInfo.score } : {}),
     };
+  }
+
+  /**
+   * [2026-12-23] Content-aware key ranking (opt-in via routing.autoTier.enabled).
+   *
+   * Score the user's message with complexity-scorer (pure regex+length, sub-ms) and
+   * lift every key whose model can actually serve that tier to the front. The order
+   * INSIDE a partition is untouched, so the user's priorityList stays the tie-breaker
+   * — this asks "can this model do the job?", never "which one is cheaper".
+   *
+   * Reads the model registry (the single truth) lazily; any failure leaves the order
+   * exactly as it was — a broken registry must never break routing.
+   * @returns {{ tier: string, score: number }|null}
+   */
+  _applyTierRanking(resolved, taskText, routing) {
+    try {
+      // No message text (undefined / blank) → there is nothing to classify.
+      // Return null so the declared order AND the plain "priority" reason stay
+      // exactly as they were: callers that never pass a message (scheduler,
+      // non-relay paths) must not see a "+tier:SIMPLE" suffix appear.
+      const text = typeof taskText === "string" ? taskText.trim() : "";
+      if (!text) return null;
+      const { scoreComplexity, requirementsFor } = require("./complexity-scorer.js");
+      const { tier, score, signals } = scoreComplexity(text);
+      const req = requirementsFor(tier, signals);
+
+      let loader = null;
+      try {
+        loader = require("../ai/registry-loader.js");
+      } catch (e) {
+        // best-effort: without a registry the order simply stays the declared one
+        logger.debug("[SmartRouter] registry-loader unavailable, tier ranking skipped:", e.message);
+        loader = null;
+      }
+
+      const capable = [];
+      const rest = [];
+      for (const r of resolved) {
+        let ok = false;
+        if (loader && r.keyEntry) {
+          try {
+            const m = loader.getModel(r.keyEntry.provider || "", r.keyEntry.model || "");
+            if (m) {
+              const caps = m.capabilities || {};
+              ok = !req.reasoning || caps.reasoning === true;
+              if (ok && req.coding) ok = caps.coding === true;
+            }
+          } catch (e) {
+            // best-effort: an unreadable model row never gets promoted
+            logger.debug("[SmartRouter] tier lookup failed for", r.keyEntry.provider, r.keyEntry.model, e.message);
+            ok = false;
+          }
+        }
+        (ok ? capable : rest).push(r);
+      }
+
+      // [2026-12-24] Cost-aware ordering (Gap B). requirementsFor() already declares a
+      // per-tier `prefer` (cheapest | balanced | capable | strongest) but nothing ever
+      // read it, so the router never looked at price. For the two cheap tiers only, and
+      // only when the saving is MATERIAL, the CAPABLE partition is ordered by blended
+      // price. The user's priorityList stays the order everywhere else: an unverifiable
+      // or unpriced model is never promoted, and no key is ever dropped.
+      let costRanked = false;
+      const costAwareOn = !(routing && routing.autoTier && routing.autoTier.costAware === false);
+      if (costAwareOn && capable.length > 1) {
+        const ratio = req.prefer === "cheapest" ? 0.5 : req.prefer === "balanced" ? 0.34 : 0;
+        if (ratio > 0) costRanked = this._applyCostRanking(capable, ratio, loader);
+      }
+
+      // A model we cannot verify does not get promoted — but if NOTHING is verifiable
+      // the order must stay the declared one (never drop keys by filtering them out).
+      if (capable.length > 0 && (rest.length > 0 || costRanked)) {
+        resolved.length = 0;
+        for (const r of capable) resolved.push(r);
+        for (const r of rest) resolved.push(r);
+      }
+
+      return { tier, score, costRanked };
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  /**
+   * [2026-12-24] Order a CAPABLE partition by blended price — but only when the cheapest
+   * priced model is MATERIALITY cheaper than the current head (ratio = the largest share
+   * of the head's price the cheapest model may cost, e.g. 0.5 = at least 2x cheaper).
+   * An unpriced model keeps its declared relative order and is never promoted past a
+   * priced one. Returns true only when the array was actually reordered.
+   */
+  _applyCostRanking(list, ratio, loader) {
+    try {
+      if (!Array.isArray(list) || list.length < 2) return false;
+      const priced = list.map((r, i) => ({ r, i, c: this._blendedCost(r && r.keyEntry, loader) }));
+      const known = priced.filter((x) => x.c !== null).sort((a, b) => a.c - b.c || a.i - b.i);
+      if (known.length === 0) return false;
+      const headCost = priced[0].c;
+      if (headCost === null) return false; // cannot judge the head → leave it
+      if (known[0].c === headCost) return false; // nothing to gain
+      if (!(known[0].c <= headCost * ratio)) return false; // saving is not material
+      const ordered = [...known, ...priced.filter((x) => x.c === null)].map((x) => x.r);
+      if (ordered.every((r, i) => r === list[i])) return false;
+      list.length = 0;
+      for (const r of ordered) list.push(r);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  /**
+   * Blended price of a key's model: costIn + costOut/3. A chat turn is mostly input
+   * tokens and output is listed ~3-4x higher, so weighting output at 1/3 keeps the two
+   * columns comparable. 0 is a REAL price (free local / flash models) — absence is null.
+   */
+  _blendedCost(keyEntry, loader) {
+    try {
+      if (!keyEntry || !loader) return null;
+      const m = loader.getModel(keyEntry.provider || "", keyEntry.model || "");
+      if (!m) return null;
+      const i = Number(m.costIn);
+      const o = Number(m.costOut);
+      if (!Number.isFinite(i) || !Number.isFinite(o) || i < 0 || o < 0) return null;
+      return i + o / 3;
+    } catch (_e) {
+      return null;
+    }
   }
 
   /**

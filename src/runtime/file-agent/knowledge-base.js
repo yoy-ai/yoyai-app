@@ -448,17 +448,11 @@ class KnowledgeBase {
       const vectorsPath = path.join(path.dirname(this._indexPath || "."), "vectors.json");
       this._semanticIndex = new KBSemanticIndex({ vectorsPath });
       this._semanticIndex.init();
-      // Gentle bounded backfill for records indexed before this lane existed
-      // (off the boot path). A missing embedder leaves the lane dormant.
-      const _t = setTimeout(() => {
-        try {
-          this.semanticBackfill(100);
-        } catch (e) {
-          /* best-effort backfill — never fatal */
-          logger.debug("[KnowledgeBase] semantic backfill skipped: " + ((e && e.message) || e));
-        }
-      }, 20000);
-      if (_t && typeof _t.unref === "function") _t.unref();
+      // [w1222-KB-BACKFILL-LOOP] Records indexed before this lane existed are
+      // caught up by a continuous, resumable background sweep. A single
+      // 100-record pass per boot could never cover a 45k-record KB (4.9%).
+      this._semanticBackfillCursor = 0;
+      this._startSemanticBackfillLoop();
     } catch (e) {
       this._semanticIndex = null;
       logger.debug("[KnowledgeBase] semantic lane unavailable: " + ((e && e.message) || e));
@@ -470,9 +464,19 @@ class KnowledgeBase {
     try {
       if (!this._semanticIndex) return 0;
       const ids = Object.keys(this._index || {});
+      if (!ids.length) return 0;
+
+      // [w1222-KB-BACKFILL-LOOP] Resume from the last cursor instead of
+      // re-scanning a 45k-record index from the top on every round, and skip
+      // records that already hold a vector WITHOUT reading their JSON off disk.
+      let cursor = this._semanticBackfillCursor | 0;
+      if (cursor >= ids.length) cursor = 0;
+
       let queued = 0;
-      for (const id of ids) {
-        if (queued >= limit) break;
+      let i = cursor;
+      for (; i < ids.length && queued < limit; i++) {
+        const id = ids[i];
+        if (typeof this._semanticIndex.has === "function" && this._semanticIndex.has(id)) continue;
         const base = this._index[id];
         if (!base) continue;
         let rec = base;
@@ -484,12 +488,86 @@ class KnowledgeBase {
           /* unreadable record JSON — embed the index projection (filename/about) */
           logger.debug("[KnowledgeBase] backfill record JSON unreadable: " + ((e && e.message) || e));
         }
+        if (!rec.fileId) rec = { ...rec, fileId: id };
         queued += this._semanticIndex.backfill([rec], 1);
       }
+      this._semanticBackfillCursor = i >= ids.length ? 0 : i;
       return queued;
     } catch (e) {
       /* backfill is best-effort */
+      logger.debug("[KnowledgeBase] semanticBackfill failed: " + ((e && e.message) || e));
       return 0;
+    }
+  }
+
+  /**
+   * [w1222-KB-BACKFILL-LOOP] Continuous background backfill.
+   * Queues STEP records per round, waits for the embedder to drain the queue,
+   * then continues — until nothing is missing. Stays off the boot path (first
+   * tick after 20 s) and every timer is unref'd so it never holds the process
+   * open. A missing embedder simply ends the sweep (fail-open, next boot retries).
+   */
+  _startSemanticBackfillLoop() {
+    if (!this._semanticIndex || this._semanticBackfillTimer) return;
+    const STEP = 50; // records queued per round
+    const GAP_MS = 5000; // pause between rounds — background, never a burst
+    const tick = () => {
+      this._semanticBackfillTimer = null;
+      let pending = 0;
+      try {
+        const st = this._semanticIndex.stats ? this._semanticIndex.stats() : null;
+        pending = st && typeof st.queued === "number" ? st.queued : 0;
+      } catch (e) {
+        logger.debug("[KnowledgeBase] backfill stats unavailable: " + ((e && e.message) || e));
+      }
+      if (pending > 0) {
+        this._queueBackfillTick(tick, GAP_MS); // let the embedder drain first
+        return;
+      }
+      let queued = 0;
+      try {
+        queued = this.semanticBackfill(STEP);
+      } catch (e) {
+        queued = 0;
+        logger.debug("[KnowledgeBase] backfill round failed: " + ((e && e.message) || e));
+      }
+      if (queued > 0) {
+        this._queueBackfillTick(tick, GAP_MS);
+        return;
+      }
+      this._semanticBackfillDone = true; // nothing left missing
+    };
+    this._semanticBackfillTick = tick;
+    this._semanticBackfillDone = false;
+    this._queueBackfillTick(tick, 20000); // stay off the boot path
+  }
+
+  _queueBackfillTick(tick, ms) {
+    try {
+      const t = setTimeout(tick, ms);
+      if (t && typeof t.unref === "function") t.unref();
+      this._semanticBackfillTimer = t;
+    } catch (e) {
+      this._semanticBackfillTimer = null;
+      logger.debug("[KnowledgeBase] backfill tick not scheduled: " + ((e && e.message) || e));
+    }
+  }
+
+  /** Progress readout for the KB semantic backfill (UI / diagnostics). */
+  semanticBackfillStatus() {
+    try {
+      const total = Object.keys(this._index || {}).length;
+      const vectors = this._semanticIndex ? this._semanticIndex.size() : 0;
+      return {
+        total,
+        vectors,
+        missing: Math.max(0, total - vectors),
+        running: !!this._semanticBackfillTimer,
+        done: !!this._semanticBackfillDone,
+      };
+    } catch (e) {
+      logger.debug("[KnowledgeBase] backfill status unavailable: " + ((e && e.message) || e));
+      return { total: 0, vectors: 0, missing: 0, running: false, done: false };
     }
   }
 

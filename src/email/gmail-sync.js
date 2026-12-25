@@ -21,6 +21,11 @@ const logger = require("../runtime/logger.js");
 const { applyGmailSyncNormalizeMethods } = require("./gmail-sync-normalize");
 const { writeFileAtomicSync } = require("../runtime/util/atomic-write");
 
+// [archive budget] A backfill must never fill the user's disk: an oversized
+// attachment or a runaway 1-year range used to write unbounded bytes.
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB per attachment sidecar
+const MAX_RUN_BYTES = 1024 * 1024 * 1024; // 1 GiB written per sync run
+
 // Swallowed-error owners (debt beat 2026-11-14): one owner, warn-once per site,
 // 200-char bound, never throws — a hot sync loop cannot flood the log.
 const _swallowedSites = new Set();
@@ -83,6 +88,24 @@ async function _safeLogout(client) {
 const SKIP_LABELS = ["\\Spam", "\\Trash", "\\Drafts", "[Gmail]/Spam", "[Gmail]/Trash", "[Gmail]/Drafts"];
 // Gmail category labels to skip
 const SKIP_CATEGORIES = ["[Gmail]/Promotions", "[Gmail]/Updates", "[Gmail]/Social", "[Gmail]/Forums"];
+
+// [2026-12-25 ROOT FIX — Brian crash 06:36] imapflow emits 'error' on the client
+// EventEmitter (e.g. `Error: Socket timeout` from a dead IMAP socket). With NO
+// 'error' listener, Node turns it into an uncaughtException → the whole YOY
+// process crashed ("[CRASH] Uncaught exception: Socket timeout", auto-restart
+// blocked → Brian DOWN) right after a GmailSync tick. Every ImapFlow client must
+// carry an error listener; the sync's own try/catch only sees awaited rejections,
+// never an async socket error event.
+function _makeImapClient(opts) {
+  const client = new ImapFlow(opts);
+  // Test doubles may be plain objects without EventEmitter methods — guard.
+  if (client && typeof client.on === "function") {
+    client.on("error", (e) => {
+      noteSwallowed("imap.clientError", e);
+    });
+  }
+  return client;
+}
 
 class GmailSync {
   constructor() {
@@ -233,7 +256,7 @@ class GmailSync {
   }
 
   async testConnection(creds) {
-    const client = new ImapFlow({
+    const client = _makeImapClient({
       host: creds.imapServer || "imap.gmail.com",
       port: 993,
       secure: true,
@@ -266,6 +289,9 @@ class GmailSync {
     const run = this._beginImapRun(opts);
     if (run.error) return { error: run.error };
     const { since, folders, maxMessages, outputDir, client, results } = run;
+    // [THREAD BACKFILL] max legacy records refreshed with threading headers per run
+    let backfillLeft = 50;
+    results.threadBackfilled = results.threadBackfilled || 0;
 
     try {
       await client.connect();
@@ -287,10 +313,30 @@ class GmailSync {
           if (this._cancelled) break;
           if (this._paused) return this._pausedExit(results, client);
           if (folderResult.processed >= maxMessages) break;
+          if (results.budgetExhausted) break; // [archive budget] stop pulling bodies
 
           const labels = msg.labels || [];
           if (this._shouldSkip(labels, msg.flags || [])) {
             folderResult.skipped++;
+            continue;
+          }
+
+          // [incremental] Envelope-level dedupe — the archive filename only needs
+          // the envelope, so a known mail is skipped BEFORE fetchOne pulls the
+          // full raw source (previously every already-archived message paid a
+          // whole-body download before the existsSync check discarded it).
+          if (this._imapArchiveExists(msg, outputDir)) {
+            folderResult.skipped++;
+            // [THREAD BACKFILL] The record predates #5358 → refresh its two
+            // threading headers in place. Bounded per run so a large legacy
+            // archive is topped up over several ticks instead of one long run.
+            if (backfillLeft > 0) {
+              const file = this._imapArchivePath(msg, outputDir);
+              if (file && this._needsThreadBackfill(file)) {
+                backfillLeft--;
+                if (await this._backfillThreadHeaders(client, file)) results.threadBackfilled++;
+              }
+            }
             continue;
           }
 
@@ -303,7 +349,18 @@ class GmailSync {
       }
     } catch (e) {
       this._syncing = false;
-      return { error: e.message || "Sync failed", ...results };
+      // [SYNCDIAG 2026-12-21 Hugo] Socket-level failures (ETIMEDOUT / ECONNRESET)
+      // carry a `code`, not a `message`, so the auto-sync scheduler logged the
+      // useless literal "Sync failed" on 3 of 32 ticks and the cause was lost.
+      // Surface code/name and log the stack so a failed tick is diagnosable.
+      const _errCode = (e && (e.code || e.name)) || "";
+      logger.warn(
+        "[GmailSync] IMAP sync failed" +
+          (_errCode ? " (" + _errCode + ")" : "") +
+          ": " +
+          String((e && (e.stack || e.message)) || e).slice(0, 400),
+      );
+      return { error: (e && e.message) || (_errCode ? "Sync failed (" + _errCode + ")" : "Sync failed"), ...results };
     } finally {
       // W1110-A10: ONE release point for every exit out of the connected window —
       // happy path, early-pause (used to `return` with the client still connected),
@@ -316,6 +373,11 @@ class GmailSync {
     this._progress.phase = "done";
     this._emitProgress();
     this._clearCheckpoint();
+    try {
+      writeJsonStateSync(this._imapStatePath, { lastSync: new Date().toISOString() });
+    } catch (e) {
+      noteSwallowed("sync.stateWrite", e);
+    }
     return results;
   }
 
@@ -344,6 +406,7 @@ class GmailSync {
     this._syncing = true;
     this._cancelled = false;
     this._paused = false;
+    this._runBytes = 0; // [archive budget] per-run disk-write counter
     this._consecutiveErrors = 0;
     this._progress = {
       phase: "connecting",
@@ -353,7 +416,6 @@ class GmailSync {
     };
     this._onProgress = opts.onProgress || null;
 
-    const since = this._parseDateRange(opts.since || "3m");
     const folders = opts.folders || ["INBOX", "[Gmail]/Sent Mail"];
     const maxMessages = opts.maxMessages || 10000;
     const outputDir = opts.outputDir;
@@ -365,8 +427,19 @@ class GmailSync {
 
     fs.mkdirSync(outputDir, { recursive: true });
     this._checkpointPath = path.join(outputDir, ".sync-checkpoint.json");
+    this._imapStatePath = path.join(outputDir, ".sync-state-imap.json");
 
-    const client = new ImapFlow({
+    // [incremental] No explicit `since` → resume from the last successful IMAP
+    // sync (1-day overlap so late-arriving mail is never missed) instead of
+    // re-scanning the whole default window on every run.
+    let since = this._parseDateRange(opts.since || "3m");
+    if (!opts.since) {
+      const st = readJsonStateSync(this._imapStatePath);
+      const last = st && st.lastSync ? Date.parse(st.lastSync) : NaN;
+      if (Number.isFinite(last)) since = new Date(last - 24 * 60 * 60 * 1000);
+    }
+
+    const client = _makeImapClient({
       host: this._credentials.imapServer || "imap.gmail.com",
       port: 993,
       secure: true,
@@ -440,6 +513,98 @@ class GmailSync {
     return messages;
   }
 
+  /**
+   * [incremental] True when this UID is already on disk. Mirrors the filename
+   * rule in _persistImapMessage (email_imap_<uid>_<md5(messageId||subject)>.json)
+   * but needs only the envelope — so the caller can skip the body download.
+   */
+  _imapArchiveExists(msg, outputDir) {
+    const env = msg.envelope || {};
+    const key = env.messageId || "";
+    if (!key) return false; // subject is only decoded after parse → no pre-check
+    const hash = crypto.createHash("md5").update(key).digest("hex").slice(0, 8);
+    return fs.existsSync(path.join(outputDir, "email_imap_" + msg.uid + "_" + hash + ".json"));
+  }
+
+  /** Path of an already-archived UID, or "" when it is not on disk. */
+  _imapArchivePath(msg, outputDir) {
+    const env = msg.envelope || {};
+    const key = env.messageId || "";
+    if (!key) return "";
+    const hash = crypto.createHash("md5").update(key).digest("hex").slice(0, 8);
+    const file = path.join(outputDir, "email_imap_" + msg.uid + "_" + hash + ".json");
+    return fs.existsSync(file) ? file : "";
+  }
+
+  /**
+   * [THREAD BACKFILL 2026-12-22 Hugo] Records written before #5358 carry no
+   * `inReplyTo` / `references` keys, and the incremental skip meant they were
+   * never revisited — so EmailMemory could not thread any of them (165 of 167
+   * in the live archive). Refresh ONLY those two header lines for such records
+   * (BODY.PEEK[HEADER.FIELDS], no body download) and merge them into the file.
+   */
+  _needsThreadBackfill(file) {
+    try {
+      const rec = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (!rec || typeof rec !== "object") return false;
+      // "Asked the server already" is the marker — NOT "has data". A conversation
+      // root legitimately answers with empty threading headers, so testing for
+      // non-empty values would re-fetch every root mail on every tick forever.
+      if (rec.threadHeadersChecked === true) return false;
+      const hasKey = (k) => Object.prototype.hasOwnProperty.call(rec, k);
+      if (!hasKey("inReplyTo") || !hasKey("references")) return true;
+      return !rec.inReplyTo && !(Array.isArray(rec.references) && rec.references.length);
+    } catch {
+      return false; // unreadable record: leave it alone
+    }
+  }
+
+  _parseThreadHeaders(buf) {
+    const out = { inReplyTo: "", references: [] };
+    if (!buf || !buf.length) return out;
+    // Unfold (continuation lines start with whitespace), then split by header.
+    const text = Buffer.isBuffer(buf) ? buf.toString("utf8") : String(buf);
+    const lines = text.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/);
+    const refs = [];
+    for (const line of lines) {
+      const i = line.indexOf(":");
+      if (i < 0) continue;
+      const name = line.slice(0, i).trim().toLowerCase();
+      const value = line.slice(i + 1).trim();
+      if (name === "in-reply-to") out.inReplyTo = (value.match(/<[^>]+>/) || [""])[0];
+      if (name === "references") refs.push(...(value.match(/<[^>]+>/g) || []));
+    }
+    out.references = refs;
+    return out;
+  }
+
+  async _backfillThreadHeaders(client, file) {
+    const base = path.basename(file);
+    const m = /^email_imap_(\d+)_/.exec(base);
+    if (!m) return false;
+    let msg;
+    try {
+      msg = await client.fetchOne(String(m[1]), { uid: true, headers: ["in-reply-to", "references"] }, { uid: true });
+    } catch (e) {
+      noteSwallowed("sync.threadBackfill", e);
+      return false;
+    }
+    if (!msg || !msg.headers || !msg.headers.length) return false;
+    const thread = this._parseThreadHeaders(msg.headers);
+    try {
+      const rec = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (!rec || typeof rec !== "object") return false;
+      rec.inReplyTo = thread.inReplyTo;
+      rec.references = thread.references;
+      rec.threadHeadersChecked = true;
+      writeFileAtomicSync(file, JSON.stringify(rec, null, 2));
+      return true;
+    } catch (e) {
+      noteSwallowed("sync.threadBackfillWrite", e);
+      return false;
+    }
+  }
+
   async _persistImapMessage(client, msg, outputDir, folderResult, results) {
     // Per-message retry with rate limit backoff
     let retries = 0;
@@ -466,11 +631,7 @@ class GmailSync {
           labels: fullMsg.labels || msg.labels,
         };
         const parsed = await simpleParser(fullMsg.source);
-        const emailJson = await this._persistAttachments(
-          parsed,
-          this._normalizeEmail(parsed, msgMeta),
-          outputDir,
-        );
+        const emailJson = await this._persistAttachments(parsed, this._normalizeEmail(parsed, msgMeta), outputDir);
         const filename =
           "email_imap_" +
           msg.uid +
@@ -484,10 +645,16 @@ class GmailSync {
         const filePath = path.join(outputDir, filename);
 
         if (!fs.existsSync(filePath)) {
-          writeFileAtomicSync(
-            filePath,
-            JSON.stringify(emailJson, null, 2),
-          ); /* atomic [b77/b109/b77-vl port 2026-11-01] */
+          const payload = JSON.stringify(emailJson, null, 2);
+          const _bytes = Buffer.byteLength(payload);
+          if ((this._runBytes || 0) + _bytes > MAX_RUN_BYTES) {
+            // [archive budget] stop instead of filling the disk
+            results.budgetExhausted = true;
+            folderResult.skipped++;
+            break;
+          }
+          this._runBytes = (this._runBytes || 0) + _bytes;
+          writeFileAtomicSync(filePath, payload); /* atomic [b77/b109/b77-vl port 2026-11-01] */
           folderResult.processed++;
           this._progress.processed++;
           this._progress.current = (emailJson.subject || "").slice(0, 60);
@@ -657,9 +824,7 @@ class GmailSync {
         const batch = allMessageIds.slice(i, i + BATCH_SIZE);
 
         // Fetch each message's metadata + body in parallel within batch
-        const batchPromises = batch.map((msgId) =>
-          this._fetchGapiMessage(msgId, outputDir, results, seenThreads),
-        );
+        const batchPromises = batch.map((msgId) => this._fetchGapiMessage(msgId, outputDir, results, seenThreads));
 
         const batchResults = await Promise.all(batchPromises);
         const batchProcessed = batchResults.filter(Boolean).length;
@@ -720,29 +885,29 @@ class GmailSync {
     const allMessageIds = [];
     let pageToken = null;
 
-do {
-  if (this._cancelled) break;
+    do {
+      if (this._cancelled) break;
 
-  let listUrl = `users/me/messages?q=${encodeURIComponent(query)}&maxResults=500`;
-  if (pageToken) listUrl += `&pageToken=${pageToken}`;
+      let listUrl = `users/me/messages?q=${encodeURIComponent(query)}&maxResults=500`;
+      if (pageToken) listUrl += `&pageToken=${pageToken}`;
 
-  const listResult = await this._gmailFetch(listUrl);
-  if (!listResult || listResult.error) {
-    results.errors++;
-    break;
-  }
+      const listResult = await this._gmailFetch(listUrl);
+      if (!listResult || listResult.error) {
+        results.errors++;
+        break;
+      }
 
-  if (listResult.messages) {
-    allMessageIds.push(...listResult.messages.map((m) => m.id));
-  }
-  pageToken = listResult.nextPageToken || null;
+      if (listResult.messages) {
+        allMessageIds.push(...listResult.messages.map((m) => m.id));
+      }
+      pageToken = listResult.nextPageToken || null;
 
-  // Cap at maxMessages
-  if (allMessageIds.length >= maxMessages) {
-    allMessageIds.length = maxMessages;
-    break;
-  }
-} while (pageToken);
+      // Cap at maxMessages
+      if (allMessageIds.length >= maxMessages) {
+        allMessageIds.length = maxMessages;
+        break;
+      }
+    } while (pageToken);
     return allMessageIds;
   }
 
@@ -751,67 +916,67 @@ do {
    * verbatim from the syncViaAPI batch map lambda (behaviour unchanged).
    */
   async _fetchGapiMessage(msgId, outputDir, results, seenThreads) {
-if (this._cancelled || this._paused) return null;
+    if (this._cancelled || this._paused) return null;
 
-// Per-message retry with rate limit backoff
-let retries = 2;
-while (retries >= 0) {
-  try {
-    const msg = await this._gmailFetch(`users/me/messages/${msgId}?format=full`);
-    if (!msg || msg.error) {
-      // Check for rate limit (bounded: F-1 — _handleRateLimit returns a
-      // boolean, so the old "waitMs === -1" bail-out could never fire and a
-      // persistent 429/403 retried the same message forever, hanging the sync)
-      if (msg?.error?.code === 429 || msg?.error?.code === 403) {
+    // Per-message retry with rate limit backoff
+    let retries = 2;
+    while (retries >= 0) {
+      try {
+        const msg = await this._gmailFetch(`users/me/messages/${msgId}?format=full`);
+        if (!msg || msg.error) {
+          // Check for rate limit (bounded: F-1 — _handleRateLimit returns a
+          // boolean, so the old "waitMs === -1" bail-out could never fire and a
+          // persistent 429/403 retried the same message forever, hanging the sync)
+          if (msg?.error?.code === 429 || msg?.error?.code === 403) {
+            retries--;
+            if (retries < 0 || this._cancelled || this._paused) {
+              results.errors++;
+              return null;
+            }
+            await this._handleRateLimit(new Error(msg.error.code + " " + msg.error.message));
+            continue; // Retry same message
+          }
+          return null;
+        }
+
+        // Check if already indexed
+        const filePath = path.join(outputDir, `email_gapi_${msgId}.json`);
+        if (fs.existsSync(filePath)) {
+          results.skipped++;
+          return null;
+        }
+
+        // Track unique threads
+        if (msg.threadId) {
+          seenThreads.add(msg.threadId);
+        }
+
+        // Extract email data
+        const emailJson = this._normalizeGapiMessage(msg);
+
+        // Skip if subject looks automated
+        if (this._isAutomated(emailJson)) {
+          results.skipped++;
+          return null;
+        }
+
+        writeFileAtomicSync(
+          filePath,
+          JSON.stringify(emailJson, null, 2),
+        ); /* atomic [b77/b109/b77-vl port 2026-11-01] */
+        this._consecutiveErrors = 0; // Reset on success
+        return emailJson;
+      } catch (e) {
         retries--;
-        if (retries < 0 || this._cancelled || this._paused) {
+        if (retries < 0) {
           results.errors++;
           return null;
         }
-        await this._handleRateLimit(new Error(msg.error.code + " " + msg.error.message));
-        continue; // Retry same message
+        // Brief pause before retry
+        await new Promise((r) => setTimeout(r, 1000 * (3 - retries)));
       }
-      return null;
     }
-
-    // Check if already indexed
-    const filePath = path.join(outputDir, `email_gapi_${msgId}.json`);
-    if (fs.existsSync(filePath)) {
-      results.skipped++;
-      return null;
-    }
-
-    // Track unique threads
-    if (msg.threadId) {
-      seenThreads.add(msg.threadId);
-    }
-
-    // Extract email data
-    const emailJson = this._normalizeGapiMessage(msg);
-
-    // Skip if subject looks automated
-    if (this._isAutomated(emailJson)) {
-      results.skipped++;
-      return null;
-    }
-
-    writeFileAtomicSync(
-      filePath,
-      JSON.stringify(emailJson, null, 2),
-    ); /* atomic [b77/b109/b77-vl port 2026-11-01] */
-    this._consecutiveErrors = 0; // Reset on success
-    return emailJson;
-  } catch (e) {
-    retries--;
-    if (retries < 0) {
-      results.errors++;
-      return null;
-    }
-    // Brief pause before retry
-    await new Promise((r) => setTimeout(r, 1000 * (3 - retries)));
-  }
-}
-return null;
+    return null;
   }
 
   async _gmailFetch(endpoint) {
@@ -855,6 +1020,17 @@ return null;
       const enriched = [];
       for (const a of atts) {
         const buf = Buffer.isBuffer(a.content) ? a.content : Buffer.from(a.content);
+        // [archive budget] never write an oversized attachment sidecar to disk
+        if (buf.length > MAX_ATTACHMENT_BYTES) {
+          enriched.push({
+            filename: a.filename || "",
+            contentType: a.contentType || "",
+            size: buf.length,
+            savedPath: "",
+            skipped: "too-large",
+          });
+          continue;
+        }
         let savedPath = "";
         try {
           const safeName = String(a.filename || "attachment")
@@ -864,6 +1040,7 @@ return null;
           const fPath = path.join(attDir, safeBase + "_" + digest + "_" + safeName);
           if (!fs.existsSync(fPath)) writeFileAtomicSync(fPath, buf); /* atomic [b77/b109/b77-vl port 2026-11-01] */
           savedPath = path.relative(outputDir, fPath);
+          this._runBytes = (this._runBytes || 0) + buf.length;
         } catch (e) {
           noteSwallowed("persistAttachment.write", e);
         }

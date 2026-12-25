@@ -87,9 +87,13 @@ function _yoyRegisterIpcListeners() {
   if (window.YOY && window.YOY.onRichCardReady) {
     window.YOY.onRichCardReady((data) => {
       try {
-        if (data && (data.html || data.text || data.filePath)) {
+        // [2026-12-24] kind-carrying cards (browser-live / browser-login-ask /
+        // interactive) carry NO html/text/filePath. The old gate dropped them
+        // silently, which is why the backend-browser live card never reached
+        // the chatroom (Boss: "website never opens inside the chatroom").
+        if (data && (data.kind || data.html || data.text || data.filePath)) {
           addRichCard(data);
-          log("Rich card rendered: " + data.fileName);
+          log("Rich card rendered: " + (data.fileName || data.kind || ""));
         }
       } catch (e) {
         const _w = _ipcWarnOnce("rich-card-ready", e);

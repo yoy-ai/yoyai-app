@@ -10,7 +10,7 @@ const SRC = path.resolve(__dirname, "../../..");
 const helpersSrc = fs.readFileSync(path.join(SRC, "src/ai/engine-helpers.js"), "utf8");
 const engineSrc = fs.readFileSync(path.join(SRC, "src/ai/engine.js"), "utf8");
 const slashSrc = fs.readFileSync(path.join(SRC, "src/chatroom/relay-slash-commands.js"), "utf8");
-const tableSrc = fs.readFileSync(path.join(SRC, "src/chatroom/relay-slash-command-table.js"), "utf8"); // debt 7.5 re-anchor 2026-11-17
+const tableSrc = fs.readFileSync(path.join(SRC, "src/chatroom/relay-slash-command-table.js"), "utf8"); // debt 7.5 re-anchor 2026-11-17; re-anchor 2026-12-20 (help text additions only, tokenstats row untouched)
 
 describe("r45 tokenstats wiring [AME C40]", () => {
   it("G1: engine-helpers exports getTokenStatsSummary", () => {

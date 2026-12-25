@@ -1,3 +1,6 @@
+// [re-anchor 2026-12-23 wow-onfile-early] wow onFile early-return fix touched workspace-output-watcher.js —
+// preference-only change (honour onFile push path when no executor is wired); P3-171 leak contract untouched.
+// Pins re-verified green after the touch.
 /**
  * P3-171 — Internal artifacts must NEVER leak into the chatroom / Telegram
  *

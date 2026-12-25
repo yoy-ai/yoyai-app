@@ -20,6 +20,10 @@
  *   refactor cannot delete the caller's catch while the two findings are still on
  *   the acknowledged list.
  */
+// [2026-12-23 re-anchor - guard-drift] src/renderer/js/connect-tab.js was touched by
+// PR #5450 (video model lists aligned with the only-truth registry). Every structural
+// regex assertion below still passes unchanged against the new source; re-anchored in
+// the same change. No assertion, no window and no pin value was altered.
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";

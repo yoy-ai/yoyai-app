@@ -291,3 +291,88 @@ describe("template-registry — Tier-0 probe cost is bounded (init stall fix)", 
     expect(src).toMatch(/return await searchTemplate\(appName\)/);
   });
 });
+
+// Re-anchor 2026-12-19 (guard-drift): measured on the build machine after
+// PR #5241 — probeApp(Canva) 6,881 ms, probeApp(Keynote) 3,124 ms,
+// probeApp(Numbers) 1,551 ms, Pages/Telegram 0 ms, getInstalledHarnessSet 7 ms.
+// The residual cost is the catalogue itself: `cli-hub list --json` is exec'd
+// cold by the FIRST probe of EVERY process start (~6.6 s measured, 11.5 s
+// worst), so every YOY launch paid it again. Persist it — a warm start reads
+// the JSON off disk, while the in-memory TTL refresh must still re-exec cli-hub.
+describe("template-registry — template catalogue disk cache (init stall fix 2)", () => {
+  it("reads a persisted catalogue before exec'ing cli-hub", () => {
+    expect(src).toContain("_readTemplateDiskCache");
+    expect(src).toContain("_writeTemplateDiskCache");
+    expect(src).toContain("_templateDiskChecked");
+    // the warm-start branch must run BEFORE the exec try-block
+    const iDisk = src.indexOf("const onDisk = _readTemplateDiskCache()");
+    const iExec = src.indexOf("list --json 2>/dev/null");
+    expect(iDisk).toBeGreaterThan(-1);
+    expect(iExec).toBeGreaterThan(iDisk);
+  });
+
+  it("never lets the cache path break a lookup (optimisation only)", () => {
+    expect(src).toMatch(/function _readTemplateDiskCache\(\)[\s\S]*?catch \(err\) \{\s*return null;/);
+    expect(src).toMatch(/function _writeTemplateDiskCache\(templates\)[\s\S]*?catch \(err\) \{/);
+  });
+
+  it("persists only after a successful parse and keeps refresh on TTL", () => {
+    expect(src).toMatch(/_writeTemplateDiskCache\(templates\);\s*\n\s*return templates;/);
+    expect(src).toContain("const TEMPLATE_DISK_CACHE_TTL_MS");
+  });
+});
+
+// Re-anchor 2026-12-19 (guard-drift): measured on the build machine AFTER
+// PR #5243 (catalogue disk cache). Warm probe (cache on disk, 103 rows):
+//   probeApp(Canva) 3,144 ms · Keynote 1,028 ms · Numbers 1,193 ms
+//   Pages 0 ms · Telegram 0 ms · getInstalledCLISet 5 ms → init ≈ 5.4 s
+// Residual cost = the exec `cli-hub search` fallback, 1,070 ms per call, paid
+// by the 3 budgeted probes. `cli-hub search` greps the SAME catalogue that
+// fetchTemplateList() already holds in memory (measured: search blender / gimp
+// / jimeng → rows that are all in `cli-hub list --json`; search keynote /
+// numbers → "No CLIs matching"), so the exec adds no hit — answer locally.
+describe("template-registry — local catalogue scan replaces the exec search (init stall fix 3)", () => {
+  it("scans the loaded catalogue locally before any subprocess", () => {
+    expect(src).toMatch(/function _catalogueScan\(templates, nq\)/);
+    const iScan = src.indexOf("_catalogueScan(catalogue, normalizeAppName(q))");
+    const iExec = src.indexOf(" search ${safeQ}");
+    expect(iScan).toBeGreaterThan(-1);
+    expect(iExec).toBeGreaterThan(iScan);
+  });
+
+  it("still refuses a mid-word substring hit (description must match a whole token)", () => {
+    expect(src).toContain("desc.split(/[^a-z0-9]+/).includes(nq)");
+  });
+
+  it("keeps the exec path + its budget as the (now rarely reached) fallback", () => {
+    expect(src).toMatch(/return await searchTemplate\(appName\)/);
+    expect(src).toMatch(/const SEARCH_EXEC_BUDGET = \d+;/);
+  });
+});
+
+// Re-anchor 2026-12-19 (guard-drift): measured on the build machine AFTER
+// PR #5246 (local catalogue scan). Warm probe (cache on disk, 103 rows):
+//   probeApp(Canva) 2,840 ms · Keynote 0 ms · Numbers 0 ms · Pages 0 ms
+//   Telegram 0 ms · getInstalledCLISet 7 ms
+// Residual cost = isHubAvailable() re-paying the 1,825 ms `cli-hub --version`
+// exec on the FIRST probe of every fresh process, even though a <24 h on-disk
+// catalogue (written by a successful `cli-hub list --json`) already proves the
+// hub works. Trust that proof: read the disk cache (~2 ms) before spawning.
+describe("template-registry — fresh on-disk catalogue proves the hub is available (init stall fix 4)", () => {
+  it("answers available from the disk cache before the --version exec", () => {
+    const iMemo = src.indexOf("if (_hubAvailableAt && now - _hubAvailableAt < CACHE_TTL) return true;");
+    const iDisk = src.indexOf("if (_readTemplateDiskCache()) {");
+    const iExec = src.indexOf("--version 2>/dev/null");
+    expect(iMemo).toBeGreaterThan(-1);
+    expect(iDisk).toBeGreaterThan(iMemo);
+    expect(iExec).toBeGreaterThan(iDisk);
+  });
+
+  it("marks the hub as verified for CACHE_TTL when the disk proof hits", () => {
+    expect(src).toMatch(/_hubAvailableAt = now;\s*\n\s*_hubVersionFailedAt = 0;\s*\n\s*return true;/);
+  });
+
+  it("still falls through to the exec when the cache is missing or stale", () => {
+    expect(src).toMatch(/if \(_readTemplateDiskCache\(\)\) \{[\s\S]*?\}\s*\n\s*try \{\s*\n\s*await _ensureHubBin\(\);/);
+  });
+});

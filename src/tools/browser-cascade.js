@@ -185,6 +185,15 @@ class BrowserCascade {
         return await this._cdp.clickByRef(argList[0]);
       case "typeByRef":
         return await this._cdp.typeByRef(argList[0], argList[1]);
+      // [2026-12-24 WEB-UPLOAD] attach local files to <input type=file>.
+      // argList is [null, selector, filePaths] — uploadFileToInput is headless-safe
+      // and never opens an OS file dialog (DOM.setFileInputFiles).
+      case "upload":
+        return await this._cdp.uploadFileToInput(argList[1], argList[2]);
+      // [2026-12-24 WEB-DRAGDROP] trusted drag & drop on the CDP (real Chrome) lane.
+      // argList is [null, spec] — dragDropTo takes one spec param (W7 never-throw).
+      case "dragDrop":
+        return await this._cdp.dragDropTo(argList[1]);
       default:
         throw new Error(`Unsupported CDP operation: ${operation}`);
     }
@@ -238,6 +247,80 @@ class BrowserCascade {
         return { ok: false, error: "Ref-based targeting only supported in CDP mode" };
       case "typeByRef":
         return { ok: false, error: "Ref-based targeting only supported in CDP mode" };
+      // [2026-12-24 WEB-UPLOAD] Playwright tier file upload via page.setInputFiles.
+      // For this operation the 3rd slot ("text") carries the filePaths array.
+      case "upload": {
+        const { getPage } = require("./web-browser-agent");
+        const page = await getPage();
+        if (!page) {
+          return { ok: false, error: "Playwright tier: no live agent page for upload" };
+        }
+        try {
+          // [2026-12-25 GAP-B parity] selector is OPTIONAL here too: when it is
+          // omitted the Playwright tier discovers the page's first input[type=file]
+          // instead of throwing on an undefined selector. A provided selector
+          // still wins, and an empty string stays invalid (old contract kept).
+          const hasSelector = typeof selector === "string" && selector.trim().length > 0;
+          if (hasSelector) {
+            await page.setInputFiles(selector, text);
+            return { ok: true, selector, count: Array.isArray(text) ? text.length : 0 };
+          }
+          if (typeof selector === "string") {
+            return {
+              ok: false,
+              code: "BAD_ARGS",
+              error: "selector must not be empty (omit it to auto-discover)",
+            };
+          }
+          const discovered = page.locator('input[type="file"]').first();
+          await discovered.setInputFiles(text, { timeout: 3000 });
+          return {
+            ok: true,
+            selector: 'input[type="file"]',
+            autoDiscovered: true,
+            count: Array.isArray(text) ? text.length : 0,
+          };
+        } catch (e) {
+          return { ok: false, error: `Playwright setInputFiles failed: ${e.message}` };
+        }
+      }
+      // [2026-12-24 WEB-DRAGDROP] Playwright tier drag via real mouse events.
+      case "dragDrop": {
+        const { getPage } = require("./web-browser-agent");
+        const page = await getPage();
+        if (!page) return { ok: false, error: "Playwright tier: no live agent page for drag" };
+        const dspec = selector || {};
+        // [2026-12-25 GAP-C parity] Playwright has no API to attach REAL files to
+        // a drag (mouse.move/down/up carries none). Reporting ok:true here would
+        // end the cascade with a silent data loss — the files never arrive. Say so
+        // explicitly so the cascade can fall through instead of faking success.
+        if (Array.isArray(dspec.filePaths) && dspec.filePaths.length > 0) {
+          return {
+            ok: false,
+            code: "UNSUPPORTED_LANE",
+            error: "Playwright tier cannot attach files to a drag — file drops need the CDP lane",
+          };
+        }
+        const dfromX = dspec.fromX,
+          dfromY = dspec.fromY,
+          dtoX = dspec.toX,
+          dtoY = dspec.toY;
+        if (![dfromX, dfromY, dtoX, dtoY].every(Number.isFinite)) {
+          return { ok: false, code: "BAD_COORDS", error: "fromX/fromY/toX/toY must be finite numbers" };
+        }
+        try {
+          const dsteps = Number.isFinite(dspec.step) ? Math.max(1, Math.min(40, dspec.step)) : 8;
+          await page.mouse.move(dfromX, dfromY);
+          await page.mouse.down();
+          for (let i = 1; i <= dsteps; i++) {
+            await page.mouse.move(dfromX + ((dtoX - dfromX) * i) / dsteps, dfromY + ((dtoY - dfromY) * i) / dsteps);
+          }
+          await page.mouse.up();
+          return { ok: true, fromX: dfromX, fromY: dfromY, toX: dtoX, toY: dtoY };
+        } catch (e) {
+          return { ok: false, error: `Playwright drag failed: ${e.message}` };
+        }
+      }
       default:
         throw new Error(`Unsupported Playwright operation: ${operation}`);
     }
@@ -317,7 +400,6 @@ class BrowserCascade {
     }
   }
 
-
   // ── Navigate: 4-stage cascade; each stage falls through on failure ────────
   async _asNavigate(execAsync, url) {
     const gov = await this._asGovReuse(execAsync, url);
@@ -374,15 +456,15 @@ class BrowserCascade {
         if (nav && nav.ok) {
           return {
             hit: {
-            ok: true,
-            url,
-            method: "firefox-remote",
-            tabPolicy: "reuse-governed",
-            tabId: _gov.tabId,
-            governed: true,
-            reason: _gov.reason,
-          },
-          audit: _auditGovCreate,
+              ok: true,
+              url,
+              method: "firefox-remote",
+              tabPolicy: "reuse-governed",
+              tabId: _gov.tabId,
+              governed: true,
+              reason: _gov.reason,
+            },
+            audit: _auditGovCreate,
           };
         }
       }
@@ -415,15 +497,15 @@ class BrowserCascade {
           ) {
             return {
               hit: {
-              ok: true,
-              url,
-              method: "jxa",
-              tabPolicy: "reuse-governed",
-              reusedTabIndex: idx,
-              governed: true,
-              reason: _gov.reason,
-            },
-            audit: _auditGovCreate,
+                ok: true,
+                url,
+                method: "jxa",
+                tabPolicy: "reuse-governed",
+                reusedTabIndex: idx,
+                governed: true,
+                reason: _gov.reason,
+              },
+              audit: _auditGovCreate,
             };
           }
         }
@@ -563,7 +645,8 @@ end if
       const parsed = JSON.parse(stdout.trim() || '{"tabs":[],"running":false}');
       safariTabs = parsed.tabs || [];
       safariOk = true;
-      if (parsed.staleTabs) this._logger.debug(`[BrowserCascade] listTabs: ${parsed.staleTabs} Safari tab(s) unreadable (closed mid-scan)`);
+      if (parsed.staleTabs)
+        this._logger.debug(`[BrowserCascade] listTabs: ${parsed.staleTabs} Safari tab(s) unreadable (closed mid-scan)`);
     } catch (e) {
       /* Safari absent — fail-open, Firefox may still be there */
       this._logger.debug(`[BrowserCascade] listTabs: Safari JXA unavailable: ${(e && e.message) || e}`);
@@ -633,6 +716,17 @@ end if
   }
   async typeByRef(ref, text) {
     return this._executeWithCascade("typeByRef", ref, text);
+  }
+  // [2026-12-24 WEB-UPLOAD] attach local files to an <input type=file> in the
+  // current page. Runs in whichever browser tier is live (CDP real Chrome →
+  // Playwright backend). No OS file dialog is ever opened.
+  async upload(selector, filePaths) {
+    return this._executeWithCascade("upload", null, selector, filePaths);
+  }
+
+  // [2026-12-24 WEB-DRAGDROP] trusted drag & drop between viewport points.
+  async dragDrop(spec) {
+    return this._executeWithCascade("dragDrop", null, spec);
   }
 
   // ── Health check: probe failed methods for recovery ────────────────────

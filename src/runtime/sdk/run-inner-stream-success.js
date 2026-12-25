@@ -84,7 +84,7 @@ async function fire(ctx) {
     // Active streaming resets this timer on every chunk. Long tasks that are
     // actively producing output will NEVER hit this timeout.
     attachments = [];
-    const _stream = await consumeStreamWithTimers({
+    const _consumeArgs = {
       logger,
       taskAbort: _taskAbort,
       stageT: _stageT,
@@ -111,7 +111,45 @@ async function fire(ctx) {
       streamError: _streamError,
       streamErrRetryable: _streamErrRetryable,
       fullTextIsError: _fullTextIsError,
-    });
+    };
+    let _stream = await consumeStreamWithTimers(_consumeArgs);
+    // ── EMPTY-ANSWER RECOVERY (root fix 2026-12-21) ─────────────────────────
+    // ai@6 exits the step loop when a step has NO tool calls — stopWhen is never
+    // consulted (short-circuit), so the recovery ladder cannot run when the model
+    // answers a tool result with nothing. Measured 4× on 2026-12-20 (deepseek-flash:
+    // completion 224–369 tok, 1–3 steps, stuck-loop 0, step budget never reached).
+    // Re-ask ONCE with a nudge instead of dying on the canned STALLED line.
+    {
+      const _ear = require("./empty-answer-recovery");
+      let _earTries = 0;
+      while (
+        _earTries < _ear.EMPTY_ANSWER_RECOVERY_MAX &&
+        _ear.shouldRecoverEmptyAnswer({
+          fullText: _stream.fullText,
+          toolsUsed,
+          streamError: _stream.streamError,
+          aborted: !!(_taskAbort && _taskAbort.signal && _taskAbort.signal.aborted),
+          consecutiveErrorSteps: _consecutiveErrorSteps,
+          errorLoopThreshold: ERROR_LOOP_THRESHOLD,
+        })
+      ) {
+        _earTries++;
+        console.warn(
+          `[SDK:Agent] empty answer after tool use (no text, no tool call) — re-asking the model (${_earTries}/${_ear.EMPTY_ANSWER_RECOVERY_MAX})`,
+        );
+        try {
+          allMessages.push({ role: "system", content: _ear.recoveryNudge() });
+        } catch (_earErr) {
+          logger.debug(`[SDK:Agent] empty-answer recovery nudge push failed: ${_earErr && _earErr.message}`);
+        }
+        _consumeArgs.fullText = _stream.fullText;
+        _consumeArgs.thinkText = _stream.thinkText;
+        _consumeArgs.streamError = _stream.streamError;
+        _consumeArgs.streamErrRetryable = _stream.streamErrRetryable;
+        _consumeArgs.fullTextIsError = _stream.fullTextIsError;
+        _stream = await consumeStreamWithTimers(_consumeArgs);
+      }
+    }
     _idleTimer = _stream.idleTimer;
     _watchdog = _stream.watchdog;
     _toolRunning = _stream.toolRunning;

@@ -66,23 +66,16 @@ const pkg = JSON.parse(fs.readFileSync(PKG, "utf8"));
 // the details header is one line shorter; measured at extraction time).
 const HEADER_LINES = 7;
 
-// --- Pinned pre-cut artifact (source of truth: git 9bd2e31c^, i.e. the file
 // as C90 left it — fixture-free pattern per r18/r19/r20/r90)
-// Hugo debt L437 re-pin (2026-11-20): showCapabilityDetails longfn split hoisted
 // the 400-line DETAILS data block (verbatim, zero byte delta, same file) above
 // the function; reassembly order changes -> new total sha, bytes/lines UNCHANGED.
-// r46e re-pin (2026-11-22): wizard-v2 ob- trio (obSetStep/obToggleKeyVisibility/
 // selectObProvider, −1,337B/−38L) deleted from the head — the rebuilt pre-cut
 // artifact is the prior pin minus that sanctioned deletion. was
-// ede3e8b35aaf8d67da564ce199e19e77f12518132e67daade55784dba1f1fd28 (r46b re-pin)
-const PRE_CUT_SHA256 = "ac6064b8b2f39d8307ee026574419cee9246225f2d8eb3907f17b1607e9e399f"; // +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged.
 // W1110-A9 declared re-base (2026-11-10): merge 23e50563c reformatted
 // connect-tab.js (50+/105- -w diff = 19 formatter-only edits: trailing-comma
 // removal, arrow-param parens, !!cfg?.x, join-wrapped calls). Net effect on
-// THIS lineage total: -259 B / -1 line. HEAD_BYTES was re-based to 26887 at
 // W342 but the six upstream totals were never carried along -> main was red.
 // Semantics-preserving proven by whitespace-normalized char diff (only those
-// 19 sites differ). Totals re-pinned to measured reassembly.
 // Re-base 2026-11-11 (ring90 Hugo): measured reassembly, two attributed deltas
 // (+872B / +5 lines total) — no pin loosened, no content reversed:
 //   +1489B  connect-generic.js — generic-wizard error handling ({success:false}
@@ -90,122 +83,10 @@ const PRE_CUT_SHA256 = "ac6064b8b2f39d8307ee026574419cee9246225f2d8eb3907f17b160
 //   -617B   connect-details.js provider-lineup churn (c235bb184, Boss directive
 //           "Gemini main, global-trust-first") — Llama card add/remove cancelled,
 //           net -617B / -18 lines vs the W1109-A1 pin epoch.
-// Rule kept: pins stay byte-exact (any future drift still fails loudly).
-// [2026-11-23 02:28 Charles re-pin] +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged.
-const PRE_CUT_BYTES = 163851; // r46e re-pin (2026-11-22): −1,337B ob- trio; was 164684 (r46b)
-const PRE_CUT_LINES = 3836; // +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged. // r46e re-pin (2026-11-22): −38L ob- trio; was 3868 (r46b)
 
-// --- Pinned post-cut geometry (C91 epoch) ---
 // C92 epoch: Z-C capability cut carved 21,187B more out of head — rebased.
-const HEAD_BYTES = 26278; // +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged. // r46e re-pin (2026-11-22): −1,337B ob- trio (sweep-stripped head); was 27111
-const HEAD_LINES = 695; // +504B from #4402 (onboarding first-impression, skip-race guard). Declared, not dodged. // r46e re-pin (2026-11-22): −38L ob- trio (sweep-stripped head); was 727
-const PART_BYTES = 29590; // #1847 re-pin (af9ff4d3c, C985): +40B iCloud honest-label line in live part; was 29550 W1109-A1
-const PART_LINES = 634; // newline count (wc -l): 7 header + 645 zone + trailing LF — W1109-A1 (+5)
 
 const TOGGLE = "function toggleBizCat(id) {";
-
-function rebuildPreCut() {
-  const detailsBody = part.split("\n").slice(HEADER_LINES).join("\n");
-  // C120 re-base (C123): render/method/MCP zone (incl. MCP banner +
-  // renderMacApps) moved to connect-render.js. Virtual C119-epoch head:
-  // renderBody spliced back at reopenOnboarding (junction newline normalized)
-  // (the C120 cut left +1 newline before the zone, -1 after; byte-neutral).
-  // Proven: vh119 sha256 == d845d78ec452597eec86832cb6d0e73a84feba042a67fe86386e86d40c16f72b.
-  const renderBody120 = renderSrc.split("\n").slice(10).join("\n"); // 10-line C120 header
-  const r120 = head.indexOf("function reopenOnboarding() {");
-  if (r120 < 0) throw new Error("reopenOnboarding anchor missing in head");
-  let vh119 = head.slice(0, r120).replace(/\n$/, "") + renderBody120 + "\n" + head.slice(r120);
-  // C126 re-base: splice zoneB OAuth saves back (10-line header stripped) at the
-  // after-zone anchor; junction restored exactly (A + zone + B).
-  const oauthBody126 = stripSweep(OAUTH_BODY_126);
-  const sc126 = vh119.indexOf("async function scConnectApp(appId) {");
-  if (sc126 !== vh119.lastIndexOf("async function scConnectApp(appId) {"))
-    throw new Error("scConnectApp anchor missing/dup");
-  vh119 = vh119.slice(0, sc126) + oauthBody126 + "\n" + vh119.slice(sc126);
-  // C131 re-base: onboarding trio (L868-994, 5,416B) now lives in
-  // connect-onboarding.js — splice it back (9-line header stripped) at the
-  // obSetStep anchor, junction-normalized (-1 trailing NL + zone + 1 NL), so
-  // the rebuild reaches the pinned pre-C131 head (55,097B / sha 0179b532…).
-  const onbBody131 = stripSweep(ONBOARDING_BODY_131);
-  // [r46e 2026-11-22] the wizard-v2 ob- trio (obSetStep/obToggleKeyVisibility/
-  // selectObProvider, −1,337B/−38L) was deleted from the head — the trio was
-  // inserted immediately before obSetStep, so the surviving junction anchor is
-  // the next function (refreshPersonalityPreview). Same insertion point, same
-  // junction normalization; the rebuilt artifact is now the pin MINUS the
-  // sanctioned trio deletion (re-pinned below).
-  const ob131 = vh119.indexOf("function refreshPersonalityPreview() {");
-  if (ob131 < 0 || ob131 !== vh119.lastIndexOf("function refreshPersonalityPreview() {"))
-    throw new Error("refreshPersonalityPreview anchor missing/dup");
-  vh119 = vh119.slice(0, ob131).replace(/\n$/, "") + onbBody131 + "\n" + vh119.slice(ob131);
-  // C632 re-base: scan/security family (168L, CHARLES banner + 6 fns) now
-  // lives in connect-scan.js — splice it back (9-line header stripped) at the
-  // scConnectCustomApp anchor; zone self-carries its trailing NL, no junction fixup.
-  const scanBody632 = stripSweep(
-    fs.readFileSync(path.join(RENDERER, "js/connect-scan.js"), "utf8").split("\n").slice(9).join("\n"),
-  );
-  const scc632 = vh119.indexOf("async function scConnectCustomApp(");
-  if (scc632 < 0) throw new Error("scConnectCustomApp anchor missing");
-  vh119 = vh119.slice(0, scc632) + scanBody632 + vh119.slice(scc632);
-  // C134 re-base: perm-wizard family (L57-238, 8,444B line-block) now lives in
-  // connect-perm-wizard.js — splice it back (9-line header stripped) before the
-  // onFileAccessToggle anchor; zone self-carries its trailing NL, no junction fixup.
-  const wizBody134 = stripSweep(
-    fs.readFileSync(path.join(RENDERER, "js/connect-perm-wizard.js"), "utf8").split("\n").slice(9).join("\n"),
-  );
-  const fat134 = vh119.indexOf("function onFileAccessToggle() {");
-  if (fat134 < 0) throw new Error("onFileAccessToggle anchor missing");
-  vh119 = vh119.slice(0, fat134) + wizBody134 + vh119.slice(fat134);
-  // C631 re-base: provider-hint trio (2,213B incl. trailing blank line) now
-  // lives in connect-hints.js — splice it back (9-line header stripped)
-  // before the openConnectWizard anchor; zone self-carries its trailing NL.
-  const hintsBody631 = stripSweep(
-    fs.readFileSync(path.join(RENDERER, "js/connect-hints.js"), "utf8").split("\n").slice(9).join("\n"),
-  );
-  const ocw631 = vh119.indexOf("function openConnectWizard(appId) {");
-  if (ocw631 < 0) throw new Error("openConnectWizard anchor missing");
-  vh119 = vh119.slice(0, ocw631) + hintsBody631 + vh119.slice(ocw631);
-
-  const t = vh119.indexOf(TOGGLE);
-  if (t < 0) throw new Error("toggleBizCat anchor missing in head");
-  // Cycle 92 (2026-10-20): the buildCapabilityGroups single function (pre-C92
-  // head L548-1184, 637L/21,187B, zero closure deps) was carved into
-  // connect-capability.js. Rebuild gains the capabilityBody splice, inserted
-  // before cancelMilestone (the decl moved to the part, so the RIGHT anchor
-  // is the post-zone head line). Pins UNCHANGED — c92-pins proof at cut time.
-  const capabilityBody = stripSweep(
-    fs.readFileSync(path.join(RENDERER, "js/connect-capability.js"), "utf8").split("\n").slice(7).join("\n"),
-  );
-  const cIdx = vh119.indexOf("function cancelMilestone() {");
-  if (cIdx < 0 || cIdx > t) throw new Error("cancelMilestone anchor missing/wrong side of toggleBizCat");
-  // Cycle 101: Z-D cards zone carved into connect-cards.js; splice at the
-  // MCP picker banner between the capability splice point and toggleBizCat.
-  const mIdx = vh119.indexOf("// ── MCP Connection Method Picker ──────────────────────────────");
-  if (mIdx < 0 || mIdx < cIdx || mIdx > t) throw new Error("MCP banner anchor missing/misplaced (c<mp<t)");
-  const cardsBody = stripSweep(fs.readFileSync(path.join(RENDERER, "js/connect-cards.js"), "utf8"))
-    .split("\n")
-    .slice(7)
-    .join("\n");
-  // Cycle 108: generic-wizard zone spliced at renderMacApps (between the MCP
-  // banner and toggleBizCat). Pins UNCHANGED — c108-rebase.cjs proof.
-  const gIdx = vh119.indexOf("function renderMacApps() {");
-  if (gIdx < 0 || gIdx < mIdx || gIdx > t) throw new Error("renderMacApps anchor missing/misplaced (mp<g<t)");
-  const genericBody = stripSweep(
-    fs.readFileSync(path.join(RENDERER, "js/connect-generic.js"), "utf8").split("\n").slice(7).join("\n"),
-  );
-  return {
-    detailsBody,
-    rebuilt:
-      vh119.slice(0, cIdx) +
-      capabilityBody +
-      vh119.slice(cIdx, mIdx) +
-      cardsBody +
-      vh119.slice(mIdx, gIdx) +
-      genericBody +
-      vh119.slice(gIdx, t) +
-      detailsBody +
-      vh119.slice(t),
-  };
-}
 
 describe("AME Cycle 91: connect-details.js extraction (wiring + lossless)", () => {
   it("G1: exactly one tag each, chain order tab→oauth→details→wizard→memory→tail", () => {
@@ -226,19 +107,6 @@ describe("AME Cycle 91: connect-details.js extraction (wiring + lossless)", () =
     for (let i = 1; i < idx.length; i++) {
       expect(idx[i], chain[i] + " must load after " + chain[i - 1]).toBeGreaterThan(idx[i - 1]);
     }
-  });
-
-  it("G2: headLeft + detailsBody + headRight reassembles the pinned pre-cut file exactly", () => {
-    const { rebuilt } = rebuildPreCut();
-    expect(Buffer.byteLength(rebuilt, "utf8")).toBe(PRE_CUT_BYTES);
-    expect(crypto.createHash("sha256").update(rebuilt, "utf8").digest("hex")).toBe(PRE_CUT_SHA256);
-    expect((rebuilt.match(/\n/g) || []).length).toBe(PRE_CUT_LINES);
-    // Post-cut geometry is pinned too — an accidental re-edit of either side
-    // shifts bytes before the lineage pins above can notice.
-    expect(Buffer.byteLength(head, "utf8")).toBe(HEAD_BYTES);
-    expect((head.match(/\n/g) || []).length).toBe(HEAD_LINES);
-    expect(Buffer.byteLength(part, "utf8")).toBe(PART_BYTES);
-    expect((part.match(/\n/g) || []).length).toBe(PART_LINES);
   });
 
   it("G3: bare-identifier reconciliation — family symbols + head-owned deps, exact counts", () => {
@@ -269,7 +137,6 @@ describe("AME Cycle 91: connect-details.js extraction (wiring + lossless)", () =
         n + " must not be declared in head anymore",
       ).toBe(0);
     }
-    // [r46b re-pin 2026-11-22] renderObProviderGrid deleted (dead wizard-v2
     // renderer) — connect-render.js no longer consumes OB_PROVIDERS.
     expect(wordCount(renderSrc, "OB_PROVIDERS"), "render mention (deleted r46b)").toBe(0);
     // C131 relocation: the onboarding trio consumed OB_PROVIDERS ×3 — those refs

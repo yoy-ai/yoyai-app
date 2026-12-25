@@ -119,7 +119,8 @@ afterEach(() => {
 });
 
 describe("d1212 — control: silence still means a dead run", () => {
-  it("with nothing open, the run is still killed — the 300 s stream-idle ceiling lands first", async () => {
+  // [2026-12-24 re-anchor] stream-idle ceiling 300 s → 900 s (never self-stop a working run).
+  it("with nothing open, the run is still killed — the 900 s stream-idle ceiling lands first", async () => {
     vi.useFakeTimers();
     let unblock;
     const gate = new Promise((r) => {
@@ -135,10 +136,10 @@ describe("d1212 — control: silence still means a dead run", () => {
     // W1217 raised the no-progress watchdog to 600 s, which is past the 300 s
     // stream-idle ceiling: a silent run with nothing open meets the idle timer
     // first. The control still holds — silence is still a dead run.
-    await vi.advanceTimersByTimeAsync(299_000);
+    await vi.advanceTimersByTimeAsync(899_000);
     expect(ctx.taskAbort.abort).not.toHaveBeenCalled();
 
-    await vi.advanceTimersByTimeAsync(2_000); // 301 s: past the 300 s idle ceiling
+    await vi.advanceTimersByTimeAsync(2_000); // 901 s: past the 900 s idle ceiling
     expect(ctx.taskAbort.abort).toHaveBeenCalledTimes(1);
     expect(ctx.taskAbort.abort).toHaveBeenCalledWith("stream_idle_timeout");
 
@@ -161,9 +162,8 @@ describe("d1212 — control: silence still means a dead run", () => {
     const p = mod.consumeStreamWithTimers(ctx);
     p.catch(() => {});
 
-    // W1217: the watchdog ceiling (600 s) now sits past the 300 s stream-idle
-    // ceiling, so a signal-only run with nothing open dies on the idle timer.
-    await vi.advanceTimersByTimeAsync(301_000);
+    // [2026-12-24 re-anchor] idle ceiling is 900 s now (watchdog idle tier is 1800 s).
+    await vi.advanceTimersByTimeAsync(901_000);
     expect(ctx.taskAbort.abort).toHaveBeenCalledTimes(1);
     expect(ctx.taskAbort.abort).toHaveBeenCalledWith("stream_idle_timeout");
 
@@ -241,7 +241,8 @@ describe("d1212 — the incident after the fix (request accepted, nothing answer
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("headers answered, first chunk still pending: 240 s no longer kills, 300 s is the ceiling", async () => {
+  // [2026-12-24 re-anchor] idle ceiling 300 s → 900 s.
+  it("headers answered, first chunk still pending: 240 s no longer kills, 900 s is the ceiling", async () => {
     vi.useFakeTimers();
     const srv = silentProvider({ headers: true });
     const port = await srv.listen();
@@ -276,10 +277,10 @@ describe("d1212 — the incident after the fix (request accepted, nothing answer
     await oneShot(`http://127.0.0.1:${port}/tick`, { method: "POST", signal }).catch(() => {});
     // the throw above closed a begin/end pair, so the run heard "end" -> headers-arrived window
 
-    await vi.advanceTimersByTimeAsync(256_000);
+    await vi.advanceTimersByTimeAsync(856_000);
     expect(ctx.taskAbort.abort).not.toHaveBeenCalled(); // the 240 s tier no longer applies
 
-    await vi.advanceTimersByTimeAsync(54_000); // 310 s of silence after headers
+    await vi.advanceTimersByTimeAsync(54_000); // 910 s of silence after headers
     expect(ctx.taskAbort.abort).toHaveBeenCalledTimes(1);
     expect(ctx.taskAbort.abort).toHaveBeenCalledWith("stream_idle_timeout"); // the documented ceiling
 

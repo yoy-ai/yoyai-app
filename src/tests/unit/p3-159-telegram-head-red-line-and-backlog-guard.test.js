@@ -44,7 +44,8 @@ describe("P3-159 G1 — size red line holds after the lift", () => {
     expect(src).not.toMatch(/const STALE_MAX_AGE_SEC = /);
     // the wiring is present instead
     expect(src).toMatch(/applyTelegramOffsetCheckpoint\(TelegramHandler\);/);
-    expect(src).toMatch(/planBacklogSweep\(data\.result, \{ bootPoll: this\._bootPollPending === true \}\)/);
+    // [2026-12-25 re-anchor] the call now also passes lastPollOkSec (poll-gap aware stale rule)
+    expect(src).toMatch(/planBacklogSweep\(data\.result, \{[\s\S]{0,120}lastPollOkSec: prevPollOkSec/);
   });
 });
 

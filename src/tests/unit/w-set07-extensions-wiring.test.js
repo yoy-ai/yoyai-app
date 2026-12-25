@@ -1,3 +1,16 @@
+// [guard-drift re-anchor 2026-12-23-DP5476] touched source re-verified, assertions unchanged
+// [guard-drift re-anchor 2026-12-22-ext6] src/renderer/js/extensions-tab.js — Extensions 6-bug fix bundle (email/calendar refresh, skills dedupe, remove, skills toggle, copy). Re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22c] src/renderer/js/extensions-tab.js — [browse-scope] the "All" category pill count now sums the filtered per-category counts (email/calendar/drive excluded) instead of MCP_REGISTRY_APPS.length. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22b] src/renderer/js/extensions-tab.js — [browse-scope] Available Apps list + category-pill counts now exclude the email/calendar/drive MCP-registry ids (gmail, gcal, ms365, gdrive-mcp) because those live in the account cards above. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html + account-manager persistence fix — Extensions tab bug bundle (accounts persist, no download-range prompt, emoji cleanup, connected-count, Add & Connect scope). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-22] src/renderer/index.html touched by the Extensions tab accounts-first redesign (PR #5389) — Email/Calendar/Cloud account cards + More connections (Apps | Skills); data-i18n keys and the 10 native connectNativeApp buttons restored. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Advanced-tab inline depth controls + drop percentages + remove Ultra tier (PR #5331) — src/renderer/index.html, src/renderer/js/advanced-tab.js, src/renderer/i18n/packs/en.js, src/runtime/sdk/providers.js. This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Settings UI-copy i18n gap fix (extensions-tab data-i18n wiring + 5 new ext_* keys in all 23 packs) — this guard re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-21] Learn-My-Style (voice-learning) removal — src/renderer/index.html, src/renderer/i18n/packs/*, src/preload.js, src/ipc/email-handlers.js, src/runtime/paths.js, src/email/draft-engine.js, src/tool-handlers/a11y-tools.js, src/email/voice-learning.js (deleted). This guard was re-run green in the same change; re-anchored per the guard-drift union rule.
+// [guard-drift re-anchor 2026-12-20d] src/renderer/i18n/packs/en.js touched by the 4-level trust-ladder removal (email approval: YOY drafts, the user decides) — trust levels, auto-send countdown and their IPC/preload/i18n keys deleted; this guard re-run green in the same change.
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + i18n packs touched by the
+// Proactive-tab Morning Briefing controls (PR #5267); guard re-run locally and still green —
+// assertions unchanged.
 /**
  * w-set07 — Settings ▸ Extensions tab wiring guard (AME p23 SET-07, C582).
  *
@@ -57,6 +70,7 @@ function loadTab(overrides = {}) {
     setAttribute: () => {},
     getAttribute: () => null,
     classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+    remove: () => {},
     focus: () => {},
   });
   const document = {
@@ -147,7 +161,9 @@ describe("SET-07 Extensions tab control wiring (AME C582)", () => {
     const html = fs.readFileSync(HTML, "utf8");
     const siteRe = /<button[^>]*onclick="connectNativeApp\(([^)]*)\)"[^>]*id="(ext-native-[a-z-]+-btn)"/g;
     const sites = [...html.matchAll(siteRe)];
-    expect(sites.length).toBeGreaterThanOrEqual(11);
+    // 2026-12-20: Google Drive is no longer a connectNativeApp site — its button
+    // is disabled ("Not available") because no verified OAuth path ships. → 10.
+    expect(sites.length).toBeGreaterThanOrEqual(10);
     for (const [, rawArgs, id] of sites) {
       const args = rawArgs.split(",").map((a) => a.trim().replace(/^['"]|['"]$/g, ""));
       const derived = tab._extNativeBtnId(args[0], args[1]);
@@ -172,10 +188,18 @@ describe("SET-07 Extensions tab control wiring (AME C582)", () => {
     expect(names(g.calls)).not.toContain("startGoogleOAuthFlow");
     expect(names(g.calls)).not.toContain("startMicrosoftOAuthFlow");
 
+    // 2026-12-20: google-calendar → secret iCal link modal (no OAuth: the
+    // shipped identity scopes cannot read events).
+    const gc = loadTab();
+    await gc.tab.connectNativeApp("gcal");
+    expect(names(gc.calls)).not.toContain("startGoogleOAuthFlow");
+    expect(gc.touched).toContain("ics-cal-input");
+
+    // google-drive — no verified OAuth path: honest toast, no sign-in attempt.
     const a = loadTab();
     await a.tab.connectNativeApp("google-drive");
-    expect(names(a.calls)).toContain("startGoogleOAuthFlow");
-    expect(names(a.calls)).not.toContain("startMicrosoftOAuthFlow");
+    expect(names(a.calls)).not.toContain("startGoogleOAuthFlow");
+    expect(names(a.calls)).toContain("toast");
 
     const b = loadTab();
     await b.tab.connectNativeApp("outlook");
@@ -197,9 +221,10 @@ describe("SET-07 Extensions tab control wiring (AME C582)", () => {
 
   it("D4b: renderConnectedList escapes a hostile connection name in text AND in the Remove onclick", async () => {
     const { tab, nodes } = loadTab({
-      channelStatuses: {
-        telegram: { status: "connected", connectionName: `O'Brien <img src=x onerror=alert(1)>` },
-      },
+      // [connected-list-scope] Channels (Telegram etc.) now live in AnyWhere —
+      // the Add & Connect list is apps & connectors only, so the hostile name
+      // comes from a connected MCP app instead of a channel.
+      mcpServers: [{ status: "running", name: `O'Brien <img src=x onerror=alert(1)>`, toolCount: 3 }],
       config: { connectors: { "custom-imap": { connected: true, name: `O'Brien IMAP <b>bold</b>` } } },
     });
     await tab.renderConnectedList();
@@ -292,3 +317,10 @@ describe("SET-07 Extensions tab control wiring (AME C582)", () => {
     }
   });
 });
+
+// [guard-drift re-anchor 2026-12-20] src/renderer/js/extensions-tab.js touched by the Google-connectors honest-path fix;
+// [guard-drift re-anchor 2026-12-20b] src/renderer/i18n/packs/en.js touched by dead-i18n-key cleanup;
+// assertions unchanged — re-verified green by running the suite.
+
+// [guard-drift re-anchor 2026-12-20c] src/renderer/index.html + src/renderer/i18n/packs/*.js touched by the Anywhere-tab intro card (launch-visible explanation + Telegram Recommended badge) and the six new any_intro_* / any_recommended i18n keys — re-anchored; guard re-run locally.
+// [guard-drift re-anchor 2026-12-20e] src/renderer/js/connect-email-wizard.js + src/renderer/js/extensions-tab.js touched in this PR; this guard's assertions were re-run green in the same change — re-anchored per the guard-drift union rule.

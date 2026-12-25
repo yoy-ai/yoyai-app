@@ -183,12 +183,19 @@ function _stuckLoopDecision({ _st, logger, allMessages, steps, detectStuckLoop }
     }
     return false;
   }
-  console.warn("[SDK:Agent] Stuck loop persisted after 2 nudges — stopping this run (task will be reported).");
-  // [#960 F4 2026-11-08] Honest-stop flag: host reads this after the run
-  // to append the explanation suffix (./stuck-stop-hint.js) — the user
-  // must never see the reply just cut off with zero explanation.
-  _st._stoppedByStuckLoop = true;
-  return true;
+  // [2026-12-24 ROOT FIX — Boss directive] Never self-stop the run. The old
+  // behaviour stopped the turn after 2 nudges ("Stuck loop persisted…"), which
+  // killed legitimate repeat work (polling a status, re-running the same fast
+  // command) and delivered the turn as "I stopped part-way…". Identical FAILING
+  // calls are already blocked in-process by the repeat-guard, and the model can
+  // still stop itself. Here we only log (once) and keep stepping.
+  if (!_st._stuckLoopExhaustedLogged) {
+    _st._stuckLoopExhaustedLogged = true;
+    console.warn(
+      "[SDK:Agent] Stuck loop persisted after 2 nudges — continuing (Boss 2026-12-24: never self-stop; the repeat-guard blocks identical failing calls, the model decides).",
+    );
+  }
+  return false;
 }
 
 // ── single owner: the text-only clean-stop family ──
@@ -197,7 +204,17 @@ function _stuckLoopDecision({ _st, logger, allMessages, steps, detectStuckLoop }
 // Returns "continue" when an auto-continue nudge was pushed/logged (keep
 // stepping), "stop" when the family's own rule ends the run, "pass" when the
 // base triple does not hold (caller falls through to its own final rule).
-function _cleanStopDecision({ steps, last, noTools, hasContent, cleanStop, _st, logger, allMessages, MAX_AUTO_CONTINUE }) {
+function _cleanStopDecision({
+  steps,
+  last,
+  noTools,
+  hasContent,
+  cleanStop,
+  _st,
+  logger,
+  allMessages,
+  MAX_AUTO_CONTINUE,
+}) {
   // ── Post-Tool Narration Detection ────────────────────────────────
   // GLM-5.2 quirk: after running tools (e.g. create_document), the model
   // sometimes emits a SHORT narration ("Now I have the complete picture...")
@@ -257,85 +274,77 @@ function _cleanStopDecision({ steps, last, noTools, hasContent, cleanStop, _st, 
 }
 
 function makeStopWhen(ctx) {
-  const {
-    logger,
-    allMessages,
-    ERROR_LOOP_THRESHOLD,
-    MAX_AUTO_CONTINUE,
-    checkErrorSpiral,
-    detectStuckLoop,
-    _st,
-  } = ctx;
+  const { logger, allMessages, ERROR_LOOP_THRESHOLD, MAX_AUTO_CONTINUE, checkErrorSpiral, detectStuckLoop, _st } = ctx;
 
   return ({ steps }) => {
-        // Absolute safety net — tier-based ceiling (30/60/Infinity)
-        if (steps.length >= _st.maxSteps) {
-    // [w1130b] attribute a ceiling stop to the per-turn budget only when the cap actually bound
-    if (_st._stepBudgetCapped) _st._stoppedByStepBudget = true;
-    return true;
-  }
+    // Absolute safety net — tier-based ceiling (30/60/Infinity)
+    if (steps.length >= _st.maxSteps) {
+      // [w1130b] attribute a ceiling stop to the per-turn budget only when the cap actually bound
+      if (_st._stepBudgetCapped) _st._stoppedByStepBudget = true;
+      return true;
+    }
 
-        // ── Abort guards [P3-138 / P3-146 / P3-179] → _abortGuardDecision ──
-        // The gate signal must be read HERE: `this` is the agent instance via
-        // the arrow's lexical binding, and the accessor check must never throw
-        // on an older/foreign executor (P3-146 pin).
-        // [win-sync w1130c] `this` here is the MODULE exports object (seam-10 moved this arrow to module scope),
-        // so `this.toolExecutor` was always undefined and P3-146 had been silently dead. The executor is passed
-        // in ctx instead — one stable reference, assigned once in the agent constructor.
-        const _gateSignal =
-          ctx.toolExecutor && typeof ctx.toolExecutor.getAbortSignal === "function"
-            ? ctx.toolExecutor.getAbortSignal()
-            : null;
-        if (_abortGuardDecision({ _st, logger, steps, _gateSignal })) return true;
+    // ── Abort guards [P3-138 / P3-146 / P3-179] → _abortGuardDecision ──
+    // The gate signal must be read HERE: `this` is the agent instance via
+    // the arrow's lexical binding, and the accessor check must never throw
+    // on an older/foreign executor (P3-146 pin).
+    // [win-sync w1130c] `this` here is the MODULE exports object (seam-10 moved this arrow to module scope),
+    // so `this.toolExecutor` was always undefined and P3-146 had been silently dead. The executor is passed
+    // in ctx instead — one stable reference, assigned once in the agent constructor.
+    const _gateSignal =
+      ctx.toolExecutor && typeof ctx.toolExecutor.getAbortSignal === "function"
+        ? ctx.toolExecutor.getAbortSignal()
+        : null;
+    if (_abortGuardDecision({ _st, logger, steps, _gateSignal })) return true;
 
-        // ── Error-spiral nudge/abort → _errorSpiralDecision ──
-        if (_errorSpiralDecision({ _st, logger, allMessages, ERROR_LOOP_THRESHOLD, checkErrorSpiral })) return true;
+    // ── Error-spiral nudge/abort → _errorSpiralDecision ──
+    if (_errorSpiralDecision({ _st, logger, allMessages, ERROR_LOOP_THRESHOLD, checkErrorSpiral })) return true;
 
-        // ── Stuck-loop nudge/stop → _stuckLoopDecision ──
-        const _stuck = _stuckLoopDecision({ _st, logger, allMessages, steps, detectStuckLoop });
-        if (_stuck !== null) return _stuck;
+    // ── Stuck-loop nudge/stop → _stuckLoopDecision ──
+    const _stuck = _stuckLoopDecision({ _st, logger, allMessages, steps, detectStuckLoop });
+    if (_stuck !== null) return _stuck;
 
-        // ── Natural clean stop ───────────────────────────────────────────────
-        // Only exit when the model finished with a real text response.
-        // Never stop mid-tool-call — that produces silence (the bug we fixed).
-        const last = steps[steps.length - 1];
-        if (!last) return false;
-        const noTools = !last.toolCalls?.length;
-        const hasContent = (last.text?.trim().length || 0) > 20;
-        const cleanStop = last.finishReason === "stop" || last.finishReason === "end_turn";
+    // ── Natural clean stop ───────────────────────────────────────────────
+    // Only exit when the model finished with a real text response.
+    // Never stop mid-tool-call — that produces silence (the bug we fixed).
+    const last = steps[steps.length - 1];
+    if (!last) return false;
+    const noTools = !last.toolCalls?.length;
+    const hasContent = (last.text?.trim().length || 0) > 20;
+    const cleanStop = last.finishReason === "stop" || last.finishReason === "end_turn";
 
-        // ── AUTO-CONTINUE #1: output-limit truncation ─────────────────────
-        // [AME C359] body extracted verbatim to ./output-limit-truncation.js
-        const { planOutputLimitContinuation } = require("./output-limit-truncation");
-        const _truncation = planOutputLimitContinuation({
-          finishReason: last.finishReason,
-          _autoContinueCount: _st._autoContinueCount,
-          MAX_AUTO_CONTINUE,
-        });
-        if (_truncation) {
-          _st._autoContinueCount = _truncation.count;
-          console.warn(_truncation.log);
-          return false;
-        }
+    // ── AUTO-CONTINUE #1: output-limit truncation ─────────────────────
+    // [AME C359] body extracted verbatim to ./output-limit-truncation.js
+    const { planOutputLimitContinuation } = require("./output-limit-truncation");
+    const _truncation = planOutputLimitContinuation({
+      finishReason: last.finishReason,
+      _autoContinueCount: _st._autoContinueCount,
+      MAX_AUTO_CONTINUE,
+    });
+    if (_truncation) {
+      _st._autoContinueCount = _truncation.count;
+      console.warn(_truncation.log);
+      return false;
+    }
 
-        // ── Clean-stop family (narration / dangling lead-in / completion gate)
-        //    → _cleanStopDecision ──
-        const _cs = _cleanStopDecision({
-          steps,
-          last,
-          noTools,
-          hasContent,
-          cleanStop,
-          _st,
-          logger,
-          allMessages,
-          MAX_AUTO_CONTINUE,
-        });
-        if (_cs === "continue") return false;
-        if (_cs === "stop") return true;
+    // ── Clean-stop family (narration / dangling lead-in / completion gate)
+    //    → _cleanStopDecision ──
+    const _cs = _cleanStopDecision({
+      steps,
+      last,
+      noTools,
+      hasContent,
+      cleanStop,
+      _st,
+      logger,
+      allMessages,
+      MAX_AUTO_CONTINUE,
+    });
+    if (_cs === "continue") return false;
+    if (_cs === "stop") return true;
 
-        return noTools && hasContent && cleanStop;
-      };
+    return noTools && hasContent && cleanStop;
+  };
 }
 
 module.exports = { makeStopWhen };

@@ -72,6 +72,47 @@ function runChild() {
   });
 }
 
+function runChildStatusOnly() {
+  // [2026-12-19] a process that NEVER calls ensureSidecar() — the common case: the watchdog owns
+  // 8771 and the runtime process just asks for status. Before the fix this reported
+  // extensionConnected:false (a lie). Now it must report unknown, then learn the truth lazily.
+  const script = `
+    const s = require(${JSON.stringify(SIDECAR_PATH)});
+    (async () => {
+      const first = s.status();
+      await new Promise((r) => setTimeout(r, 900));
+      const second = s.status();
+      console.log(JSON.stringify({
+        first: { extensionConnected: first.extensionConnected, ownershipKnown: first.ownershipKnown },
+        second: { externalOwner: second.externalOwner, sidecarRunning: second.sidecarRunning, proxiedTo: second.proxiedTo },
+      }));
+      process.exit(0);
+    })();
+  `;
+  const tmp = path.join(os.tmpdir(), `yoy-bridge-xproc-status-${process.pid}-${Date.now()}.js`);
+  fs.writeFileSync(tmp, script, "utf8");
+  return new Promise((resolve, reject) => {
+    execFile(
+      process.execPath,
+      [tmp],
+      { env: { ...process.env, YOY_BRIDGE_PORT: String(PORT) }, timeout: 25000 },
+      (err, stdout) => {
+        try {
+          fs.unlinkSync(tmp);
+        } catch (_) {}
+        if (err) return reject(err);
+        const line = String(stdout)
+          .trim()
+          .split("\n")
+          .filter((l) => l.startsWith("{"))
+          .pop();
+        if (!line) return reject(new Error("child printed no JSON: " + String(stdout).slice(0, 200)));
+        resolve(JSON.parse(line));
+      },
+    );
+  });
+}
+
 function httpStatus(pathname) {
   return new Promise((resolve) => {
     const req = http.request({ host: "127.0.0.1", port: PORT, path: pathname, method: "GET" }, (res) => {
@@ -85,11 +126,13 @@ function httpStatus(pathname) {
 
 describe("[W-BRIDGE-XPROC] a second YOY process proxies the bridge instead of lying", () => {
   let child;
+  let statusOnly;
 
   beforeAll(async () => {
     const r = await sidecar.ensureSidecar();
     expect(r.ok).toBe(true);
     child = await runChild();
+    statusOnly = await runChildStatusOnly();
   }, 30000);
 
   test("child ensureSidecar() reports externalOwner, not bind-failed", () => {
@@ -111,5 +154,16 @@ describe("[W-BRIDGE-XPROC] a second YOY process proxies the bridge instead of ly
 
   test("the control route is token-gated (no token → 403)", async () => {
     expect(await httpStatus("/control/status")).toBe(403);
+  });
+
+  test("status() before ensureSidecar() reports unknown, NOT extensionConnected:false (no lie)", () => {
+    expect(statusOnly.first.extensionConnected).toBeNull();
+    expect(statusOnly.first.ownershipKnown).toBe(false);
+  });
+
+  test("the lazy probe then adopts the real owner (sidecarRunning true, proxied)", () => {
+    expect(statusOnly.second.externalOwner).toBe(true);
+    expect(statusOnly.second.sidecarRunning).toBe(true);
+    expect(statusOnly.second.proxiedTo).toBe(`127.0.0.1:${PORT}`);
   });
 });

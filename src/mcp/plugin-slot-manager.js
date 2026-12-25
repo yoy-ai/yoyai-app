@@ -54,7 +54,7 @@ function _fsWriteFile(p, data, enc) {
   return boundaryFs.write(_fsTarget(p), data, enc);
 }
 
-const DEFAULT_MAX_SLOTS = 3; // Public edition: 3 skills max
+const DEFAULT_MAX_SLOTS = 0; // Unlimited for every edition (Boss directive 2026-12-21)
 const DEFAULT_MAX_CONTEXT_CHARS = 15000;
 
 class PluginSlotManager {

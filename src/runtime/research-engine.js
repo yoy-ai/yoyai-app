@@ -13,24 +13,19 @@
  *   // result.sources — array of URLs
  */
 
-
-
 const DEFAULT_TIMEOUT_MS = 120_000; // 2-minute hard cap for entire research (orchestrator maxMs is 45s; this guards standalone use)
 
-// Wave 2: global URL cache — keyed by URL, TTL-capped, bounded. Prevents redundant
-// re-fetching of the same URL across workers AND across research() runs in a session.
-const _URL_CACHE = new Map();
-const _URL_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
-const _URL_CACHE_MAX = 200;
+// Wave 2 (2026-12-24): global URL cache — now DISK-BACKED and true LRU.
+// It used to be an in-memory Map only (30-min TTL, 200 entries, FIFO eviction), so
+// every app restart threw the whole cache away and the same URLs were re-fetched
+// from scratch. The owner (util/url-cache-store.js) persists to
+// <userData>/url-cache.json with a 24h TTL, LRU eviction on read, and a per-entry
+// content cap. get() returns null when absent or expired, so callers stay identical.
+const _urlCache = require("./util/url-cache-store");
 
 function _setUrlCache(url, content) {
-  if (_URL_CACHE.size >= _URL_CACHE_MAX) {
-    const oldest = _URL_CACHE.keys().next().value;
-    if (oldest !== undefined) _URL_CACHE.delete(oldest);
-  }
-  _URL_CACHE.set(url, { content, ts: Date.now() });
+  return _urlCache.set(url, content);
 }
-
 
 class ResearchEngine {
   /**
@@ -41,7 +36,16 @@ class ResearchEngine {
    * @param {number} [options.concurrency=2] - parallel search concurrency
    * @param {Function} [options.onProgress] - progress callback
    */
-  constructor({ llmCall, webSearch, webFetch, concurrency = 2, onProgress, thinkDepth = 1, maxSourceAgeYears = null, maxTotalSources = 30 }) {
+  constructor({
+    llmCall,
+    webSearch,
+    webFetch,
+    concurrency = 2,
+    onProgress,
+    thinkDepth = 1,
+    maxSourceAgeYears = null,
+    maxTotalSources = 30,
+  }) {
     this.llmCall = llmCall;
     // Wave 4: wrap webSearch/webFetch with retry/backoff for rate-limit resilience.
     // (llmCall already has key-fallback + retry inside generateTextWithFallback upstream.)
@@ -73,7 +77,19 @@ class ResearchEngine {
    * @param {'report'|'answer'} [options.mode='report'] - Output format
    * @returns {Promise<{report: string, learnings: string[], sources: string[], stats: Object}>}
    */
-  async research(query, { breadth = 3, depth = 1, mode = "report", timeoutMs = DEFAULT_TIMEOUT_MS, maxChars = 25000, thinkDepth, maxSourceAgeYears, maxTotalSources } = {}) {
+  async research(
+    query,
+    {
+      breadth = 3,
+      depth = 1,
+      mode = "report",
+      timeoutMs = DEFAULT_TIMEOUT_MS,
+      maxChars = 25000,
+      thinkDepth,
+      maxSourceAgeYears,
+      maxTotalSources,
+    } = {},
+  ) {
     // Enforce safety caps
     breadth = Math.min(breadth, 6);
     depth = Math.min(depth, 3);
@@ -133,7 +149,17 @@ class ResearchEngine {
 
   // ── Core Algorithm ──────────────────────────────────────────
 
-  async _recursiveResearch({ query, breadth, depth, maxChars = 25000, learnings, sources, seenUrls, stats, signal = null }) {
+  async _recursiveResearch({
+    query,
+    breadth,
+    depth,
+    maxChars = 25000,
+    learnings,
+    sources,
+    seenUrls,
+    stats,
+    signal = null,
+  }) {
     // Abort check — stop recursion cleanly if timeout fired
     if (signal?.aborted) return { learnings, sources };
 
@@ -170,10 +196,11 @@ class ResearchEngine {
 
         const citeN = this._assignCitation(result.url); // Wave 2: stable citation number
 
-        // Wave 2: global URL cache — reuse content already fetched this session
+        // Wave 2 (2026-12-24): global URL cache — disk-backed, LRU, 24h TTL.
+        // get() already expires-and-evicts and marks a hit as recently used.
         let content = null;
-        const cached = _URL_CACHE.get(result.url);
-        if (cached && Date.now() - cached.ts < _URL_CACHE_TTL_MS) {
+        const cached = _urlCache.get(result.url);
+        if (cached) {
           content = cached.content;
         } else {
           try {
@@ -298,7 +325,9 @@ Topic: ${query}${learningContext}`;
       required: ["queries"],
     };
 
-    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), prompt, schema, { thinkDepth: this.thinkDepth });
+    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), prompt, schema, {
+      thinkDepth: this.thinkDepth,
+    });
     stats.llmCalls++;
     return (res?.queries || []).slice(0, numQueries);
   }
@@ -331,7 +360,9 @@ Extract up to 5 concise, information-dense learnings. Include specific entities,
       required: ["learnings", "followUpQuestions"],
     };
 
-    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), prompt, schema, { thinkDepth: this.thinkDepth });
+    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), prompt, schema, {
+      thinkDepth: this.thinkDepth,
+    });
     stats.llmCalls++;
     return {
       learnings: res?.learnings || [],
@@ -357,7 +388,9 @@ ${learningsBlock}`;
       required: ["reportMarkdown"],
     };
 
-    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), userPrompt, schema, { thinkDepth: this.thinkDepth });
+    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), userPrompt, schema, {
+      thinkDepth: this.thinkDepth,
+    });
     stats.llmCalls++;
 
     const sourcesSection = this._formatSourcesSection(sources);
@@ -382,7 +415,9 @@ ${learningsBlock}`;
       required: ["exactAnswer"],
     };
 
-    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), userPrompt, schema, { thinkDepth: this.thinkDepth });
+    const res = await this.llmCall(_researchSystemPrompt(this.thinkDepth), userPrompt, schema, {
+      thinkDepth: this.thinkDepth,
+    });
     stats.llmCalls++;
     return res?.exactAnswer || "Unable to determine answer from research.";
   }
@@ -402,26 +437,30 @@ ${learningsBlock}`;
   _sourceAuthority(source, url) {
     const tierWeight = {
       brave: 0.95,
-      perplexity: 0.90,
-      openai: 0.90,
+      perplexity: 0.9,
+      openai: 0.9,
       gemini: 0.85,
-      serper: 0.80,
-      google: 0.60,
+      serper: 0.8,
+      google: 0.6,
       ddg: 0.55,
     };
-    let score = tierWeight[source] || 0.60;
+    let score = tierWeight[source] || 0.6;
     let domain = "";
-    try { domain = new URL(url).hostname.replace(/^www\./, ""); } catch (_) { /* expected: unparseable URL — neutral domain, no authority boost/penalty */ }
+    try {
+      domain = new URL(url).hostname.replace(/^www\./, "");
+    } catch (_) {
+      /* expected: unparseable URL — neutral domain, no authority boost/penalty */
+    }
     if (/\.(gov|edu|mil)$/.test(domain)) score += 0.05;
     else if (/\.(org|ac\.)/.test(domain)) score += 0.02;
-    if (/(blogspot|wordpress|medium\.com|tumblr|quora|reddit)/.test(domain)) score -= 0.10;
+    if (/(blogspot|wordpress|medium\.com|tumblr|quora|reddit)/.test(domain)) score -= 0.1;
     return Math.max(0, Math.min(1, score));
   }
 
   // Wave 3: map an authority score to a human-readable label for the LLM
   _authLabel(score) {
     if (score >= 0.85) return "high authority";
-    if (score >= 0.70) return "medium authority";
+    if (score >= 0.7) return "medium authority";
     return "low authority";
   }
 
@@ -449,7 +488,9 @@ ${learningsBlock}`;
   _emit(phase, data) {
     try {
       this.onProgress({ phase, timestamp: Date.now(), ...data });
-    } catch(_){if(global.YOY_DEBUG)console.warn('[catch]',_?.message?_.message:String(_).slice(0,80))}
+    } catch (_) {
+      if (global.YOY_DEBUG) console.warn("[catch]", _?.message ? _.message : String(_).slice(0, 80));
+    }
   }
 
   _trimText(text, maxChars) {
@@ -490,8 +531,13 @@ ${learningsBlock}`;
           const msg = String(err?.message || err || "");
           const status = err?.statusCode || err?.status || 0;
           const retryable =
-            status === 429 || status === 503 || status === 502 || status === 504 ||
-            /rate.?limit|too many requests|quota|overload|capacity|temporarily|timeout|timed out|ECONNRESET|ETIMEDOUT/i.test(msg);
+            status === 429 ||
+            status === 503 ||
+            status === 502 ||
+            status === 504 ||
+            /rate.?limit|too many requests|quota|overload|capacity|temporarily|timeout|timed out|ECONNRESET|ETIMEDOUT/i.test(
+              msg,
+            );
           if (!retryable || attempt === maxRetries) throw err;
           const delay = baseDelayMs * 2 ** attempt + Math.random() * 200;
           await new Promise((r) => setTimeout(r, delay));
@@ -506,11 +552,7 @@ ${learningsBlock}`;
 
 function _researchSystemPrompt(thinkDepth = 1) {
   const reasoningDirective =
-    thinkDepth >= 3
-      ? "- Think step-by-step and cross-check hypotheses before concluding\n"
-      : thinkDepth >= 2
-      ? "- Reason carefully and verify key claims before stating them\n"
-      : "";
+    thinkDepth >= 2 ? "- Think step-by-step and cross-check hypotheses before concluding\n" : "";
   return `You are an expert research analyst. Today is ${new Date().toLocaleDateString("en-CA")}. Follow these instructions:
 
 ${reasoningDirective}- Extract information-dense learnings with specific entities, metrics, and dates
@@ -522,6 +564,5 @@ ${reasoningDirective}- Extract information-dense learnings with specific entitie
 - Organize findings logically
 - Value good arguments over authority`;
 }
-
 
 module.exports = { ResearchEngine };

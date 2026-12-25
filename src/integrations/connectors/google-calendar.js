@@ -8,6 +8,7 @@
 
 const BaseConnector = require("../base-connector");
 const oauth = require("../oauth");
+const calendarCache = require("../../calendar/calendar-sync-cache");
 
 class GoogleCalendarConnector extends BaseConnector {
   constructor() {
@@ -130,6 +131,18 @@ class GoogleCalendarConnector extends BaseConnector {
             },
             required: ["eventId"],
           },
+        },
+        {
+          name: "sync_now",
+          description:
+            "Refresh the local Calendar mirror now using incremental sync (Google syncToken), then read from cache. Call this when the user needs the freshest calendar state.",
+          parameters: { type: "object", properties: {} },
+        },
+        {
+          name: "sync_status",
+          description:
+            "Report the freshness of the local Calendar mirror: events cached, last sync time, sync mode and whether an incremental token is held. Read-only. Call before sync_now to decide whether a refresh is actually needed.",
+          parameters: { type: "object", properties: {} },
         },
       ],
     });
@@ -303,6 +316,10 @@ class GoogleCalendarConnector extends BaseConnector {
           return await this._findFreeSlots(args || {});
         case "get_event":
           return await this._getEvent(args || {});
+        case "sync_now":
+          return await this._syncNow();
+        case "sync_status":
+          return await this._syncStatus();
         default:
           return { error: `Unknown Google Calendar tool: ${toolName}` };
       }
@@ -313,7 +330,80 @@ class GoogleCalendarConnector extends BaseConnector {
 
   // ── Tool implementations ────────────────────────────────────────────────
 
+  /** Lazy handle on the shared Calendar/Drive sync engine (cache-first reads). */
+  _calendarSyncEngine() {
+    try {
+      return typeof this.calendarSyncProvider === "function" ? this.calendarSyncProvider() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Incremental Calendar sync into the local mirror (agent-callable). */
+  async _syncNow() {
+    const sync = this._calendarSyncEngine();
+    if (!sync) return { success: false, error: "Calendar sync engine unavailable." };
+    try {
+      const r = await sync.syncCalendar({ calendarId: "primary" });
+      return {
+        success: true,
+        mode: r.mode,
+        added: r.added,
+        updated: r.updated,
+        removed: r.removed,
+        total: r.total,
+        message:
+          "Calendar mirror refreshed (" +
+          r.mode +
+          ") - " +
+          r.added +
+          " added, " +
+          r.updated +
+          " updated, " +
+          r.removed +
+          " removed, " +
+          r.total +
+          " cached.",
+      };
+    } catch (e) {
+      return { success: false, error: "Calendar sync failed: " + e.message };
+    }
+  }
+
+  /** Report mirror freshness without touching the network (read-only). */
+  async _syncStatus() {
+    const sync = this._calendarSyncEngine();
+    if (!sync || typeof sync.getStats !== "function") {
+      return { success: false, error: "Calendar sync engine unavailable." };
+    }
+    try {
+      const stats = sync.getStats();
+      const src = (stats.sources || []).find((s) => s.key === "calendar:primary") || null;
+      const lastSyncAt = src && src.lastSyncAt ? src.lastSyncAt : null;
+      const ageMinutes = lastSyncAt ? Math.round((Date.now() - lastSyncAt) / 60000) : null;
+      return {
+        success: true,
+        source: "calendar:primary",
+        events: stats.events,
+        lastSyncAt,
+        ageMinutes,
+        mode: src ? src.mode : null,
+        hasToken: !!(src && src.hasToken),
+        stale: lastSyncAt ? ageMinutes > 180 : true,
+        message: lastSyncAt
+          ? "Calendar mirror: " + stats.events + " events, last synced " + ageMinutes + " min ago."
+          : "Calendar mirror: " + stats.events + " events, never synced.",
+      };
+    } catch (e) {
+      return { success: false, error: "Calendar sync status failed: " + e.message };
+    }
+  }
+
   async _listEvents({ days = 7, maxResults = 10, calendarId = "primary" }) {
+    const sync = this._calendarSyncEngine();
+    const cached = calendarCache.cachedCalendarEvents(sync, { days, maxResults, calendarId });
+    if (cached) return cached;
+
     const now = new Date();
     const future = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
 
@@ -330,6 +420,7 @@ class GoogleCalendarConnector extends BaseConnector {
     );
 
     const events = (data.items || []).map((e) => this._formatEvent(e));
+    calendarCache.scheduleRefresh(sync, "calendar", { calendarId });
     return { success: true, events, total: events.length, period: `Next ${days} days` };
   }
 

@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-20 — David, autoloop dead-code removal] src/renderer/js/index-inline-families.js touched (Z1 autoloop rich-card family deleted — 0 autoloop refs left in the file; no assertion target changed). Deliberate re-pin: this guard was re-run green in the same change; no assertion edit required.
 /**
  * ui-msg-bubble-width.test.js — regression guard for the "narrow column" bug
  *

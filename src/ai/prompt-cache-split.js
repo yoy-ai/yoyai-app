@@ -119,4 +119,23 @@ function computePromptCacheSplit(sysContent, minPrefix) {
   };
 }
 
-module.exports = { computePromptCacheSplit, DYNAMIC_HEADINGS, MIN_CACHEABLE_PREFIX };
+/**
+ * Index of the EARLIEST per-turn heading in `text`, or -1 when none is present.
+ * Single source of truth: the provider lane (computePromptCacheSplit) and the
+ * internal static-prefix cut (_cutAtPerTurnTail) must agree on where the
+ * byte-stable head ends, otherwise the internal "static" prefix silently keeps
+ * per-turn bytes the provider already stopped caching.
+ */
+function earliestDynamicHeadingIndex(text) {
+  if (typeof text !== "string" || text.length === 0) return -1;
+  const m = HEADING_RE.exec(text);
+  return m ? m.index : -1;
+}
+
+module.exports = {
+  computePromptCacheSplit,
+  DYNAMIC_HEADINGS,
+  MIN_CACHEABLE_PREFIX,
+  earliestDynamicHeadingIndex,
+};
+

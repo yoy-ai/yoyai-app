@@ -1,24 +1,26 @@
 // w1109-webhooks-silent-catch.test.js — [2026-11-09 18:14 AME heartbeat]
 //
+// [2026-12-25 netsec] /health is an UNAUTHENTICATED endpoint reachable through
+// the Cloudflare tunnel — it must NOT fingerprint the app (no app name, no
+// version). The old "version-degrade trail" pin (package.json unreadable →
+// one [Webhook] warn + /health "unknown") is obsolete: the server no longer
+// reads package.json at all, and /health now answers { status: "ok" } only.
+//
 // WHY THIS EXISTS:
 //   audit-silent-catch.cjs flagged src/webhooks/index.js with 2 sites
-//   (L16 SILENT + L176 EMPTY, 1801 ledger 備料, unclaimed). The /health
-//   "version" field is what ops use to spot version drift; when package.json
-//   could not be read the server silently reported "unknown" with zero trail.
+//   (L16 SILENT + L176 EMPTY, 1801 ledger 備料, unclaimed).
 //   Fix policy (Bible §5 / W1109 lane #1460/#1461/#1463 convention):
 //   observable trail, zero behaviour change — fail-open preserved.
 //
 // WHAT THIS PINS:
-//   B1 package.json require fails → exactly one "[Webhook] package.json
-//      unavailable" warn, AND /health still answers 200 "unknown" (fail-open)
-//   B2 happy path (package.json readable) → zero [Webhook] degrade warns
-//   S  source pins: no bare catch; trail tag present; EADDRINUSE cleanup
-//      sentinel comment present inside the braces
+//   B1 /health answers 200 with { status: "ok" } ONLY — no app/version leak
+//   B2 boot path emits zero [Webhook] degrade warns
+//   S  source pins: no bare catch; /health response is status-only;
+//      EADDRINUSE cleanup sentinel present inside the braces
 
 const net = require("net");
 const fs = require("fs");
 const path = require("path");
-const Module = require("module");
 
 const SRC = path.resolve(__dirname, "../../webhooks/index.js");
 
@@ -47,39 +49,12 @@ const httpGet = (port, p) =>
       });
   });
 
-const close = (s) =>
-  new Promise((resolve) => {
-    if (!s) return resolve();
-    try {
-      s.close(() => resolve());
-    } catch (_) {
-      resolve();
-    }
-  });
-
-// B1 — degraded require: warn exactly once + /health fail-open "unknown"
-describe("w1109 webhooks silent-catch (B1 version-degrade trail)", () => {
-  test("package.json unreadable → one [Webhook] warn + /health still 200 unknown", async () => {
-    const warns = [];
-    const origWarn = console.warn;
-    console.warn = (...a) => warns.push(a.join(" "));
-
-    const origLoad = Module._load;
-    Module._load = function (request, parent) {
-      if (
-        request.endsWith("package.json") &&
-        parent &&
-        parent.filename &&
-        parent.filename.endsWith("webhooks/index.js")
-      ) {
-        throw new Error("test: package.json missing");
-      }
-      return origLoad.apply(this, arguments);
-    };
-
-    delete require.cache[require.resolve(SRC)];
+// B1 — hardened /health: status only, no fingerprint
+describe("w1109 webhooks silent-catch (B1 hardened /health)", () => {
+  test("B1 /health answers 200 with {status:ok} only — no app/version field", async () => {
     let server;
     try {
+      delete require.cache[require.resolve(SRC)];
       const { WebhookServer } = require(SRC);
       const port = await freePort();
       const ws = new WebhookServer({ port });
@@ -89,19 +64,17 @@ describe("w1109 webhooks silent-catch (B1 version-degrade trail)", () => {
       server = ws;
       const res = await httpGet(port, "/health");
       expect(res.status).toBe(200);
-      expect(JSON.parse(res.body).version).toBe("unknown"); // fail-open unchanged
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ status: "ok" }); // fail-open, zero fingerprint
+      expect(body.app).toBeUndefined();
+      expect(body.version).toBeUndefined();
     } finally {
-      Module._load = origLoad;
-      console.warn = origWarn;
       delete require.cache[require.resolve(SRC)];
       if (server) await server.stop().catch(() => {}); // [Debt #7] lifecycle stop; running is a getter now
     }
-
-    const hits = warns.filter((w) => w.includes("[Webhook] package.json unavailable"));
-    expect(hits.length).toBe(1); // exactly one trail, not per-request noise
   });
 
-  test("B2 happy path → zero [Webhook] degrade warns", async () => {
+  test("B2 boot path → zero [Webhook] degrade warns", async () => {
     const warns = [];
     const origWarn = console.warn;
     console.warn = (...a) => warns.push(a.join(" "));
@@ -116,10 +89,6 @@ describe("w1109 webhooks silent-catch (B1 version-degrade trail)", () => {
       server = ws;
       const res = await httpGet(port, "/health");
       expect(res.status).toBe(200);
-      const v = JSON.parse(res.body).version;
-      expect(v).not.toBe("unknown"); // real version read
-      expect(typeof v).toBe("string");
-      expect(v.length).toBeGreaterThan(0);
     } finally {
       console.warn = origWarn;
       delete require.cache[require.resolve(SRC)];
@@ -137,8 +106,9 @@ describe("w1109 webhooks silent-catch (S source pins)", () => {
     expect(src).not.toMatch(/catch\s*(\(_?\))?\s*\{\s*\}/); // no empty catch body
   });
 
-  test("S2 version-degrade trail tag present", () => {
-    expect(src).toContain("[Webhook] package.json unavailable");
+  test("S2 /health response is status-only — no app/version fingerprint", () => {
+    expect(src).toContain('JSON.stringify({ status: "ok" })');
+    expect(src).not.toMatch(/version:\s*APP_VERSION/);
   });
 
   test("S3 EADDRINUSE close() cleanup sentinel present inside braces", () => {

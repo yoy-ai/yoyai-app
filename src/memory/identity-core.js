@@ -22,7 +22,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const logger = require('../runtime/logger.js');
+const logger = require("../runtime/logger.js");
 const { writeFileAtomicSync } = require("../runtime/util/atomic-write");
 const { getPath } = require("../runtime/paths"); // canonical path map
 
@@ -364,9 +364,19 @@ class IdentityCore {
     }
   }
 
+  /* [usr 2026-12-22] identity changed -> the registry's cached USAP text is stale. */
+  _invalidateUserSituation() {
+    try {
+      require("../runtime/sdk/user-situation-registry").invalidate();
+    } catch (e) {
+      console.debug("[usr] identity invalidate skipped:", (e && e.message) || e); // fail-open
+    }
+  }
+
   _saveCore() {
     try {
       writeFileAtomicSync(this.corePath, JSON.stringify(this.core, null, 2)); /* atomic [ame port 2026-11-01] */
+      this._invalidateUserSituation();
     } catch (e) {
       logger.warn("[IdentityCore] Failed to save core.json (identity change NOT persisted):", e.message);
     }
@@ -375,6 +385,7 @@ class IdentityCore {
   _saveWorldMap() {
     try {
       writeFileAtomicSync(this.worldMapPath, JSON.stringify(this.worldMap, null, 2)); /* atomic [ame port 2026-11-01] */
+      this._invalidateUserSituation();
     } catch (e) {
       logger.warn("[IdentityCore] Failed to save world-map.json (world-map change NOT persisted):", e.message);
     }
@@ -485,4 +496,4 @@ class IdentityCore {
 
 // ─── MODULE EXPORTS ───────────────────────────────────────────────────────────
 
-module.exports = {IdentityCore};
+module.exports = { IdentityCore };

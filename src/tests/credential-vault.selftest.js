@@ -42,7 +42,7 @@ console.log("[T1/T2] capture → disk has no plaintext → lookup returns exact 
 const cap = vault.captureCredential(
   {
     site: "https://litecojoinery.com.au/wp-login.php",
-    account: "andy@liteco.com.au",
+    account: "user@example.com",
     secret: SECRET,
     url: "https://litecojoinery.com.au/wp-login.php?itsec-hb-token=litecojo_wplogin",
     platform: "wordpress",
@@ -62,7 +62,7 @@ ok("disk contains yoyfs1 sealed blob", raw.includes("yoyfs1|"));
 const found = vault.lookupCredential("litecojoinery.com.au", opts);
 ok("lookup ok", found.ok === true, JSON.stringify(found));
 ok("lookup returns EXACT secret", found.secret === SECRET);
-ok("lookup returns account", found.account === "andy@liteco.com.au");
+ok("lookup returns account", found.account === "user@example.com");
 ok("lookup returns url", String(found.url).includes("itsec-hb-token"));
 
 /* T3 ──────────────────────────────────────────────────────────────────── */

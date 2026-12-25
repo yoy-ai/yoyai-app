@@ -17,20 +17,12 @@ class DraftEngine {
   constructor() {
     this._executionFn = null;
     this._config = null;
-    this._voiceLearning = null;
     this._initialized = false;
   }
 
   init({ executionFn, config }) {
     if (executionFn) this._executionFn = executionFn;
     this._config = config;
-
-    // Reference voice-learning module (loaded in main.js)
-    try {
-      this._voiceLearning = require("./voice-learning");
-    } catch (_) {
-      this._voiceLearning = null;
-    }
 
     this._initialized = true;
     logger.debug(
@@ -47,14 +39,29 @@ class DraftEngine {
   async draftReply(opts = {}) {
     this._ensureInit();
 
-    const { originalEmail, direction, context, tone } = opts;
+    // [2026-12-20 arg-mismatch fix] The email_draft_reply tool schema sends
+    // { emailId, tone, additionalInstructions } while this engine reads
+    // { originalEmail, context }. Accept BOTH shapes and resolve the id so the
+    // email_assistant -> email_draft_reply path no longer dies with
+    // "originalEmail is required."
+    const {
+      originalEmail: originalEmailIn,
+      direction,
+      context: contextIn,
+      tone,
+      emailId,
+      additionalInstructions,
+    } = opts;
+
+    const originalEmail = originalEmailIn || this._resolveEmailById(emailId);
+    const context = contextIn || additionalInstructions || "";
 
     if (!originalEmail) {
-      return { success: false, error: "originalEmail is required." };
+      return { success: false, error: "originalEmail or emailId is required." };
     }
 
-    const voicePrompt = this._getVoicePrompt();
     const styleInstructions = this._buildStyleInstructions(tone);
+    const threadBlock = this._buildThreadBlock(originalEmail);
 
     const prompt = `You are YOY, an AI assistant helping the user draft an email reply.
 
@@ -65,11 +72,11 @@ class DraftEngine {
 - Body:
 ${originalEmail.body || originalEmail.text || originalEmail.snippet || "(no content)"}
 
-${context ? `**Additional context from the user:**\n${context}\n` : ""}
+${threadBlock ? `**Earlier messages in this thread (oldest → newest):**\n${threadBlock}\n` : ""}${context ? `**Additional context from the user:**\n${context}\n` : ""}
 ${direction ? `**User's intended direction:** ${direction}\n` : ""}
 
 **The user's writing style:**
-${voicePrompt || "Use a professional, clear, and warm tone."}
+Use a professional, clear, and warm tone.
 
 ${styleInstructions}
 
@@ -88,6 +95,7 @@ ${styleInstructions}
       to: originalEmail.from || originalEmail.sender || "",
       subject: this._buildReplySubject(originalEmail.subject),
       inReplyTo: originalEmail.messageId || originalEmail.id,
+      accountId: originalEmail.accountId || null,
       originalEmail,
     });
   }
@@ -102,7 +110,6 @@ ${styleInstructions}
       return { success: false, error: "'to' recipient is required." };
     }
 
-    const voicePrompt = this._getVoicePrompt();
     const styleInstructions = this._buildStyleInstructions(tone);
 
     const prompt = `You are YOY, an AI assistant helping the user write a new email.
@@ -114,7 +121,7 @@ ${context ? `**Additional context:**\n${context}\n` : ""}
 ${attachments ? `**Attachments to mention:** ${attachments}\n` : ""}
 
 **The user's writing style:**
-${voicePrompt || "Use a professional, clear, and warm tone."}
+Use a professional, clear, and warm tone.
 
 ${styleInstructions}
 
@@ -131,6 +138,7 @@ ${styleInstructions}
       type: "new",
       to,
       subject: subject || "",
+      accountId: opts.accountId || null,
       originalEmail: null,
     });
   }
@@ -139,16 +147,32 @@ ${styleInstructions}
   async refineDraft(opts = {}) {
     this._ensureInit();
 
-    const { draftId, currentBody, instruction, tone } = opts;
+    // [2026-12-20 arg-mismatch fix] The email_refine_draft tool schema sends
+    // { draftId, feedback } while this engine reads { currentBody, instruction }
+    // and previously used draftId ONLY as a presence flag — the draft body was
+    // never loaded, so the prompt went out as "(no current body)" with the
+    // user's feedback silently dropped. Accept BOTH shapes and resolve the body.
+    const {
+      draftId,
+      currentBody: currentBodyIn,
+      currentDraft,
+      body: bodyIn,
+      instruction: instructionIn,
+      instructions,
+      tone,
+      feedback,
+    } = opts;
 
-    if (!currentBody && !draftId) {
+    const instruction = instructionIn || instructions || feedback || "";
+    const currentBody = currentBodyIn || currentDraft || bodyIn || this._resolveDraftBody(draftId);
+
+    if (!currentBody) {
       return { success: false, error: "currentBody or draftId is required." };
     }
 
-    const voicePrompt = this._getVoicePrompt();
     const styleInstructions = this._buildStyleInstructions(tone);
 
-    const body = currentBody || "(no current body)";
+    const body = currentBody;
 
     const prompt = `You are YOY, an AI assistant helping refine an email draft.
 
@@ -158,7 +182,7 @@ ${body}
 **User's refinement instruction:** ${instruction || "Improve clarity and tone"}
 
 **The user's writing style:**
-${voicePrompt || "Use a professional, clear, and warm tone."}
+Use a professional, clear, and warm tone.
 
 ${styleInstructions}
 
@@ -181,15 +205,122 @@ ${styleInstructions}
 
   // ── Internal ────────────────────────────────────────────────────────
 
-  _ensureInit() {
-    if (!this._initialized) throw new Error("DraftEngine not initialized.");
+  // ── Resolvers (2026-12-20 arg-mismatch fix) ──────────────────────────
+  // The tool schema speaks emailId / draftId; the engine speaks objects/bodies.
+  // These resolve the id to the real content using the modules that own it.
+
+  _archiveDir() {
+    try {
+      const ei = global.emailIntelligence;
+      if (ei && ei._emailArchiveDir) return ei._emailArchiveDir;
+    } catch (e) {
+      logger.debug("[DraftEngine] emailIntelligence archive dir unavailable:", e.message);
+    }
+    try {
+      const cfg = this._config || {};
+      if (cfg.emailArchiveDir) return cfg.emailArchiveDir;
+    } catch (e) {
+      logger.debug("[DraftEngine] config archive dir unavailable:", e.message);
+    }
+    return null;
   }
 
-  _getVoicePrompt() {
-    if (this._voiceLearning && typeof this._voiceLearning.getStylePrompt === "function") {
-      return this._voiceLearning.getStylePrompt();
+  // ── Thread context for reply drafts (G8) ───────────────────────────
+  // A reply written from ONE email misses everything that came before it.
+  // Pull the whole back-and-forth out of EmailMemory (RFC 5322 References
+  // root, populated since #5358) so the draft is grounded in the real state
+  // of the conversation instead of a single message.
+  _buildThreadBlock(originalEmail) {
+    try {
+      const mem = typeof global !== "undefined" ? global.__emailMemory : null;
+      if (!mem || typeof mem.threadMessages !== "function") return "";
+      let key = originalEmail.threadKey || originalEmail.threadId || null;
+      if (!key && typeof mem._threadKey === "function") key = mem._threadKey(originalEmail);
+      if (!key) return "";
+      const msgs = mem.threadMessages(key, { limit: 8, snippetChars: 400 }) || [];
+      const selfId = String(originalEmail.messageId || originalEmail.id || "").toLowerCase();
+      const others = msgs.filter((m) => String(m.messageId || "").toLowerCase() !== selfId);
+      if (!others.length) return "";
+      return others
+        .map(
+          (m, i) =>
+            `${i + 1}. [${m.at || "?"}] ${m.from || "?"} → ${m.to || "?"}\n` +
+            `   Subject: ${m.subject || "(no subject)"}\n` +
+            `   ${String(m.snippet || "")
+              .replace(/\s+/g, " ")
+              .trim()}`,
+        )
+        .join("\n");
+    } catch (e) {
+      logger.debug("[DraftEngine] thread context skipped:", e.message);
+      return "";
     }
-    return "";
+  }
+
+  _resolveEmailById(emailId) {
+    if (!emailId) return null;
+    const id = String(emailId);
+    const dir = this._archiveDir();
+    if (!dir || !fs.existsSync(dir)) return null;
+    const stack = [dir];
+    let scanned = 0;
+    while (stack.length && scanned < 20000) {
+      const cur = stack.pop();
+      let entries = [];
+      try {
+        entries = fs.readdirSync(cur, { withFileTypes: true });
+      } catch (_) {
+        continue;
+      }
+      for (const ent of entries) {
+        if (++scanned > 20000) break;
+        const p = path.join(cur, ent.name);
+        if (ent.isDirectory()) {
+          stack.push(p);
+          continue;
+        }
+        if (!ent.name.endsWith(".json")) continue;
+        try {
+          const em = JSON.parse(fs.readFileSync(p, "utf-8"));
+          if (!em || typeof em !== "object") continue;
+          if (em.id === id || em.messageId === id || ent.name === id) {
+            // [per-account reply routing 2026-12-22] the archive is partitioned
+            // email-archive/{accountId}/ — the file's own JSON carries no account
+            // tag, so derive it from the path. Flat files = the legacy primary.
+            if (em.accountId === undefined) {
+              const rel = path.relative(dir, p).split(path.sep);
+              if (rel.length > 1) em.accountId = rel[0];
+            }
+            return em;
+          }
+        } catch (e) {
+          logger.debug("[DraftEngine] skipped malformed archive email:", e.message);
+          continue;
+        }
+      }
+    }
+    return null;
+  }
+
+  _resolveDraftBody(draftId) {
+    if (!draftId) return null;
+    try {
+      const gw = global.approvalGateway;
+      if (gw && typeof gw.getDraftById === "function") {
+        const d = gw.getDraftById(draftId);
+        if (d) {
+          const body = d.body || d.draftBody || d.content;
+          if (body) return body;
+        }
+      }
+    } catch (e) {
+      logger.debug("[DraftEngine] approvalGateway draft lookup failed:", e.message);
+    }
+    return null;
+  }
+
+  _ensureInit() {
+    if (!this._initialized) throw new Error("DraftEngine not initialized.");
   }
 
   _buildStyleInstructions(tone) {
@@ -210,7 +341,7 @@ ${styleInstructions}
     return "Re: " + subject;
   }
 
-  async _generateDraft({ prompt, type, to, subject, inReplyTo, originalEmail }) {
+  async _generateDraft({ prompt, type, to, subject, inReplyTo, originalEmail, accountId }) {
     const draftId = "draft_" + crypto.randomBytes(8).toString("hex");
 
     // If we have an execution function (LLM agent), use it
@@ -237,6 +368,7 @@ ${styleInstructions}
           subject: subject || "",
           body: body.trim(),
           inReplyTo: inReplyTo || null,
+          accountId: accountId || originalEmail?.accountId || null,
           originalEmail: originalEmail
             ? {
                 from: originalEmail.from,
@@ -267,6 +399,7 @@ ${styleInstructions}
         subject: subject || "",
         body: templateDraft,
         inReplyTo: inReplyTo || null,
+        accountId: accountId || originalEmail?.accountId || null,
         originalEmail: originalEmail
           ? { from: originalEmail.from, subject: originalEmail.subject, date: originalEmail.date }
           : null,
@@ -278,9 +411,8 @@ ${styleInstructions}
   }
 
   _templateFallback(type, to, subject, originalEmail) {
-    const voice = this._voiceLearning?.getProfile();
-    const greeting = voice?.greetings?.preferred?.[0] || "Hi";
-    const signoff = voice?.signoffs?.preferred?.[0] || "Best regards";
+    const greeting = "Hi";
+    const signoff = "Best regards";
 
     const firstName = (to || "")
       .split("@")[0]

@@ -20,7 +20,36 @@
 // [P3-197+u264 2026-11-04] Pin union: the u264 seam split lifted the run body out
 // of agent.js / agent-run-inner.js into run-inner-*.js, stream-*.js and friends.
 // Pins must read the whole pipeline or they fail on code that merely moved.
-const _sdkNames = ["agent.js","agent-run-inner.js","run-inner-catch-cascade.js","run-inner-catch-tail.js","run-inner-exhausted-error.js","run-inner-post-response.js","run-inner-prepare-step.js","run-inner-provider-reset-task-card.js","run-inner-request-preamble.js","run-inner-stop-when.js","run-inner-stream-success.js","stream-delta-consume.js","stream-timers-consume.js","stream-leak-guard.js","recall-orchestrator.js","token-accounting.js","lesson-search.js","memory-recall.js","completion-gate.js","abort-gate.js","turn-resume.js","task-card-gate.js","progress-watchdog.js","dci-mem-block.js","system-prompt-assembly.js","secret-masking.js","stream-error-normalizer.js","output-limit-truncation.js"];
+const _sdkNames = [
+  "agent.js",
+  "agent-run-inner.js",
+  "run-inner-catch-cascade.js",
+  "run-inner-catch-tail.js",
+  "run-inner-exhausted-error.js",
+  "run-inner-post-response.js",
+  "run-inner-prepare-step.js",
+  "run-inner-provider-reset-task-card.js",
+  "run-inner-request-preamble.js",
+  "run-inner-stop-when.js",
+  "run-inner-stream-success.js",
+  "stream-delta-consume.js",
+  "stream-timers-consume.js",
+  "stream-leak-guard.js",
+  "recall-orchestrator.js",
+  "token-accounting.js",
+  "lesson-search.js",
+  "memory-recall.js",
+  "completion-gate.js",
+  "abort-gate.js",
+  "turn-resume.js",
+  "task-card-gate.js",
+  "progress-watchdog.js",
+  "dci-mem-block.js",
+  "system-prompt-assembly.js",
+  "secret-masking.js",
+  "stream-error-normalizer.js",
+  "output-limit-truncation.js",
+];
 const _sdkRead = require("node:fs").readFileSync;
 const sdkUnion = () =>
   _sdkNames
@@ -72,15 +101,17 @@ describe("#960 runtime-abort cascade (agent-run-inner.js, u209 split)", () => {
 });
 
 describe("#960 idle stall tier (progress-watchdog.js)", () => {
-  it("4. idle tier raised from 90s to 240s", () => {
+  // [2026-12-24 re-anchor — Boss directive: never self-stop a working run]
+  // idle (waiting on model) 10 min → 30 min; busy (tool running) 30 min → 2 h.
+  it("4. idle tier raised to 30 min", () => {
     const src = readSource(WATCHDOG_JS);
-    expect(src).toMatch(/DEFAULT_IDLE_NO_PROGRESS_MS = 600000/);
+    expect(src).toMatch(/DEFAULT_IDLE_NO_PROGRESS_MS = 1800000/);
     expect(src).not.toMatch(/DEFAULT_IDLE_NO_PROGRESS_MS = 90000/);
   });
 
-  it("5. busy tier raised to 30 min (Boss directive 2026-11-02)", () => {
+  it("5. busy tier raised to 2 h", () => {
     const src = readSource(WATCHDOG_JS);
-    expect(src).toMatch(/DEFAULT_NO_PROGRESS_MS = 1800000/);
+    expect(src).toMatch(/DEFAULT_NO_PROGRESS_MS = 7200000/);
     // the old 10-minute budget meter must not come back
     expect(src).not.toMatch(/DEFAULT_NO_PROGRESS_MS = 600000/);
   });

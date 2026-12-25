@@ -48,11 +48,24 @@ function normalizeOutboundText(text) {
   return String(text);
 }
 
+// ── [2026-12-23] CommonMark bold → Telegram legacy Markdown ──────────────────
+// WHY: the LLM writes CommonMark (`**bold**`), but every Telegram send goes out
+// with parse_mode "Markdown" (legacy), where bold is a SINGLE asterisk. Telegram
+// either drops the bold or rejects the message ("can't parse entities") and the
+// retry ladder falls back to plain text — the user sees raw `**`. Code spans and
+// fenced blocks pass through untouched so real code stays byte-exact. Idempotent:
+// a converted string has no `**` left, so the _sendChunked re-entry is a no-op.
+const _TG_CODE_OR_BOLD = /(```[\s\S]*?```|`[^`\n]*`)|(\*\*[^\n*][^\n]*?\*\*)/g;
+
+function toTelegramMarkdown(text) {
+  if (typeof text !== "string" || text.indexOf("**") === -1) return text;
+  return text.replace(_TG_CODE_OR_BOLD, (m, code, bold) => (code ? code : "*" + bold.slice(2, -2) + "*"));
+}
+
 module.exports = {
-
-
   isSafeSendRetry,
 
   markAmbiguous,
   normalizeOutboundText,
+  toTelegramMarkdown,
 };

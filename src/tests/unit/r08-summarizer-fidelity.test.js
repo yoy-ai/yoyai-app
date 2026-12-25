@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21] CTX-V3 W2-1: graduated-summarizer.js touched (zone ledger build + assert per compression pass) — pin re-verified, assertions unchanged.
 // R08 — Graduated Summarizer fidelity contracts
 // F001: gs_summary messages are NEVER re-compressed (summary-of-summary destroys facts)
 // F002: cache key must not collide on same-head messages (wrong-facts injection)

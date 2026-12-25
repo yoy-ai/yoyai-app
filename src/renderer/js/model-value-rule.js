@@ -34,8 +34,10 @@ function _bvCtxKOf(m) {
   // Context window in K tokens. contextWindow (bytes of the registry entry)
   // wins; label ("(1024K ctx)") is the fallback. 0 = unknown.
   if (m && typeof m.contextWindow === "number" && m.contextWindow > 0) return m.contextWindow / 1024;
+  // eslint-disable-next-line security/detect-unsafe-regex -- measured linear, 8.7 ms @ 80,000 digits (deep-audit-redos-bounded holds it < 200 ms @ 200 KB)
   var lm = /(\d{1,9}(?:\.\d{1,6})?)M ctx/i.exec(String((m && m.label) || ""));
   if (lm) return parseFloat(lm[1]) * 1024; // "1M ctx" = 1024K
+  // eslint-disable-next-line security/detect-unsafe-regex -- measured linear, 2.5 ms @ 80,000 digits (deep-audit-redos-bounded holds it < 200 ms @ 200 KB)
   var mm = /(\d{1,9}(?:\.\d{1,6})?)K ctx/i.exec(String((m && m.label) || ""));
   return mm ? parseFloat(mm[1]) : 0;
 }

@@ -100,13 +100,21 @@ describe("P3-163 A — the guard is not narrower: real killers still block", () 
     }
   });
 
-  it("A2: the refusal text is byte-identical to the pre-P3-163 message", async () => {
+  it("A2: the refusal text is byte-identical to the locked message (names the sanctioned restart path)", async () => {
     const f = makeExecutor();
     const r = await f._runCommand("pkill -f Electron");
+    // [2026-12-23] text lock updated: the refusal now names the LaunchAgent
+    // restart path (root cause of 36 self-kill retries in 3 days — the guard
+    // said "no" without saying what to do instead).
     expect(r.error).toBe(
       "🛡️ SELF-KILL BLOCKED: Commands that kill Electron processes are not allowed — " +
-        "YOY runs inside Electron and this would terminate the app. " +
-        "To restart, ask the user to restart YOY manually.",
+        "YOY runs inside Electron and this would terminate the session you are working in " +
+        "(and a hard kill mid-write can abort the LanceDB flush). " +
+        "To RESTART the right way, use the LaunchAgent — it stops the job, re-syncs " +
+        "deploy-main to origin/main and boots a clean instance: " +
+        "`launchctl kickstart -k gui/$(id -u)/com.yoy.<instance>` " +
+        "(instance = david | brian | eric | …). " +
+        "You do not need to kill anything — kickstart -k does the stop for you.",
     );
   });
 

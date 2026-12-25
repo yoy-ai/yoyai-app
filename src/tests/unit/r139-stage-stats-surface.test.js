@@ -81,6 +81,6 @@ describe("r139 stage-stats surface [AME C139]", () => {
 
   it("G7: r39 headroom debt repaid — slash deck under the 40,960B red line with margin", () => {
     expect(slashSrc.length).toBeLessThan(40960);
-    expect(slashSrc.length).toBeLessThan(39500); // real margin (~1.4KB+), not the old 17B knife-edge
+    expect(slashSrc.length).toBeLessThan(39500); // real margin (~1.4KB+), not the old 17B knife-edge — re-anchor 2026-12-20 (help text /regenerate /tokenstats /restart, +2 lines; 27,798 B still under)
   });
 });

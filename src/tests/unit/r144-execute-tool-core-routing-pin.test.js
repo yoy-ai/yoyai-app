@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-25 brian] desktop_verify (desktop-lane verify tool) added to a11y family -> frozen 168 -> 169.
 /**
  * r144 — _executeToolCore ROUTING PIN (prelude order + 149-case dispatch freeze)
  * [AME C553, 2026-11-02]
@@ -105,6 +106,10 @@ function extractRouting(src) {
 const FROZEN = {
   // [V6 P2/P3] live memory callbacks added after the original C553 freeze.
   recall_original: "_caseRecallOriginal",
+  situation_record: "_caseSituationFamily", // 2026-12-22 (usr write-back tool)
+  request_secure_login: "_caseSituationFamily", // 2026-12-23 (secure input card)
+  request_secure_code: "_caseSituationFamily", // 2026-12-24 (OTP / 2FA code card)
+  request_secure_details: "_caseSituationFamily", // 2026-12-24 (secure details card)
   memory_status: "_caseMemoryStatus",
   take_screenshot: "_caseDesktopCoreFamily",
   run_command: "_caseDesktopCoreFamily",
@@ -136,7 +141,9 @@ const FROZEN = {
   a11y_click: "_caseA11yFamily",
   perceive: "_caseA11yFamily",
   desktop_agent: "_caseA11yFamily",
+  desktop_verify: "_caseA11yFamily", // 2026-12-25 desktop-lane verify (window/pixel diff)
   fill_field: "_caseA11yFamily",
+  find_local_file: "_caseDesktopCoreFamily", // 2026-12-24 (local path resolver)
   get_mouse_position: "_caseA11yFamily",
   generate_image: "_generateImage",
   generate_video: "_generateVideo",
@@ -207,6 +214,10 @@ const FROZEN = {
   web_extract_links: "_webBrowser",
   web_wait_for: "_webBrowser",
   web_get_page_representation: "_webBrowser",
+  web_select: "_webBrowser", // [re-anchor 2026-12-24] new tool
+  web_upload: "_webBrowser", // [re-anchor 2026-12-24] file-input attach (was an orphaned engine)
+  web_drag_drop: "_webBrowser", // [re-anchor 2026-12-24] trusted drag & drop (was an orphaned engine)
+  file_dialog: "_caseDesktopCoreFamily", // [re-anchor 2026-12-24] native OS file-dialog probe + safe cancel (browser lane cannot see it)
   browser_tab_arbitrate: "_browserGovernance",
   browser_identity: "_browserGovernance",
   safari_control: "_browserGovernance",
@@ -216,6 +227,8 @@ const FROZEN = {
   browser_bridge: "_browserGovernance",
   browser_site_consent: "_browserSiteConsent",
   web_search: "_webSearch",
+  get_weather: "_getWeather",
+  get_news: "_getNews",
   web_fetch: "_webFetch",
   manage_schedule: "_listScheduled@list",
   build_and_deploy: "_buildAndDeploy",
@@ -251,7 +264,6 @@ const FROZEN = {
   email_submit_draft: "_caseEmailCalendarFamily",
   email_approve_draft: "_caseEmailCalendarFamily",
   email_reject_draft: "_caseEmailCalendarFamily",
-  email_cancel_auto_send: "_caseEmailCalendarFamily",
   email_get_queued: "_caseEmailCalendarFamily",
   email_get_draft: "_caseEmailCalendarFamily",
   calendar_today: "_caseEmailCalendarFamily",
@@ -309,11 +321,21 @@ test("G1: prelude stages appear, strictly in canonical order", () => {
 });
 
 // ── G2: dispatch freeze (count + set) ──
-test("G2a: label count is exactly the frozen 159", () => {
+test("G2a: label count is exactly the frozen 169", () => {
   // [w1131a] 151 -> 153 (todos); 2026-12-05 -> 156 (knowledge trio);
   // 2026-12-13 -> 157 (browser_site_consent)
   // 2026-12-18 -> 158 (web_agent_extract)
   // 2026-12-19 -> 159 (web_agent_batch)
+  // 2026-12-22 -> 160 (situation_record)
+  // 2026-12-23 -> 161 (request_secure_login)
+  // 2026-12-24 -> 162 (request_secure_code)
+  // 2026-12-24 -> 163 (request_secure_details)
+  // 2026-12-24 -> web_select added (dropdown primitive)
+  // 2026-12-24 -> web_upload added (file-input attach)
+  // 2026-12-24 -> web_drag_drop added (trusted drag & drop)
+  // 2026-12-24 -> file_dialog added (native OS file-dialog probe/cancel)
+  // 2026-12-24 -> find_local_file added (local path resolver) -> 168
+  // 2026-12-25 -> desktop_verify added (desktop-lane window/pixel verify) -> 169
   const labelCount = (live.win.match(/case "/g) || []).length;
   expect(labelCount).toBe(Object.keys(FROZEN).length);
 });

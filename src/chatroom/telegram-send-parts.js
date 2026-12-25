@@ -64,7 +64,9 @@ function _enterRateLimit(ms, label) {
 /** One line when a window closes, so dropped messages are visible instead of silently missing. */
 function _rateWindowClosedIfDue() {
   if (_rateGate.droppedDuringWindow > 0 && !_rateLimited()) {
-    console.warn(`[Telegram] rate-limit window closed — ${_rateGate.droppedDuringWindow} send(s) were dropped while parked`);
+    console.warn(
+      `[Telegram] rate-limit window closed — ${_rateGate.droppedDuringWindow} send(s) were dropped while parked`,
+    );
     _rateGate.droppedDuringWindow = 0;
   }
 }
@@ -238,6 +240,13 @@ class TelegramSendParts {
     if (hasToolMarkup(text)) text = stripToolMarkup(text);
     if (!text.trim()) return;
 
+    // [2026-12-23] CommonMark `**bold**` → Telegram legacy `*bold*` (parse_mode "Markdown").
+    // The legacy parser has no `**` syntax: bold is silently lost, or the whole message is
+    // rejected and re-sent as plain text with visible asterisks. Skip when the caller opted
+    // out of Markdown (parseMode null) or named another parser.
+    if (opts.parseMode !== null && (!opts.parseMode || opts.parseMode === "Markdown"))
+      text = _sendSafety.toTelegramMarkdown(text);
+
     // T2-AY: while a 429 window is open, do not touch the network at all. The owner counts the
     // drop, so the loss stays visible without producing one log line per attempt.
     if (_parkIfRateLimited()) return;
@@ -290,10 +299,24 @@ class TelegramSendParts {
    * Shape expected by telegram-consent.sendConsentPrompt().
    */
   async sendWithKeyboard(text, keyboard, opts = {}) {
-    return this._sendText(text, {
+    const sent = await this._sendText(text, {
       replyMarkup: keyboard,
       parseMode: opts.plain ? null : "Markdown",
     });
+    // [Boss directive 2026-12-24] the main chatroom never showed an interactive
+    // card: the only history recorder needs a filePath, so button cards were
+    // dropped. Mirror what was actually delivered into the main chatroom
+    // history through the single channel-neutral owner (never throws).
+    try {
+      require("./interactive-card-mirror").mirrorCard({
+        text,
+        replyMarkup: keyboard,
+        source: "telegram",
+      });
+    } catch (e) {
+      logger.debug("[Telegram] interactive card mirror skipped: " + ((e && e.message) || e));
+    }
+    return sent;
   }
 }
 

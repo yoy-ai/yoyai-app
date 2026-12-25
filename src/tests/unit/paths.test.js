@@ -176,6 +176,10 @@ describe("getPath() contract", () => {
     // [2026-12-19] +1: bridgeToken — YOY Bridge sidecar shared token (#5231): the
     // bridge asked getPath("bridge-token.json") — not a PATHS key, fail-closed — so the
     // token was never persisted. Key declared; this guard bumps to the real count.
-    expect(Object.keys(PATHS).length).toBe(107); // was 106 (2026-12-19: +1 bridgeToken #5231)
+    // [2026-12-21] −1: voiceProfile removed with the Learn-My-Style (voice-learning) removal.
+    // [2026-12-23] +1: calendarDriveSyncState — user-situation drive situation reads the
+    // calendar-drive incremental sync cache; declared as a PATHS key so the reader stops
+    // hardcoding the json path (eslint yoy/no-hardcoded-data-paths). Append-only.
+    expect(Object.keys(PATHS).length).toBe(107); // was 106 (2026-12-23: +1 calendarDriveSyncState)
   });
 });

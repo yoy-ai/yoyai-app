@@ -55,6 +55,17 @@ const CUT_END = 4268; // last line of pinned file
 // 血統修改記錄: 每條都係一個 pinned-tail 之內、經審批嘅真 bug 修正。
 // 守衛仍然係硬 pin — 未宣告嘅 byte drift 照樣 fail (見 G3b 反中立化 pin)。
 const AMENDMENTS = [
+  // ── [W1222 2026-12-20] dead AutoLoop live-progress card removed (renderer dead code):
+  // relay no longer emits autoloop-progress (startup-ipc-band.js:60) and the
+  // onAutoLoopProgress/autoloopAbort preload bridge was deleted 2026-11-22
+  // (ipc-events.js:251-253). The listener never registers and the card never renders,
+  // so its 4 window self-exports (abort / buildHTML / render / reset) are deleted.
+  {
+    id: "W1222-autoloop-card-exports-removed",
+    why: "Dead AutoLoop live-progress card cleanup: 4 window self-exports removed from index-tail.js; zero behaviour change (no producer, no bridge). Declared so the tail pin stays closed and G3b still proves genuine application.",
+    from: 'if (typeof _abortAutoLoop !== "undefined") window._abortAutoLoop = _abortAutoLoop;\nif (typeof _attachTokenBadge !== "undefined") window._attachTokenBadge = _attachTokenBadge;\nif (typeof _buildAutoLoopHTML !== "undefined") window._buildAutoLoopHTML = _buildAutoLoopHTML;\nif (typeof _createAssistantBubble !== "undefined") window._createAssistantBubble = _createAssistantBubble;\nif (typeof _createStreamFooter !== "undefined") window._createStreamFooter = _createStreamFooter;\nif (typeof _escapeHTML !== "undefined") window._escapeHTML = _escapeHTML;\nif (typeof _estimateStreamProgress !== "undefined") window._estimateStreamProgress = _estimateStreamProgress;\nif (typeof _isSystemError !== "undefined") window._isSystemError = _isSystemError;\nif (typeof _phaseLabel !== "undefined") window._phaseLabel = _phaseLabel;\nif (typeof _renderAutoLoopCard !== "undefined") window._renderAutoLoopCard = _renderAutoLoopCard;\nif (typeof _resetAutoLoopCard !== "undefined") window._resetAutoLoopCard = _resetAutoLoopCard;',
+    to: 'if (typeof _attachTokenBadge !== "undefined") window._attachTokenBadge = _attachTokenBadge;\nif (typeof _createAssistantBubble !== "undefined") window._createAssistantBubble = _createAssistantBubble;\nif (typeof _createStreamFooter !== "undefined") window._createStreamFooter = _createStreamFooter;\nif (typeof _escapeHTML !== "undefined") window._escapeHTML = _escapeHTML;\nif (typeof _estimateStreamProgress !== "undefined") window._estimateStreamProgress = _estimateStreamProgress;\nif (typeof _isSystemError !== "undefined") window._isSystemError = _isSystemError;\nif (typeof _phaseLabel !== "undefined") window._phaseLabel = _phaseLabel;',
+  },
   // ── [A5 2026-11-23] chat:edit-message-and-resend — Edit must supersede the
   // original turn, not append a second contradicting one. Measured FAIL on
   // build 42fb2c98a: supersededDelta=0, +1 duplicate user turn, zero edit state.
@@ -311,6 +322,13 @@ const AMENDMENTS = [
     why: "Keyed E2E (UAT inst-charles-e2e-fix 05:31:49Z): an identical re-send was dropped by the intake dedup and the renderer kept the typing indicator and Stop button live forever. duplicateDropped is now a terminal path that hides the indicator and releases the controls.",
     from: '    } else if (typeof result === "string") {',
     to: '    } else if (result && (result.duplicateDropped || result.duplicate)) {\n      // [2026-12-07 Charles] The relay dropped this send as a transport echo. Nothing will ever\n      // stream, so the typing indicator and the Stop button must go NOW \u2014 before this the UI showed\n      // "glm is thinking\u2026" for as long as the user watched, with no turn and no error.\n      log("sendMessage: relay dropped a duplicate send \u2014 releasing chat controls");\n      hideTypingIndicator();\n      _resetChatControlsAfterFailedTurn();\n    } else if (typeof result === "string") {',
+  },
+  // ── [CTX-V3 BUG-E re-anchor 2026-12-21] sendMessage contextProfile → source of truth.
+  {
+    id: "CTXV3-BUGE-profile-source-of-truth",
+    why: 'CTX-V3 BUG-E (2026-12-21): sendMessage() read #context-profile-btn.dataset.profile, but that element no longer exists in index.html, so every send silently fell back to "balanced" and the user\'s light/heavy choice was never honoured. Now reads the same source the Settings -> Advanced control writes (window._getContextProfileEntry().profile, then localStorage yoy-context-profile, then "balanced").',
+    from: '      contextProfile: document.getElementById("context-profile-btn")?.dataset.profile || "balanced",',
+    to: '      // [CTX-V3 BUG-E 2026-12-21] One source of truth for the context profile:\n      // the same state the Settings \u2192 Advanced control writes (hardware-mlx.js\n      // _contextProfileState + localStorage "yoy-context-profile").\n      // The previous code read #context-profile-btn.dataset.profile \u2014 that element\n      // no longer exists in index.html, so every send silently fell back to\n      // "balanced" and the user\'s light/heavy choice was never honoured.\n      contextProfile: (window._getContextProfileEntry && window._getContextProfileEntry() && window._getContextProfileEntry().profile) || (() => { try { return localStorage.getItem("yoy-context-profile") || "balanced"; } catch (e) { return "balanced"; } })(),',
   },
 ];
 

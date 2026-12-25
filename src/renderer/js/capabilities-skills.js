@@ -72,7 +72,7 @@ async function skReadSavedProvider(cap) {
     const saved = cfg.skills?.[cap];
     // Honour the saved pick regardless of auto: auto-mode badges used to ignore it.
     if (saved?.provider) {
-      const detected = { provider: saved.provider, key: saved.key || saved.apiKey || null };
+      const detected = { provider: saved.provider, key: saved.key || saved.apiKey || null, model: saved.model || null };
       return { detected, savedManual: saved.auto === false };
     }
   } catch (e) {
@@ -138,11 +138,11 @@ async function skBuildAutoChain(cap) {
     badge.className = "sk-inactive-badge";
     return;
   }
-  const name = skProviderLabel(cap, detected.provider);
+  const name = skProviderLabel(cap, detected.provider) + (detected.model ? " · " + detected.model : ""); // [w1224] badge shows saved model
   badge.textContent = "● " + name + skBadgeSuffix(cap, detected, savedManual);
   badge.className = "sk-active-badge";
   // [2026-11-09 U6] configured ≠ funded: “Quota spent” for drained keys; both tabs read the SAME honesty fn. DISPLAY ONLY.
-  await skPaintQuotaBadge(badge, name, detected);
+  await skPaintQuotaBadge(badge, skProviderLabel(cap, detected.provider), detected);
   if (cap === "vision") await skPaintVisionRuntimeBadge(badge); // row 837: runtime owner (capabilities-skills-vision.js)
 }
 // ── TTS Voice catalog per provider (for capabilities tab) ──

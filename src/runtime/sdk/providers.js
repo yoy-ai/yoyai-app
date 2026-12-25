@@ -21,6 +21,41 @@ const {
   single: _single,
 } = require("./resilient-fetch"); // [AME C454] resilient-fetch block extracted verbatim → resilient-fetch.js
 
+// [2026-12-24] registry-driven provider defaults (no model literals in the factory)
+let _registryDefaults = null;
+function _regDefaults() {
+  if (_registryDefaults === null) {
+    try {
+      _registryDefaults = require("../../ai/registry-default-model");
+    } catch (_err) {
+      _registryDefaults = false;
+      logger.warn(
+        "[SDK:Providers] registry-default-model unavailable — factory defaults keep their literal: " +
+          (_err && _err.message ? _err.message : String(_err)),
+      );
+    }
+  }
+  return _registryDefaults || null;
+}
+function _defaultModelFor(provider, literal) {
+  const rd = _regDefaults();
+  try {
+    // Behaviour preserving: a literal still present in the registry is kept;
+    // only a registry-removed (dead) id is healed → same-family successor.
+    return (rd && rd.resolveLegacyDefault(provider, literal)) || literal;
+  } catch (_err) {
+    logger.warn(
+      "[SDK:Providers] registry default lookup failed for " +
+        provider +
+        " — keeping literal " +
+        literal +
+        ": " +
+        (_err && _err.message ? _err.message : String(_err)),
+    );
+    return literal;
+  }
+}
+
 // Resilient fetch utilities (_withTimeoutSignal/_resilientFetch/_resilient) — extracted verbatim to ./resilient-fetch.js [AME C454]
 
 // ── Provider instance cache ──────────────────────────────────────────────────
@@ -82,7 +117,7 @@ const _COMPAT_THINKING_SHAPERS = {
     //   Think (1) → low     — light reasoning, fast
     //   Deep  (2) → medium  — balanced
     //   Ultra (3) → max     — full reasoning (only at Ultra)
-    body.reasoning_effort = depth >= 3 ? "max" : depth === 2 ? "medium" : depth === 1 ? "low" : "";
+    body.reasoning_effort = depth >= 2 ? "max" : depth === 1 ? "low" : "";
   },
 
   reasoning_effort(body, depth) {
@@ -91,12 +126,12 @@ const _COMPAT_THINKING_SHAPERS = {
     // xAI: "low", "medium", "high"
     // Groq: "low", "medium", "high" for GPT-OSS / "none","default" for Qwen
     // GRADUATED: Think→low, Deep→medium, Ultra→high
-    body.reasoning_effort = depth >= 3 ? "high" : depth === 2 ? "medium" : depth === 1 ? "low" : "";
+    body.reasoning_effort = depth >= 2 ? "high" : depth === 1 ? "low" : "";
   },
 
   minimax_reasoning(body, depth) {
     // MiniMax: reasoning.effort (nested object) — GRADUATED
-    body.reasoning = { effort: depth >= 3 ? "high" : depth === 2 ? "medium" : depth === 1 ? "low" : "" };
+    body.reasoning = { effort: depth >= 2 ? "high" : depth === 1 ? "low" : "" };
   },
 
   qwen_thinking(body) {
@@ -104,6 +139,12 @@ const _COMPAT_THINKING_SHAPERS = {
     body.enable_thinking = true;
   },
 };
+
+// [2026-12-24] DeepSeek thinking + tools needs reasoning_content replay the SDK lane
+// does not have — see the call site. Pure predicate, exported for tests.
+function shouldSkipCompatThinking(providerType, body) {
+  return providerType === "deepseek_thinking" && Array.isArray(body && body.tools) && body.tools.length > 0;
+}
 
 function _createCompatThinkingFetch(providerType) {
   return async (url, init) => {
@@ -114,7 +155,20 @@ function _createCompatThinkingFetch(providerType) {
         // Single owner for the dialect dispatch (replaces the 5-case switch;
         // the redundant in-case providerType re-check is subsumed by the table).
         const shape = _COMPAT_THINKING_SHAPERS[providerType];
-        if (shape) shape(body, depth);
+        // [2026-12-24 ROOT FIX, Brian mid-task stop] DeepSeek V4 thinking mode + tools
+        // REQUIRES every prior assistant message's reasoning_content passed back; the
+        // AI SDK lane never receives/echoes it (the OpenAI-compatible provider does not
+        // parse `reasoning_content`), so the 2nd tool step 400s: "The `reasoning_content`
+        // in the thinking mode must be passed back to the API" → INTERNAL → INCOMPLETE.
+        // Until replay is implemented on this lane, do not enable thinking on a request
+        // that carries tools.
+        if (shouldSkipCompatThinking(providerType, body)) {
+          logger.warn(
+            "[SDK:Providers] DeepSeek thinking skipped for this request: tools present (reasoning_content replay unsupported on the SDK lane)",
+          );
+        } else if (shape) {
+          shape(body, depth);
+        }
         init.body = JSON.stringify(body);
         logger.debug(`[SDK:Providers] Thinking injected (${providerType}) depth=${depth}`);
       }
@@ -524,7 +578,8 @@ function _buildAnthropicModel(key, model) {
     headers: { "anthropic-beta": "prompt-caching-2024-07-31" },
     fetch: _resilient(),
   });
-  const modelName = model || "claude-sonnet-4-6";
+  // [2026-12-24] registry default first (literal is the offline last resort)
+  const modelName = model || _defaultModelFor("anthropic", "claude-sonnet-4-6");
   return { model: _anthropic(modelName), modelName, detail: "(anthropic)" };
 }
 
@@ -537,7 +592,8 @@ function _buildOpenAiModel(key, model) {
   // [D 2026-12-12] This factory passed no fetch, so OpenAI requests skipped
   // resilient-fetch and the stall timers heard nothing until the first chunk.
   _openai = createOpenAI({ apiKey: key, fetch: _resilient() });
-  const modelName = model || "gpt-5.6-terra";
+  // [2026-12-24] registry default first (literal is the offline last resort)
+  const modelName = model || _defaultModelFor("openai", "gpt-5.6-terra");
   const needsResponses = /^(gpt-5\.[6-9]|gpt-[6-9])/.test(modelName);
   return {
     model: needsResponses ? _openai.responses(modelName) : _openai.chat(modelName),
@@ -709,7 +765,7 @@ function createProviderInstance(provider, apiKey, opts = {}) {
       headers: { "anthropic-beta": "prompt-caching-2024-07-31" },
       fetch: _fetchFor(),
     });
-    return (modelName) => a(modelName || "claude-sonnet-4-6");
+    return (modelName) => a(modelName || _defaultModelFor("anthropic", "claude-sonnet-4-6"));
   }
   if (provider === "openai") {
     // [D 2026-12-12] Same as _buildOpenAiModel: route through resilient-fetch so the run's
@@ -717,7 +773,7 @@ function createProviderInstance(provider, apiKey, opts = {}) {
     const o = createOpenAI({ apiKey, fetch: _fetchFor() });
     // GPT-5.6 family requires the Responses API when function tools are used — see selectModel note.
     return (modelName) => {
-      const m = modelName || "gpt-5.6-terra";
+      const m = modelName || _defaultModelFor("openai", "gpt-5.6-terra");
       return /^(gpt-5\.[6-9]|gpt-[6-9])/.test(m) ? o.responses(m) : o.chat(m);
     };
   }

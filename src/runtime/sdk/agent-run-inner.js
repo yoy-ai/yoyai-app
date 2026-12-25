@@ -142,7 +142,7 @@ async function runInner({
 
   // [AME C274] Extracted verbatim to ./context-window-cache.js (zero behaviour
   // change): three-tier context-window cache for GraduatedSummarizer v3.
-  require("./context-window-cache").cacheContextWindow(this, model, modelName);
+  require("./context-window-cache").cacheContextWindow(this, model, modelName, provider);
 
   // [AME C275] Extracted verbatim to ./local-ai-preflight.js (zero behaviour
   // change): local AI lifecycle pre-flight; module returns {ready,message}.
@@ -329,6 +329,18 @@ async function runInner({
   // user-preferences and NerveBus health injections below. Each += threw TypeError
   // into its own silent catch → ALL THREE prompt injections were silently dead
   // features (confirmed preferences never obeyed, health never injected).
+  // [launch-2 2026-12-20] Prime the emotional state BEFORE the prompt is built.
+  // The emotional tick lives in the pre-LLM intel phase (~L481), i.e. AFTER this
+  // line, and it ran inside setImmediate — so the "## EMOTIONAL STATE" section the
+  // model received always described the PREVIOUS message. A user writing
+  // "我而家好唔開心" got a prompt that still said "Feeling slightly calm".
+  // Same-turn re-entry dedupes inside the tick, so the later call is a no-op.
+  try {
+    require("./emotional-prime").primeEmotionalTick({ text, userDataPath: this.userDataPath });
+  } catch (_primeErr) {
+    logger.warn("[emotional-prime] wiring skipped: " + (_primeErr && _primeErr.message));
+  }
+
   let systemPrompt = buildSystemPrompt(
     this.config,
     this.dataDir,
@@ -631,6 +643,16 @@ async function runInner({
       // diagnostics must never block the call — but say that they failed
       logger.warn("[turn-trace] emit failed: " + (err && err.message));
     }
+    // [w1219] Remember the model that answers this turn so provenance-stamping
+    // tools (document footers) can name it. Best-effort — never blocks the call.
+    try {
+      require("./tool-state").setLastModelUsed(
+        modelName || (effectiveModel && (effectiveModel.modelId || effectiveModel.apiName)) || "",
+      );
+    } catch (_mmErr) {
+      // provenance is optional — but never silent about *why* it is missing
+      logger.warn("[w1219] model-label record failed: " + (_mmErr && _mmErr.message));
+    }
     const streamArgs = {
       model: effectiveModel,
       system: effectiveSystemPrompt, // always string, never in messages[]
@@ -750,6 +772,7 @@ async function runInner({
       contextWindow: this._contextWindow,
       effectiveSystemPrompt,
       allMessages,
+      tools,
       logger,
     });
     // SEV-1: MERGE, never overwrite — cache flags + thinking flags share one bag.

@@ -189,10 +189,62 @@ module.exports.createIpcWiring = function createIpcWiring(ctx) {
         const credentials = connector.loadCredentials();
         // Preset for the address the CALLER syncs (config), not for whatever the store holds.
         const preset = connector.getPreset(email || credentials?.email) || null;
-        return { credentials, preset };
+        const smtpPreset =
+          typeof connector.getSmtpPreset === "function"
+            ? connector.getSmtpPreset(email || credentials?.email) || null
+            : null;
+        return { credentials, preset, smtpPreset };
       } catch (_) {
         // best-effort — unreadable/corrupt store → sync-start answers "No email account configured"; non-fatal; safe to ignore
         return null;
+      }
+    },
+    // [gap A 2026-12-20] pushToChat was NEVER passed here → deps.pushToChat was
+    // undefined → email-handlers armed setVipPush(deps.pushToChat || (txt) => console.info(txt))
+    // → an arriving VIP email went to the log and the user never saw it (dead feature).
+    // Route it through the ONE chat delivery path the scheduler already uses
+    // (relay.broadcastToDesktop → "new-chat" → chatroom bubble).
+    pushToChat: (txt) => {
+      const text = String(txt || "").trim();
+      if (!text) return false;
+      try {
+        const relay = relayState?.chatroomRelay || global.YOY_MAIN_RELAY;
+        if (relay && typeof relay.broadcastToDesktop === "function") {
+          Promise.resolve(relay.broadcastToDesktop({ text, sender: "YOY", isAI: true, timestamp: Date.now() })).catch(
+            (e) => console.warn("[Email] pushToChat send failed:", e?.message || e),
+          );
+          return true;
+        }
+      } catch (e) {
+        console.warn("[Email] pushToChat relay unavailable:", e?.message || e);
+      }
+      console.info(text);
+      return false;
+    },
+    // [gap B 2026-12-20] The digest briefing was DOM-only: _broadcastDigest sends
+    // "email-digest" → renderer _pushDigestBubble appends a bubble to #messages
+    // but NEVER wrote the topic history — reload / topic switch lost the briefing.
+    // Persist through the ONE history path: relay.history push +
+    // topicManager.saveTopicHistory(activeTopicId) (same as _sendRuntimeResponse).
+    persistDigest: (txt) => {
+      const text = String(txt || "").trim();
+      if (!text) return false;
+      try {
+        const relay = relayState?.chatroomRelay || global.YOY_MAIN_RELAY;
+        if (!relay || !Array.isArray(relay.history)) return false;
+        relay.history.push({ role: "assistant", channel: "ai", text, timestamp: Date.now() });
+        const tm = relay.topicManager;
+        const activeId =
+          relay._activeTopicId || (tm && typeof tm.getActiveTopicId === "function" ? tm.getActiveTopicId() : null);
+        if (activeId && tm && typeof tm.saveTopicHistory === "function") {
+          tm.saveTopicHistory(activeId, relay.history);
+        } else if (typeof relay.saveHistory === "function") {
+          relay.saveHistory();
+        }
+        return true;
+      } catch (e) {
+        console.warn("[Email] persistDigest failed:", e?.message || e);
+        return false;
       }
     },
   });

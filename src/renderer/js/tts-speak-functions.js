@@ -21,6 +21,18 @@ if (!window.__YOY_TTS_BUS) {
   };
 }
 
+// [w1224 dynamic-defaults] Capability model default comes from the registry-backed
+// SKILL_PROVIDERS list (see _overlayRegistryModels in enhancement-stt.js) — never a
+// hardcoded model id. Falls back to the first model the capability offers.
+function _capDefaultModel(cap, providerValue) {
+  const list = (window.SKILL_PROVIDERS || {})[cap] || [];
+  const pv = String(providerValue || "").toLowerCase();
+  const hit = list.find((p) => (p.value || "").toLowerCase() === pv);
+  if (hit && Array.isArray(hit.models) && hit.models.length) return hit.models[0].value;
+  const any = list.find((p) => Array.isArray(p.models) && p.models.length);
+  return any ? any.models[0].value : "";
+}
+
 function _showPiperNudge(lang) {
   if (_piperNudgeShown) return;
   _piperNudgeShown = true;
@@ -112,7 +124,7 @@ async function _tryRouteEnhanced(savedVoice, _stChunks, ttsLang, fullCfg) {
         const r = await window.YOY.invoke("tts:enhanced-speak", {
           text: chunk,
           provider: _enhProvider || _enhTTS.provider,
-          model: _enhFromPicker ? "gpt-4o-mini-tts" : _enhTTS.model,
+          model: _enhFromPicker ? _capDefaultModel("tts", _enhProvider || _enhTTS.provider) : _enhTTS.model,
           apiKey: _enhResolvedKey || _enhTTS.apiKey,
           voice: _enhTTS.voice || "default",
           speed: parseFloat(fullCfg.personality?.speechRate || 1.0),
@@ -696,7 +708,7 @@ async function loadEnhancedCapabilities() {
       setValue("tts-voice", tts.voice || "female-default");
       if (el("tts-model")) {
         onTTSProviderChange();
-        setValue("tts-model", tts.model || "tts-1");
+        setValue("tts-model", tts.model || _capDefaultModel("tts", tts.provider));
       }
       onTTSProviderChange();
     }
@@ -708,7 +720,7 @@ async function loadEnhancedCapabilities() {
       setValue("stt-apikey", stt.apiKey || "");
       if (el("stt-model")) {
         onSTTProviderChange();
-        setValue("stt-model", stt.model || "whisper-1");
+        setValue("stt-model", stt.model || _capDefaultModel("stt", stt.provider));
       }
       // Build language options for the settings selector
       const langSel = el("stt-lang-setting");
@@ -732,7 +744,7 @@ async function loadEnhancedCapabilities() {
       setValue("vision-apikey", enhanced.vision.apiKey || "");
       if (el("vision-model")) {
         onVisionProviderChange();
-        setValue("vision-model", enhanced.vision.model || "gpt-4o");
+        setValue("vision-model", enhanced.vision.model || _capDefaultModel("vision", enhanced.vision.provider));
       }
     }
   } catch (e) {

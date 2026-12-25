@@ -139,3 +139,12 @@ describe("P0b G4: MCP server instructions captured + injected", () => {
 
 // [guard-drift re-anchor 2026-12-19] pinned source touched by the mcp toggle/enable fix;
 // no byte/geometry assertion in this file moved — verified by running the suite.
+
+// [guard-drift re-anchor 2026-12-21] pinned source src/runtime/sdk/system-prompt-builder.js touched by the setup-context block wire-in;
+// no assertion in this file moved — verified by running the suite.
+
+// [guard-drift re-anchor 2026-12-21] pinned source touched by the cache-split unify
+// (_cutAtPerTurnTail now delegates to the shared DYNAMIC_HEADINGS scanner in
+// src/ai/prompt-cache-split.js, so the internal static-prefix cut and the provider
+// cache split agree on where the byte-stable head ends).
+// No byte/geometry assertion in this file moved — verified green by running the suite.

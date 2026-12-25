@@ -151,6 +151,18 @@ module.exports = function createWhenreadyOrchestrator(ctx) {
     createWindow(windowInitCtx);
     if (oauthHandlers?.startOAuthCallbackServer) oauthHandlers.startOAuthCallbackServer();
 
+    // ── [2026-12-21] ROSETTA GUARD — Intel build running on Apple Silicon ──
+    // macOS 26.4+ warns "Support Ending for Intel-based Apps"; Rosetta is removed in
+    // macOS 28. Show a one-time (per version) notice + link to the arm64 build.
+    // Delayed so it never blocks the first paint; the guard itself is fail-open.
+    setTimeout(() => {
+      try {
+        require("./rosetta-guard").maybeWarnRosetta({ app, logger, version: YOY_RELEASE_VERSION });
+      } catch (e) {
+        console.debug("[rosetta-guard] skipped:", e && e.message);
+      }
+    }, 2500);
+
     // ── WORKSPACE OUTPUT WATCHER — extracted to src/main/whenready-watcher.js (AME C175) ──
     try {
       require("./whenready-watcher").registerWorkspaceWatcher({

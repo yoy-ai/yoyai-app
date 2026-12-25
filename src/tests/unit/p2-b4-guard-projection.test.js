@@ -1,3 +1,4 @@
+// [re-anchor 2026-12-21] CTX-V3 W1-2: graduated-summarizer.js touched (measured tok/msg zone sizing, PR #5320) — pin re-verified, assertions unchanged.
 /**
  * [V6 P2 2026-11-09] B4 fold must be OFF while archive-first projection is ON.
  *
@@ -55,7 +56,7 @@ describe("V6 P2 — B4 fold is gated by the projection flag", () => {
     const topicDir = path.join(topicsRoot, TOPIC_ID);
     fs.mkdirSync(topicDir, { recursive: true });
     histFile = path.join(topicDir, "history.json");
-    fs.writeFileSync(histFile, JSON.stringify(makeHistory(300)), "utf8");
+    fs.writeFileSync(histFile, JSON.stringify(makeHistory(1200)), "utf8");
   });
 
   afterEach(() => {
@@ -72,7 +73,7 @@ describe("V6 P2 — B4 fold is gated by the projection flag", () => {
     const before = fs.readFileSync(histFile, "utf8");
 
     await runGsCompression(makeAgent(dataDir), {
-      cleanHistory: makeHistory(300),
+      cleanHistory: makeHistory(1200),
       acoResult: { needsReset: false, maxHistoryChars: 5_000_000 },
       freshSession: false,
       topicContext: { id: TOPIC_ID },
@@ -84,7 +85,7 @@ describe("V6 P2 — B4 fold is gated by the projection flag", () => {
     // ...and the originals were still preserved by the archive layer.
     const archive = path.join(path.dirname(histFile), "archive.jsonl");
     expect(fs.existsSync(archive)).toBe(true);
-    expect(fs.readFileSync(archive, "utf8").trim().split("\n").length).toBe(300);
+    expect(fs.readFileSync(archive, "utf8").trim().split("\n").length).toBe(1200);
   });
 
   it("projection OFF: legacy fold still runs (flag is a real switch, not a delete)", async () => {
@@ -92,7 +93,7 @@ describe("V6 P2 — B4 fold is gated by the projection flag", () => {
     const before = fs.readFileSync(histFile, "utf8");
 
     await runGsCompression(makeAgent(dataDir), {
-      cleanHistory: makeHistory(300),
+      cleanHistory: makeHistory(1200),
       acoResult: { needsReset: false, maxHistoryChars: 5_000_000 },
       freshSession: false,
       topicContext: { id: TOPIC_ID },

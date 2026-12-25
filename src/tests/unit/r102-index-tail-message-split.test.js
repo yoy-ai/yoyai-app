@@ -185,7 +185,9 @@ describe("R102 index-tail-message split lineage (Cycle 103)", () => {
     const fns = ast.body.filter((n) => n.type === "FunctionDeclaration").map((n) => n.id.name);
     // [C768 2026-11-08] boot-history wave (006217e74) added the unthrowable wrapper:
     // exactly two top-level fns now — public addMessage + original body as addMessageUnsafe.
-    expect(fns).toEqual(["addMessage", "addMessageUnsafe"]);
+    // [2026-12-24] media-preview branch adds a third top-level fn: _openFilePreview
+    // (chatroom attachment preview — sanctioned feature; its own behaviour is pinned elsewhere).
+    expect(fns).toEqual(["addMessage", "_openFilePreview", "addMessageUnsafe"]);
     expect(tail).not.toContain("function addMessage(");
     // nested normalizeMediaKey travels with the zone (not top-level — census C102)
     expect(part).toContain("function normalizeMediaKey(");

@@ -67,6 +67,39 @@ function applyRichCardPersistence(ChatroomRelay) {
       logger.debug("[Relay] rich-card flush skipped:", _e?.message);
     }
   };
+  // [2026-12-24] ONE CARD PER FILE PATH (Boss: the same report/diagram showed up
+  // as several cards in chat). A re-delivery for a path that already has a card
+  // in history is an UPDATE of that deliverable, not a new one — the file on disk
+  // is the same path, so the newest card is the accurate one. Appended AFTER the
+  // verbatim trio band on purpose: the r151 byte-lineage pin must stay exact.
+  const _baseFlush = ChatroomRelay.prototype._flushRichCardsIntoLastAssistant;
+  ChatroomRelay.prototype._flushRichCardsIntoLastAssistant = function (histRef) {
+    const _res = _baseFlush.call(this, histRef);
+    try {
+      const arr = histRef || this.history;
+      if (Array.isArray(arr)) {
+        const seen = new Set();
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const m = arr[i];
+          if (!m || !Array.isArray(m.richCards) || m.richCards.length === 0) continue;
+          const kept = [];
+          for (let k = m.richCards.length - 1; k >= 0; k--) {
+            const c = m.richCards[k];
+            const fp = c && c.filePath;
+            if (fp) {
+              if (seen.has(fp)) continue; // older card for a path already kept
+              seen.add(fp);
+            }
+            kept.unshift(c);
+          }
+          if (kept.length !== m.richCards.length) m.richCards = kept;
+        }
+      }
+    } catch (_e) {
+      logger.debug("[Relay] rich-card history prune skipped:", _e?.message);
+    }
+    return _res;
+  };
 }
 
 module.exports = { applyRichCardPersistence };

@@ -48,9 +48,9 @@ describe("W305 — email connect status enrichment", () => {
 
   test("G7: parseRaw handles all three raw forms from updateConnectSummary", () => {
     const { parseRaw } = require(W305);
-    const a = parseRaw("imap — andy@liteco.com.au");
+    const a = parseRaw("imap — user@example.com");
     expect(a.provider).toBe("imap");
-    expect(a.email).toBe("andy@liteco.com.au");
+    expect(a.email).toBe("user@example.com");
     const b = parseRaw("gmail-oauth — boss@yoyai.io");
     expect(b.provider).toBe("gmail-oauth");
     expect(b.email).toBe("boss@yoyai.io");

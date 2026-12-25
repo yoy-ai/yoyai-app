@@ -267,8 +267,7 @@ function applyBuiltinPreset(presetId) {
     if (chip) selectFormat(s.responseFormat, chip);
   }
   if (typeof initSliderLabels === "function") initSliderLabels();
-  if (typeof refreshPersonalityPreview === "function")
-    if (typeof refreshPersonalityPreview === "function") refreshPersonalityPreview();
+  if (typeof refreshPersonalityPreview === "function") refreshPersonalityPreview();
   showToast(`${preset.label} preset applied`, "success");
 }
 
@@ -287,8 +286,8 @@ function savePersonalityProfile() {
   // loadPersonalityProfile can fully restore them (identity + tone + voice)
   const snap = {
     userCallMe: document.getElementById("p-call-me")?.value || "",
-    userName: document.getElementById("p-call-me")?.value || document.getElementById("p-user-name")?.value || "",
-    userTitle: document.getElementById("p-call-me")?.value || document.getElementById("p-user-title")?.value || "",
+    userName: document.getElementById("p-user-name")?.value || document.getElementById("p-call-me")?.value || "",
+    userTitle: document.getElementById("p-user-title")?.value || document.getElementById("p-call-me")?.value || "",
     userCity: document.getElementById("p-user-city")?.value || "",
     userCountry: document.getElementById("p-user-country")?.value || "",
     aiName: document.getElementById("p-ai-name")?.value || "YOY",

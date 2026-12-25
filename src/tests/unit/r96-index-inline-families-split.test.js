@@ -138,25 +138,18 @@ const Z3_START = 945,
 const Z1_START = 2065,
   Z1_END = 2369; // 305 lines (pinned numbering)
 
-// the 17 zone top-level declarations (c96-census verified)
+// the 7 zone top-level declarations (c96-census verified)
+// [2026-12-20] 10 _autoloop* declarations removed with the dead AutoLoop live-progress
+// card (relay no longer emits autoloop-progress; onAutoLoopProgress bridge deleted
+// 2026-11-22). Z1 (the autoloop zone) no longer exists in the part — 17 -> 7.
 const ZONE_NAMES = [
   "BUBBLE_MAX_CHARS",
   "BUBBLE_SPLIT_THRESHOLD",
   "_attachTokenBadge",
   "_createAssistantBubble",
   "splitIntoBubbles",
-  "_abortAutoLoop",
-  "_autoloopAborting",
-  "_autoloopCard",
-  "_autoloopClock",
-  "_autoloopSessionId",
-  "_buildAutoLoopHTML",
   "_escapeAttr",
   "_escapeHTML",
-  "_renderAutoLoopCard",
-  "_resetAutoLoopCard",
-  "_stopAutoLoopClock",
-  "_syncAutoLoopClock",
 ];
 
 
@@ -220,23 +213,26 @@ describe("R96 index-inline-families split lineage (Cycle 96)", () => {
   // (two dup mechanisms deleted: dual-format normalize x2 -> _autoloopTotals; "[file] text" escape
   // x2 -> _autoloopItemLabel). Behaviour proven byte-identical (7-case vm equivalence harness);
   // geometry + 17-decl census unchanged (G6); Z3 untouched. Same-commit re-pin per in-file RULE.
-  const Z1_SHA256 = "f0c5f36286c91cb49936fcaa1506294c19697fa0ec0ce54c4c2821ae5ebc1c29";
 
-  test("G2: 3-line header + Z3 + blank + Z1 geometry, both zones ZONE_SHA256-pinned", () => {
+  test("G2: 3-line header + Z3 geometry, Z3 ZONE_SHA256-pinned (Z1 autoloop removed)", () => {
     const partLines = part.split("\n");
     const hdr = partLines.slice(0, 3).join("\n") + "\n";
     expect(hdr).toContain("index-inline-families.js");
     expect(hdr).toContain("C96");
     const z3s = part.indexOf("  const BUBBLE_SPLIT_THRESHOLD");
-    const z1s = part.indexOf("  let _autoloopCard = null;");
     expect(z3s).toBe(hdr.length); // Z3 opens right after the 3-line header
-    expect(z1s).toBeGreaterThan(z3s);
-    expect(part.slice(z1s - 2, z1s)).toBe("\n\n"); // exactly one blank line between zones
     expect(part.indexOf("  const BUBBLE_SPLIT_THRESHOLD", z3s + 1)).toBe(-1); // single Z3 anchor
-    const z3 = part.slice(z3s, z1s - 1);
-    const z1 = part.slice(z1s);
+    // [2026-12-20] dead AutoLoop live-progress zone (Z1) removed — relay no longer emits
+    // autoloop-progress and the onAutoLoopProgress bridge was deleted 2026-11-22.
+    expect(part.indexOf("  let _autoloopCard = null;")).toBe(-1);
+    // ...but _escapeHTML/_escapeAttr lived inside that zone and are LIVE (index-tail-message.js
+    // calls _escapeAttr; the fallback/status renderers call _escapeHTML) -> restored as the tail.
+    const escs = part.indexOf("  function _escapeHTML(");
+    expect(escs).toBeGreaterThan(z3s);
+    expect(part.slice(escs - 2, escs)).toBe("\n\n"); // exactly one blank line after Z3
+    const z3 = part.slice(z3s, escs - 1);
     expect(sha256(z3)).toBe(Z3_SHA256);
-    expect(sha256(z1)).toBe(Z1_SHA256);
+    expect(part).toContain("  function _escapeAttr(");
     expect(part.endsWith("\n")).toBe(true); // trailing newline
   });
 
@@ -322,9 +318,9 @@ describe("R96 index-inline-families split lineage (Cycle 96)", () => {
     expect(pkg.knip.entry).toContain("src/renderer/js/index-inline-families.js");
   });
 
-  test("G6: part top-level contains exactly the 17 zone declarations — no more, no less", () => {
+  test("G6: part top-level contains exactly the 7 zone declarations — no more, no less", () => {
     for (const nm of ZONE_NAMES) {
-      if (nm === "BUBBLE_MAX_CHARS" || nm === "BUBBLE_SPLIT_THRESHOLD" || nm.startsWith("_autoloop")) {
+      if (nm === "BUBBLE_MAX_CHARS" || nm === "BUBBLE_SPLIT_THRESHOLD") {
         // let/const declarations
         const re = new RegExp(`(?:^|\\n)  (?:let|const) ${nm} =`);
         expect(re.test(part)).toBe(true);
@@ -337,7 +333,7 @@ describe("R96 index-inline-families split lineage (Cycle 96)", () => {
     expect(part).not.toContain("window._attachTokenBadge =");
   });
 
-  test("G7: head declares none of the 17 names (single-home anti-redeclare)", () => {
+  test("G7: head declares none of the 7 names (single-home anti-redeclare)", () => {
     for (const nm of ZONE_NAMES) {
       const declRe = new RegExp(`(?:^|[^\\w$.])(?:function\\s+${nm}\\s*\\(|(?:let|const|var|class)\\s+${nm}\\s*[=;])`);
       expect(declRe.test(head)).toBe(false);
