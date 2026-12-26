@@ -1,5 +1,7 @@
 # YOY AI Agent
 
+[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-blue.svg)](https://github.com/yoy-ai/yoyai-app/blob/main/LICENSE)
+
 **YOY means _You Own Your AI_.**
 
 Your own AI. Remembers you. Runs your computer. Speaks your language.
