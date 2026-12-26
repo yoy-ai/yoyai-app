@@ -5,6 +5,7 @@
 **YOY means _You Own Your AI_.**
 
 Your own AI. Remembers you. Runs your computer. Speaks your language.
+And now it answers you on **Telegram** — from anywhere.
 
 Most AI agents live in the cloud. YOY lives on **your** computer — it sees your
 screen, moves your mouse, and works the sites you're **already logged into**,
@@ -19,17 +20,36 @@ conversation, and **you** choose the AI brain inside.
 
 ---
 
-## What's new in 1.7.4
+## What's new in 1.7.4 — Christmas Release 🎄
 
-- **Computer access is now opt-in** — one switch in Settings, your call
-- **Model registry rebuilt from official provider docs** — 343 models across 38 providers, dead models removed, DeepSeek V4.1 Flash (1214) as the default
-- **All 23 UI languages finished** — no English leftovers anywhere
-- **Model name now shows in the chat footer**
+**YOY moves into Telegram.** Message it from your phone and it goes to work on your computer.
+
+- 🎙️ **Voice replies, every language** — Cantonese included. Natural speech is built in: no setup, no extra apps, works on a fresh Mac or Windows install.
+- 🖼️ **Images, albums, GIFs, voice notes** — ask for pictures and they arrive as a clean album; send YOY a photo, a voice message or a GIF and it receives all of it.
+- ⌨️ **Watch it work, live** — replies stream in as YOY writes them, and its browser card is mirrored into the chat, so you see the page it is driving while it drives it.
+- 👀 👍 😢 **Instant feedback** — every message carries its outcome: working, done, failed.
+- 🔐 **Log in without leaving the chat** — when YOY meets a login or CAPTCHA gate, it sends you inline buttons right inside Telegram.
+
+Also in this release:
+
+- **Computer access is opt-in** — one switch in Settings, your call
+- **Model registry rebuilt from every provider's own documentation** — 343 models across 38 providers, DeepSeek V4.1 Flash (1214) as the recommended default
+- **All 23 interface languages complete**
+- **Model name shown in the chat footer**, and a **one-pick language selector**
 - **Licence clarified** — source-available under PolyForm Shield 1.0.0, free for personal and internal business use
 
 ---
 
 ## Why YOY is different
+
+### 📱 It lives in your pocket too — Telegram
+
+YOY is not tied to your desk. It runs on your computer, and you reach it from Telegram.
+
+Ask it in the morning from the train: *"check the site, summarise the dashboard, send me the report."*
+It drives your real browser on your machine, and the answer — plus a voice note, if you want one — lands in your chat.
+
+You see it work in real time, and you can answer its login gates with one tap.
 
 ### 🖱️ It works your real computer, not a sandbox
 
@@ -77,7 +97,7 @@ YOY servers.
 ### ❤️ An AI that actually cares — built on an emotional engine
 
 YOY runs a real emotional engine: three layers of state — instant feeling, a mood
-that drifts like a person's, and emotional memory that keeps what mattered. It is not
+that drifts like a person's, and emotional memory that kept what mattered. It is not
 a machine pretending to care, and it has hard safeguards against ever faking it.
 
 ### 🔌 Extensions that add real reach
@@ -123,8 +143,6 @@ revocable at any time in **System Settings → Privacy & Security**.
 YOY updates itself. It checks the release feed for this repository, verifies the
 signature, and installs in the background. You can also check manually in
 **Settings → About → Check for updates**.
-
----
 
 ---
 
