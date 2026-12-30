@@ -12,7 +12,7 @@ screen, moves your mouse, and works the sites you're **already logged into**,
 without you ever handing over a password. It remembers you across every
 conversation, and **you** choose the AI brain inside.
 
-[⬇ Get YOY for Mac — Free](https://github.com/yoy-ai/yoyai-app/releases/latest)
+**⬇ Get YOY for Mac — Coming soon (early January)**
 ·
 [Website](https://yoyai.io)
 ·
@@ -20,23 +20,10 @@ conversation, and **you** choose the AI brain inside.
 
 ---
 
-## What's new in 1.7.4 — Christmas Release 🎄
+## Coming soon — early January
 
-**YOY moves into Telegram.** Message it from your phone and it goes to work on your computer.
-
-- 🎙️ **Voice replies, every language** — Cantonese included. Natural speech is built in: no setup, no extra apps, works on a fresh Mac or Windows install.
-- 🖼️ **Images, albums, GIFs, voice notes** — ask for pictures and they arrive as a clean album; send YOY a photo, a voice message or a GIF and it receives all of it.
-- ⌨️ **Watch it work, live** — replies stream in as YOY writes them, and its browser card is mirrored into the chat, so you see the page it is driving while it drives it.
-- 👀 👍 😢 **Instant feedback** — every message carries its outcome: working, done, failed.
-- 🔐 **Log in without leaving the chat** — when YOY meets a login or CAPTCHA gate, it sends you inline buttons right inside Telegram.
-
-Also in this release:
-
-- **Computer access is opt-in** — one switch in Settings, your call
-- **Model registry rebuilt from every provider's own documentation** — 343 models across 38 providers, DeepSeek V4.1 Flash (1214) as the recommended default
-- **All 23 interface languages complete**
-- **Model name shown in the chat footer**, and a **one-pick language selector**
-- **Licence clarified** — source-available under PolyForm Shield 1.0.0, free for personal and internal business use
+YOY for macOS is being finished now and will be available **early January**.
+Watch this repository — the download link and release notes go up the day it ships.
 
 ---
 
@@ -125,8 +112,8 @@ your desktop and apps. One owned workspace, ready across Apple and Windows.
 
 | Platform | Download |
 |---|---|
-| **macOS** (Apple Silicon & Intel) | [Latest release](https://github.com/yoy-ai/yoyai-app/releases/latest) |
-| **Windows** | [Latest release](https://github.com/yoy-ai/yoyai-app-windows/releases/latest) |
+| **macOS** (Apple Silicon & Intel) | Coming soon (early January) |
+| **Windows** | Coming soon (early January) |
 
 YOY is **free**. There is no subscription, no seat count, and no feature gate. You
 pay only your own AI provider for the tokens you use, at their wholesale rate.
